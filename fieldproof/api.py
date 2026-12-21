@@ -407,10 +407,59 @@ def project_files(project: str):
     return out
 
 
+def _run_entry(api_id: str, internal: str | None, rec: dict | None) -> dict:
+    """One row of GET /projects/{project}/runs.
+
+    `api_id` is the id clients must use for /runs/{id}/* endpoints (approval
+    included); `internal` is the ADK run id behind it. Live in-memory state
+    wins over the persisted record so a just-started or just-finished audit
+    reports its real status.
+    """
+    status = (rec or {}).get("status") or "unknown"
+    job = _JOBS.get(api_id)
+    if job is not None:
+        if job["done"].is_set():
+            status = "failed" if job["error"] else "finished"
+        elif job["approval_wait"].is_set() and job["reply"] is None:
+            status = "awaiting_approval"
+        else:
+            status = "running"
+    return {"api_run_id": api_id, "run_id": internal or "",
+            "status": status}
+
+
 @app.get("/projects/{project}/runs")
 def project_runs(project: str):
+    """Audit runs for a project, oldest first.
+
+    Returns API-addressable run references — never bare internal ADK run
+    ids, which the approval endpoint cannot resolve. Internal runs that
+    were never started through the API have no job record; their internal
+    id is echoed as api_run_id so read-only endpoints keep working, but
+    they cannot be monitored live or approved.
+    """
     _project_dir_or_404(project)
-    return store.runs_for_project(project)
+    internals = store.runs_for_project(project)
+    jobs = store.jobs_for_project(project)
+    by_internal = {rec["run_id"]: aid for aid, rec in jobs.items()
+                   if rec.get("run_id")}
+    out, seen = [], set()
+    for internal in internals:
+        aid = by_internal.get(internal)
+        if aid is None:
+            out.append({"api_run_id": internal, "run_id": internal,
+                        "status": "finished"})
+            continue
+        seen.add(aid)
+        out.append(_run_entry(aid, internal, jobs[aid]))
+    # API jobs for this project not yet tied to an ingested run (e.g. an
+    # audit still in its starting phase) sort last — they are the newest.
+    for aid, rec in jobs.items():
+        rid = rec.get("run_id")
+        if aid in seen or (rid and rid in internals):
+            continue
+        out.append(_run_entry(aid, rid, rec))
+    return out
 
 
 def _make_decide(api_id: str, job: dict, project: str, offline: bool):
@@ -663,14 +712,30 @@ def submit_approval(run_id: str, body: ApprovalIn):
     reviewer = body.reviewer.strip()
     if not reviewer:
         raise HTTPException(400, "reviewer identity is required")
+    api_id = run_id
     job = _JOBS.get(run_id)
+    if not job:
+        # Tolerate a bare internal ADK run id (e.g. stored by an older
+        # client): find the API job that owns it.
+        for aid, j in _JOBS.items():
+            if j.get("internal") == run_id:
+                api_id, job = aid, j
+                break
+        if not job:
+            for aid, rec in store.jobs().items():
+                if rec.get("run_id") == run_id:
+                    api_id = aid
+                    if rec.get("status") == "awaiting_approval":
+                        _resume_audit(aid, rec)
+                        job = _JOBS.get(aid)
+                    break
     if not job:
         # A persisted awaiting-approval job whose resume worker has not been
         # rebuilt yet (e.g. approval arrived between restart and recovery).
-        rec = store.jobs().get(run_id)
+        rec = store.jobs().get(api_id)
         if rec and rec.get("status") == "awaiting_approval":
-            _resume_audit(run_id, rec)
-            job = _JOBS.get(run_id)
+            _resume_audit(api_id, rec)
+            job = _JOBS.get(api_id)
         if not job:
             raise HTTPException(404, "no live run; approvals must be submitted while the "
                                      "audit is paused at the human-review step")

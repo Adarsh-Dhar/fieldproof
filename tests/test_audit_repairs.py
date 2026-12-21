@@ -696,3 +696,99 @@ def test_api_defaults_and_validation():
         api.ProjectIn(name="x", lat=200.0, lon=-1.5)
     p = api.ProjectIn(name="ok", lat=52.0, lon=-1.5)
     assert p.required_seasons == [] and p.data_classification == "unspecified"
+
+
+def _prev_run_with_finding(project="pc", fid="F-c"):
+    store.put("prevC", "meta", "project", {"folder": project, "files": {}})
+    store.put("prevC", "done", "done", {"project": project, "decision": "approve"})
+    store.put("prevC", "finding", fid, {
+        "id": fid, "node": "timing", "rule": "NBW-WALK-START", "subject": "SV-1",
+        "severity": "high", "status": "failed", "message": "walk too early",
+        "evidence": []})
+    store.put("prevC", "action", fid, {
+        "finding_id": fid, "type": "correct_wording", "priority": "high",
+        "description": "fix", "depends_on": [], "closing_test": "re-audit clean"})
+
+
+def test_project_runs_returns_api_run_ids(projects):
+    """/projects/{p}/runs must expose API job ids, not bare internal ADK ids."""
+    from fieldproof import api
+    write_project(projects)
+    ingest.ingest("internal1", "p")
+    store.put("api1", "job", "job", {"api_run_id": "api1", "project": "p",
+                                     "status": "finished", "run_id": "internal1"})
+    # a job still in its starting phase has no internal run yet
+    store.put("api2", "job", "job", {"api_run_id": "api2", "project": "p",
+                                     "status": "starting"})
+    # a CLI-started audit with no API job record
+    store.put("internal2", "meta", "project", {"folder": "p", "files": {}})
+    out = api.project_runs("p")
+    assert [e["run_id"] for e in out] == ["internal1", "internal2", ""]
+    assert out[0]["api_run_id"] == "api1" and out[0]["status"] == "finished"
+    # internal-only run falls back to its own id (read-only endpoints only)
+    assert out[1]["api_run_id"] == "internal2"
+    # the starting job is listed so it can be monitored
+    assert out[2]["api_run_id"] == "api2" and out[2]["status"] == "starting"
+
+
+def test_approval_accepts_internal_run_id(projects):
+    """Approval must still work if a stale client sends the internal run id."""
+    import threading
+    from fieldproof import api
+    write_project(projects)
+    ingest.ingest("internal1", "p")
+    job = {"project": "p", "internal": "internal1", "done": threading.Event(),
+           "result": None, "error": None, "approval_wait": threading.Event(),
+           "reply": None}
+    job["approval_wait"].set()
+    api._JOBS["deadbeef"] = job
+    try:
+        resp = api.submit_approval("internal1", api.ApprovalIn(
+            decision="approve", reviewer="ecologist", acknowledge=True))
+        assert resp == {"accepted": True}
+        assert job["reply"]["decision"] == "approve"
+    finally:
+        api._JOBS.pop("deadbeef", None)
+        job["done"].set()
+
+
+def test_closing_test_result_recorded_and_resolves(projects):
+    from fieldproof import report as report_mod
+    _prev_run_with_finding()
+    store.put("newC", "meta", "project",
+              {"folder": "pc", "lat": 52.0, "lon": -1.5,
+               "timezone": "Europe/London", "files": {}})
+    store.put("newC", "check_status", "timing_check", "ran")
+    diff = report_mod.compare("newC", "pc")
+    assert "walk too early" in diff["resolved"]
+    rec = store.get("newC", "close_test", "F-c")
+    assert rec["result"] == "passed" and rec["finding_id"] == "F-c"
+    outcome = [o for o in diff["action_outcomes"] if o["finding_id"] == "F-c"][0]
+    assert outcome["closing_test_result"] == "passed"
+
+
+def test_closing_test_fails_when_check_still_fires(projects, monkeypatch):
+    from fieldproof import report as report_mod
+    _prev_run_with_finding()
+    store.put("newF", "meta", "project", {"folder": "pc", "files": {}})
+    store.put("newF", "check_status", "timing_check", "ran")
+    # the timing check still emits the same rule+subject -> closing test fails
+    monkeypatch.setitem(checks.CHECKS, "timing", lambda run: [
+        {"rule": "NBW-WALK-START", "subject": "SV-1"}])
+    diff = report_mod.compare("newF", "pc")
+    assert "walk too early" in diff["requires_review"]
+    assert "walk too early" not in diff["resolved"]
+    assert store.get("newF", "close_test", "F-c")["result"] == "failed"
+
+
+def test_closing_test_without_description_never_resolves(projects):
+    from fieldproof import report as report_mod
+    _prev_run_with_finding()
+    store.put("prevC", "action", "F-c",
+              {"finding_id": "F-c", "type": "correct_wording",
+               "priority": "high", "description": "fix", "depends_on": []})
+    store.put("newN", "meta", "project", {"folder": "pc", "files": {}})
+    store.put("newN", "check_status", "timing_check", "ran")
+    diff = report_mod.compare("newN", "pc")
+    assert "walk too early" in diff["requires_review"]
+    assert store.get("newN", "close_test", "F-c")["result"] == "not_run"

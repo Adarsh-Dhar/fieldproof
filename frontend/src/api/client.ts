@@ -48,7 +48,7 @@ export const api = {
     req("/projects", { method: "POST", body: JSON.stringify(p) }),
   projectMeta: (p: string) => req(`/projects/${p}`),
   projectFiles: (p: string) => req<FileInfo[]>(`/projects/${p}/files`),
-  projectRuns: (p: string) => req<string[]>(`/projects/${p}/runs`),
+  projectRuns: (p: string) => req<RunRef[]>(`/projects/${p}/runs`),
   uploadFile: (p: string, file: File, path?: string) => {
     const fd = new FormData();
     fd.append("file", file, path ?? file.name);
@@ -86,6 +86,14 @@ export interface FileInfo {
   bytes: number;
   sha256: string;
   type: string;
+}
+
+export interface RunRef {
+  /** ID to use for all /runs/{id}/* calls, including approval. */
+  api_run_id: string;
+  /** Internal ADK run id behind the API job ("" until ingested). */
+  run_id: string;
+  status: string;
 }
 
 export interface RunStatus {

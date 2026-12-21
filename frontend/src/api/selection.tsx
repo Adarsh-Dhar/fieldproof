@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api } from "./client";
+import { api, RunRef } from "./client";
 
 const ls = (k: string) => localStorage.getItem(k) ?? "";
 const setls = (k: string, v: string) => localStorage.setItem(k, v);
@@ -9,7 +9,7 @@ export function useSelection() {
   const [projects, setProjects] = useState<string[]>([]);
   const [project, setProject] = useState(ls("fp_project"));
   const [runId, setRunId] = useState(ls("fp_run"));
-  const [runs, setRuns] = useState<string[]>([]);
+  const [runs, setRuns] = useState<RunRef[]>([]);
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
@@ -30,7 +30,8 @@ export function useSelection() {
 
   // default to the latest run of the project
   useEffect(() => {
-    if (project && runs.length && !runId) chooseRun(runs[runs.length - 1]);
+    if (project && runs.length && !runId)
+      chooseRun(runs[runs.length - 1].api_run_id);
   }, [runs, project]); // eslint-disable-line
 
   const Selectors = () => (
@@ -45,7 +46,11 @@ export function useSelection() {
       <label>Audit run
         <select value={runId} onChange={(e) => chooseRun(e.target.value)} disabled={!runs.length}>
           <option value="">— choose —</option>
-          {runs.map((r) => <option key={r} value={r}>{r}</option>)}
+          {runs.map((r) => (
+            <option key={r.api_run_id} value={r.api_run_id}>
+              {r.api_run_id} — {r.status}
+            </option>
+          ))}
         </select>
       </label>
     </div>

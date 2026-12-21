@@ -18,7 +18,7 @@ export default function ReAudit() {
       // refresh run list then select the new run
       if (project) {
         const rs = await api.projectRuns(project);
-        chooseRun(rs[rs.length - 1] ?? r.run_id);
+        chooseRun(rs.length ? rs[rs.length - 1].api_run_id : r.run_id);
       } else {
         chooseRun(r.run_id);
       }

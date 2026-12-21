@@ -64,6 +64,12 @@ def jobs() -> dict:
     return {r: json.loads(b) for r, b in rows}
 
 
+def jobs_for_project(project: str) -> dict:
+    """API job records belonging to a project, keyed by API run id."""
+    return {aid: rec for aid, rec in jobs().items()
+            if rec.get("project") == project}
+
+
 def runs_for_project(project: str) -> list:
     """Run IDs whose project folder matches, oldest first."""
     with closing(_db()) as c:

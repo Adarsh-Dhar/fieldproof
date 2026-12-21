@@ -9,7 +9,8 @@ Model under test: `gemini-3.1-flash-lite` (free tier, `GOOGLE_API_KEY` from `.en
 > block). All live Gemini results in §5–§6 **predate the backend repair
 > pass** described in §3 — they exercised the pre-repair code and should be
 > treated as historical evidence of model behaviour, not of the current
-> build. No live audits have been re-run since the repairs.
+> build. No live audits have been re-run since the repairs or the §7
+> release-pass fixes. Section 7 documents the current code state.
 
 ## 1. Environment / configuration changes made during testing
 
@@ -130,3 +131,40 @@ Ran concurrently earlier; completed after the 6 projects were recreated, so
   auto-approved.
 - Main risk: free-tier quota (15 RPM/model, 500 RPD on flash-lite) is easily
   exhausted by this 8-agent pipeline; concurrent jobs multiply the contention.
+
+## 7. Final release pass (2026-12-21, post external review)
+
+Three code corrections from the external review were implemented:
+
+| Fix | Files changed | Change |
+|---|---|---|
+| A. Run ID mismatch | `fieldproof/api.py`, `fieldproof/store.py`, `frontend/src/api/client.ts`, `frontend/src/api/selection.tsx`, `frontend/src/pages/ReAudit.tsx` | `GET /projects/{p}/runs` now returns `{api_run_id, run_id, status}` objects — API job ids mapped to their internal ADK run ids and live job status — instead of bare internal run ids. API jobs still in their starting phase (no internal run yet) are listed so they can be monitored. The React selector stores and uses `api_run_id`. `POST /runs/{id}/approval` additionally tolerates a bare internal run id so stale clients do not 404. |
+| B. Re-audit resolution | `fieldproof/report.py` | `compare()` now evaluates a structured closing-test result — `{finding_id, closing_test, check, check_status, result}` persisted as `close_test` records in the new run. A disappeared finding is `resolved` only when its closing test actually passes: the originating deterministic check (`checks.CHECKS[node]`) is re-executed on the new run and must not re-emit the same rule+subject. Missing/failed closing tests yield `requires_review`; a check that did not run yields `unverified`. Previously recorded results are reused. |
+| C. Docker CORS | `docker-compose.yml` | `FIELDPROOF_CORS: ${FIELDPROOF_CORS:-http://localhost:8080}` — the `.env`/shell value wins; `http://localhost:8080` is the fallback. |
+
+Regression tests added (5, in `tests/test_audit_repairs.py`):
+`test_project_runs_returns_api_run_ids`, `test_approval_accepts_internal_run_id`,
+`test_closing_test_result_recorded_and_resolves`,
+`test_closing_test_fails_when_check_still_fires`,
+`test_closing_test_without_description_never_resolves`.
+
+### Verification on this machine (offline — no live Gemini calls)
+
+| Check | Command | Result |
+|---|---|---|
+| Python compilation | `.venv/bin/python -m compileall -q fieldproof tests` | clean |
+| Backend tests | `.venv/bin/python -m pytest tests -x -q` | **53 passed**, 0 failed (~22s; was 48) |
+| Frontend production build | `npm run build` (`tsc -b && vite build`) | success — `dist/` bundle 189.91 kB |
+| Compose config | `docker compose config` | `FIELDPROOF_CORS` resolves from env; default `http://localhost:8080`; override verified |
+| Docker images | `docker compose build` | `fieldproof-api` and `fieldproof-web` built successfully |
+| Deployment smoke test | `docker compose up -d` + `curl` | backend `/healthz` → `{"ok":true}`; frontend `/` → HTTP 200; CORS preflight allows `http://localhost:8080`, rejects `https://evil.com` (400) |
+
+### Still unverified / pending
+
+- **Live Gemini audits have NOT been re-run** against this build. All §5–§6
+  live results predate both the repair pass and this release pass.
+- **Ecologist rulebook review is still pending** — the `unverified`
+  verification-status disclaimer in `rules.yaml` and generated reports is
+  intentionally preserved.
+- The deployment was smoke-tested locally via Docker Compose only; no
+  production host deployment has been performed.

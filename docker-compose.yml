@@ -16,7 +16,8 @@ services:
       FIELDPROOF_PROJECTS: /data/projects
       FIELDPROOF_OUTPUT: /data/runs
       # Only the nginx frontend origin may call the API from a browser.
-      FIELDPROOF_CORS: http://localhost:8080,https://fieldproof.example.com
+      # Set FIELDPROOF_CORS in .env to your deployment domain(s).
+      FIELDPROOF_CORS: ${FIELDPROOF_CORS:-http://localhost:8080}
     volumes:
       - fieldproof-data:/data
     restart: unless-stopped

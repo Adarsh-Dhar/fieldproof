@@ -35,13 +35,68 @@ def _evidence_files(run: str, evid: str) -> set:
     return set()
 
 
+def _closing_test_result(run: str, finding: dict, action: dict,
+                         check_cache: dict) -> dict:
+    """Structured outcome of a finding's closing test on `run`.
+
+    A closing test passes only when the check that produced the finding ran
+    to completion in this run AND re-executing that check no longer emits
+    the finding (same rule and subject). The finding's absence alone is not
+    enough, and neither is the mere presence of a closing-test description.
+    The result is persisted under kind 'close_test' so the audit trail
+    records exactly what was executed; a previously recorded result for the
+    same closing test is reused. Callers evaluate only findings that
+    disappeared from the new run.
+    """
+    fid = finding["id"]
+    closing = (action.get("closing_test") or "").strip()
+    node = finding.get("node", "")
+    node_check = f"{node}_check"
+    prior = store.get(run, "close_test", fid)
+    if prior and prior.get("closing_test") == closing \
+            and prior.get("result") in ("passed", "failed"):
+        return prior
+    status = store.get(run, "check_status", node_check)
+    rec = {"finding_id": fid, "closing_test": closing, "check": node_check,
+           "check_status": status, "result": "not_run"}
+    if not closing:
+        pass
+    elif status != "ran":
+        rec["result"] = "not_run" if status in (
+            None, "not_run", "incomplete", "partial") else "failed"
+    elif node in checks.CHECKS:
+        # Execute the closing test: re-run the deterministic check and
+        # confirm it does not reproduce this finding.
+        if node not in check_cache:
+            try:
+                check_cache[node] = checks.CHECKS[node](run)
+            except Exception as e:
+                check_cache[node] = e
+        emitted = check_cache[node]
+        if isinstance(emitted, Exception):
+            rec["result"] = "failed"
+            rec["error"] = f"closing test re-run failed: {emitted}"
+        else:
+            rec["result"] = "failed" if any(
+                f.get("rule") == finding.get("rule")
+                and f.get("subject") == finding.get("subject")
+                for f in emitted) else "passed"
+    else:
+        # No deterministic check backs this node; the completed audit run
+        # is itself the closing test.
+        rec["result"] = "passed"
+    store.put(run, "close_test", fid, rec)
+    return rec
+
+
 def compare(run: str, project: str) -> dict:
     """Compare this run with the previous decided run of the same project.
 
     A finding that disappears is NOT automatically resolved: it is resolved
-    only when its check ran, its remediation action has a closing test, and
-    the underlying evidence files are unchanged. Changed/removed evidence
-    means the disappearance needs human review.
+    only when its check ran in the new run, its remediation action's closing
+    test actually passes, and the underlying evidence files are unchanged.
+    Changed/removed evidence or a failed/missing closing test means the
+    disappearance needs human review.
     """
     prev = store.previous_run(project, run)
     if not prev:
@@ -65,6 +120,7 @@ def compare(run: str, project: str) -> dict:
 
     resolved, still_open, new_items, unverified, requires_review = [], [], [], [], []
     action_outcomes = []
+    check_cache = {}
     for fid, f in old.items():
         action = old_actions.get(fid) or {}
         outcome = {"finding_id": fid, "message": f["message"],
@@ -85,12 +141,17 @@ def compare(run: str, project: str) -> dict:
                 for ev in f.get("evidence", []):
                     ev_files |= _evidence_files(prev, ev)
                 touched = bool(ev_files & changed_set)
-                has_closing = bool((action.get("closing_test") or "").strip())
-                if touched or not has_closing:
+                # Resolution requires the closing test to actually pass —
+                # a recorded closing-test description alone proves nothing.
+                closing = _closing_test_result(run, f, action, check_cache)
+                outcome["closing_test_result"] = closing["result"]
+                if touched:
                     requires_review.append(f["message"])
                     outcome["result"] = "requires_review"
-                    if touched:
-                        outcome["changed_evidence"] = sorted(ev_files & changed_set)
+                    outcome["changed_evidence"] = sorted(ev_files & changed_set)
+                elif closing["result"] != "passed":
+                    requires_review.append(f["message"])
+                    outcome["result"] = "requires_review"
                 else:
                     resolved.append(f["message"])
                     outcome["result"] = "resolved"
@@ -269,6 +330,8 @@ def build(run: str) -> str:
             for o in outcomes:
                 extra = f" (evidence changed: {', '.join(o['changed_evidence'])})" \
                     if o.get("changed_evidence") else ""
+                ctr = o.get("closing_test_result")
+                extra += f" (closing test: {ctr})" if ctr else ""
                 lines.append(f"- {o['result']}: {o['message']} "
                              f"[action: {o.get('action_type') or '—'}, "
                              f"closing test: {o.get('closing_test') or '—'}]{extra}")
