@@ -1,0 +1,25 @@
+# FieldProof backend — FastAPI + ADK audit workers.
+# Build:  docker build -f Dockerfile.backend -t fieldproof-api .
+# Run:    docker run --env-file .env -p 8000:8000 \
+#           -v fieldproof-data:/data fieldproof-api
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    FIELDPROOF_PROJECTS=/data/projects \
+    FIELDPROOF_OUTPUT=/data/runs
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY fieldproof ./fieldproof
+
+# Persistent state (projects, evidence, SQLite stores) lives on the volume.
+RUN mkdir -p /data/projects /data/runs
+VOLUME ["/data"]
+
+EXPOSE 8000
+# Exactly ONE worker: audit jobs run as in-process threads.
+CMD ["uvicorn", "fieldproof.api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

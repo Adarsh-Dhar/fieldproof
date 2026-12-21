@@ -6,7 +6,7 @@ import StatusBadge from "../components/StatusBadge";
 
 export default function AuditExecution() {
   const { project, runId, chooseRun, Selectors } = useSelection();
-  const [offline, setOffline] = useState(true);
+  const [offline, setOffline] = useState(false);
   const [status, setStatus] = useState<RunStatus | null>(null);
   const [err, setErr] = useState("");
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);

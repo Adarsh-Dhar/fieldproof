@@ -11,12 +11,15 @@ export default function Findings() {
   const [findings, setFindings] = useState<Finding[]>([]);
   const [actions, setActions] = useState<ActionItem[]>([]);
   const [filter, setFilter] = useState("all");
+  const [err, setErr] = useState("");
 
   useEffect(() => {
-    setFindings([]); setActions([]);
+    setFindings([]); setActions([]); setErr("");
     if (runId) {
-      api.findings(runId).then(setFindings).catch(() => {});
-      api.actions(runId).then(setActions).catch(() => {});
+      api.findings(runId).then(setFindings)
+        .catch((e) => setErr(`Could not load findings: ${e.message}`));
+      api.actions(runId).then(setActions)
+        .catch((e) => setErr(`Could not load actions: ${e.message}`));
     }
   }, [runId]);
 
@@ -33,6 +36,7 @@ export default function Findings() {
       {!runId && <p>Select an audit run.</p>}
       {runId && (
         <div className="card">
+          {err && <p className="error">{err}</p>}
           <div className="row">
             <label>Show
               <select value={filter} onChange={(e) => setFilter(e.target.value)}>

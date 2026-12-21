@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type RunStatus } from "../api/client";
 import { useSelection } from "../api/selection";
 import StatusBadge from "../components/StatusBadge";
@@ -10,10 +10,23 @@ export default function Approval() {
     comment: "", acknowledge: false });
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  // Poll while a run is selected so the page notices when the audit pauses
+  // for approval (or finishes) without a manual refresh.
   useEffect(() => {
-    setStatus(null); setMsg("");
-    if (runId) api.runStatus(runId).then(setStatus).catch(() => {});
+    setStatus(null); setMsg(""); setErr("");
+    if (timer.current) { clearInterval(timer.current); timer.current = null; }
+    if (!runId) return;
+    const poll = () => api.runStatus(runId!).then((s) => {
+      setStatus(s);
+      if (s.finished || s.error || (s.approval?.decision && s.approval.decision !== "pending")) {
+        if (timer.current) { clearInterval(timer.current); timer.current = null; }
+      }
+    }).catch((e) => setErr(String(e?.message ?? e)));
+    poll();
+    timer.current = setInterval(poll, 3000);
+    return () => { if (timer.current) clearInterval(timer.current); };
   }, [runId]);
 
   async function submit(e: React.FormEvent) {
@@ -21,7 +34,8 @@ export default function Approval() {
     try {
       await api.submitApproval(runId!, form);
       setMsg("Approval submitted — the audit will resume and finish.");
-      setTimeout(() => api.runStatus(runId!).then(setStatus).catch(() => {}), 3000);
+      setTimeout(() => api.runStatus(runId!).then(setStatus)
+        .catch((e) => setErr(String(e?.message ?? e))), 3000);
     } catch (ex: any) { setErr(String(ex.message ?? ex)); }
   }
 

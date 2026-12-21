@@ -7,12 +7,15 @@ export default function Projects() {
   const { projects, project, setProject } = useSelection();
   const [meta, setMeta] = useState<any>(null);
   const [files, setFiles] = useState<any[]>([]);
+  const [err, setErr] = useState("");
 
   useEffect(() => {
-    setMeta(null); setFiles([]);
+    setMeta(null); setFiles([]); setErr("");
     if (project) {
-      api.projectMeta(project).then(setMeta).catch(() => {});
-      api.projectFiles(project).then(setFiles).catch(() => {});
+      api.projectMeta(project).then(setMeta)
+        .catch((e) => setErr(`Could not load project: ${e.message}`));
+      api.projectFiles(project).then(setFiles)
+        .catch((e) => setErr(`Could not load files: ${e.message}`));
     }
   }, [project]);
 
@@ -31,6 +34,7 @@ export default function Projects() {
           {!projects.length && <li>No projects yet.</li>}
         </ul>
       </div>
+      {err && <p className="error">{err}</p>}
       {meta && (
         <div className="card">
           <h2>{project} — metadata</h2>

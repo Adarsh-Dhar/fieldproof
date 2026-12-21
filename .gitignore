@@ -7,8 +7,10 @@ __pycache__/
 .env
 fieldproof/.env
 
-# Generated runs and local DB
+# Generated runs, local DB and logs
 runs/
+*.log
+live_validate.log
 gemini_results*.json
 
 # Ad-hoc test project copies (keep clean/ and flawed/)

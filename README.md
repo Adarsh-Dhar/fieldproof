@@ -37,9 +37,11 @@ uvicorn fieldproof.api:app --port 8000
 
 | Endpoint | Purpose |
 |---|---|
+| `POST /auth/session` | Exchange `FIELDPROOF_API_KEY` for a bearer token (skipped when no key is set) |
+| `GET /healthz` | Liveness probe |
 | `POST /projects` | Create a project (`{name, lat, lon, required_seasons, ...}`) |
 | `GET /projects` | List projects |
-| `POST /projects/{id}/files` | Upload evidence (multipart) |
+| `POST /projects/{id}/files` | Upload evidence (multipart; accepts relative paths) |
 | `POST /projects/{id}/runs?offline=true` | Start an audit (returns job id) |
 | `GET /runs/{id}` | Status, check/execution statuses, awaiting-approval flag |
 | `GET /runs/{id}/findings` `/claims` `/actions` | Results |
@@ -48,7 +50,47 @@ uvicorn fieldproof.api:app --port 8000
 | `GET /runs/{id}/report` | Markdown audit report |
 
 The audit worker blocks at the human-review step until `POST .../approval`
-supplies a decision, preserving ADK session state across requests.
+supplies a decision. Job records persist in `FIELDPROOF_OUTPUT/fieldproof.db`
+and ADK sessions in `FIELDPROOF_OUTPUT/adk_sessions.db`, so after a restart an
+audit paused at approval **resumes automatically**; an audit interrupted
+mid-pipeline is marked `interrupted` — start a new audit or re-audit.
+
+**Auth:** set `FIELDPROOF_API_KEY` to require credentials on every route except
+`/auth/session` and `/healthz`. Clients may send `X-API-Key: <key>` (scripts)
+or `Authorization: Bearer <token>` from `POST /auth/session`. Rate limits:
+`FIELDPROOF_RATE_LIMIT` / `FIELDPROOF_UPLOAD_RATE_LIMIT` requests/min per IP.
+Run exactly ONE uvicorn worker — audit jobs are in-process threads.
+
+## Frontend (React dashboard)
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173, proxies /api -> :8000
+npm run build      # production bundle in frontend/dist
+```
+
+The UI covers project creation, evidence upload (including whole-folder
+upload), audit execution, findings, claim review, human approval, re-audit and
+the Markdown report. When `FIELDPROOF_API_KEY` is set, the app asks for the key
+once and stores the returned session token — the key is never bundled.
+
+## Deployment
+
+```bash
+docker compose up -d --build     # backend :8000, frontend :8080
+```
+
+`docker-compose.yml` runs the FastAPI backend (`Dockerfile.backend`) and an
+nginx-served frontend (`frontend/Dockerfile` + `frontend/nginx.conf`, which
+proxies `/api/` to the backend). Both share the `fieldproof-data` volume
+mounted at `/data` (`FIELDPROOF_PROJECTS=/data/projects`,
+`FIELDPROOF_OUTPUT=/data/runs`), so projects, evidence and the SQLite job /
+ADK session stores survive container restarts. Set `FIELDPROOF_API_KEY`,
+`GOOGLE_API_KEY` and `FIELDPROOF_CORS` (your public origin) in `.env` — see
+`.env.example`. For a non-Docker host, serve `frontend/dist` behind any static
+host or reverse proxy that forwards `/api/` to the backend, and set
+`FIELDPROOF_CORS` accordingly.
 
 ## Project folder format
 
@@ -110,5 +152,7 @@ unknown IDs are rejected. Absolute species-absence claims can never be marked
 - GBIF lookups are off by default (`FIELDPROOF_GBIF=1` to enable) and are
   supplementary context only.
 - Re-audit compares against the last run a reviewer approved or rejected.
-- `adk web` keeps sessions in its own store; approve within the same session.
-- No React dashboard yet — use the API above or `adk web` for development.
+- The API persists jobs and ADK sessions on disk; run a single uvicorn worker.
+  Audits paused at approval resume after a restart; audits interrupted
+  mid-pipeline are marked `interrupted` and must be re-run.
+- React dashboard: `cd frontend && npm run dev` (see above).

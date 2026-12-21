@@ -6,51 +6,195 @@ Audit execution runs in a worker thread. When the workflow reaches human
 approval, the worker blocks until POST /runs/{id}/approval supplies the
 decision, so the ADK session state is preserved across API requests.
 
-LIMITATIONS: audit jobs live in this process's memory (_JOBS) and the ADK
-InMemoryRunner session does not survive a restart. Job *metadata* is persisted
-to the store for visibility, but a restarted server cannot resume a paused
-audit — run exactly ONE uvicorn worker until persistent session/job storage
-is implemented.
+PERSISTENCE: job records are stored in the SQLite document store and ADK
+sessions in `FIELDPROOF_OUTPUT/adk_sessions.db` (SqliteSessionService). A
+single uvicorn worker is required — audit workers are in-process threads.
+On startup, jobs interrupted by a restart are recovered: audits paused at the
+human-review step resume automatically once their persisted session is found;
+audits interrupted mid-pipeline are marked `interrupted` and should be
+re-audited.
 
-Auth: set FIELDPROOF_API_KEY to require an `X-API-Key` header on every
-request. CORS origins come from FIELDPROOF_CORS (comma-separated).
+Auth: set FIELDPROOF_API_KEY to require authentication. POST /auth/session
+exchanges the key for a short-lived bearer token (the frontend stores it in
+localStorage — the secret itself is never shipped in browser code). The raw
+`X-API-Key` header is also accepted for scripts. CORS origins come from
+FIELDPROOF_CORS (comma-separated).
+
+Rate limiting: per-client-IP sliding window, FIELDPROOF_RATE_LIMIT requests
+per minute generally and FIELDPROOF_UPLOAD_RATE_LIMIT for file uploads.
 """
 import asyncio
+import base64
 import hashlib
+import hmac
 import json
 import os
 import threading
 import time
 import uuid
+from collections import deque
+from contextlib import asynccontextmanager
 from pathlib import Path, PurePosixPath
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, field_validator
+from starlette.responses import JSONResponse
 
 from . import cli, config, store
 from .ingest import project_dir
 
-API_KEY = os.getenv("FIELDPROOF_API_KEY", "")
+API_KEY = config.API_KEY
 CORS_ORIGINS = [o.strip() for o in os.getenv(
     "FIELDPROOF_CORS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
     if o.strip()]
 
-app = FastAPI(title="FieldProof", version="2.1",
+@asynccontextmanager
+async def _lifespan(_app):
+    _recover_jobs()
+    yield
+
+
+app = FastAPI(title="FieldProof", version="2.2", lifespan=_lifespan,
              description="Evidence audit API for England NBW bat surveys")
+
+
+class RateLimitMiddleware:
+    """Per-IP sliding-window rate limit (pure ASGI, no extra dependencies)."""
+
+    def __init__(self, app, general=None, upload=None, window=60.0):
+        self.app = app
+        self.general = general or config.RATE_LIMIT_PER_MIN
+        self.upload = upload or config.UPLOAD_RATE_LIMIT_PER_MIN
+        self.window = window
+        self._hits: dict[str, deque] = {}
+        self._lock = threading.Lock()
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        method = scope.get("method", "GET")
+        path = scope.get("path", "")
+        is_upload = method == "POST" and path.endswith("/files")
+        limit = self.upload if is_upload else self.general
+        client = (scope.get("client") or ("unknown", 0))[0]
+        now = time.monotonic()
+        with self._lock:
+            hits = self._hits.setdefault(client, deque())
+            while hits and now - hits[0] > self.window:
+                hits.popleft()
+            if len(hits) >= limit:
+                resp = JSONResponse({"detail": "rate limit exceeded"}, status_code=429)
+                await resp(scope, receive, send)
+                return
+            hits.append(now)
+        await self.app(scope, receive, send)
+
+
+# Rate limiter sits inside CORS so preflight OPTIONS never consume quota.
+app.add_middleware(RateLimitMiddleware)
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS,
                    allow_methods=["*"], allow_headers=["*"])
 
-# api run id -> live audit state
+# api run id -> live audit state (threading primitives; durable state is in store)
 _JOBS: dict[str, dict] = {}
 _JOBS_LOCK = threading.Lock()
+
+# Shared persistent ADK session store; created lazily so importing this module
+# does not touch the filesystem.
+_SESSION_SERVICE = None
+_SESSION_LOCK = threading.Lock()
 
 ALLOWED_UPLOAD_SUFFIXES = {
     ".pdf", ".docx", ".md", ".txt", ".csv", ".geojson", ".json",
     ".jpg", ".jpeg", ".png", ".heic", ".tif", ".tiff",
 }
 SEASONS = {"spring", "summer", "autumn", "winter"}
+# Job statuses that mean "the worker is (or was) alive". Anything else is final.
+LIVE_STATUSES = {"starting", "running", "awaiting_approval"}
+
+
+def _session_service():
+    global _SESSION_SERVICE
+    with _SESSION_LOCK:
+        if _SESSION_SERVICE is None:
+            from google.adk.sessions.sqlite_session_service import (
+                SqliteSessionService)
+            _SESSION_SERVICE = SqliteSessionService(
+                db_path=str(config.adk_db_path()))
+        return _SESSION_SERVICE
+
+
+# ---------------------------------------------------------------- auth ----
+
+def _b64e(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def _b64d(text: str) -> bytes:
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def _make_token(ttl: int) -> str:
+    payload = _b64e(json.dumps({"exp": int(time.time()) + ttl}).encode())
+    sig = hmac.new(API_KEY.encode(), payload.encode(), hashlib.sha256).hexdigest()
+    return f"{payload}.{sig}"
+
+
+def _token_valid(token: str) -> bool:
+    try:
+        payload, sig = token.rsplit(".", 1)
+        expect = hmac.new(API_KEY.encode(), payload.encode(),
+                          hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig, expect):
+            return False
+        return int(json.loads(_b64d(payload)).get("exp", 0)) > time.time()
+    except Exception:
+        return False
+
+
+class LoginIn(BaseModel):
+    api_key: str
+
+
+@app.post("/auth/session")
+def login(body: LoginIn):
+    """Exchange the shared API key for a short-lived bearer token."""
+    if not API_KEY:
+        raise HTTPException(400, "server has no FIELDPROOF_API_KEY configured; "
+                                 "authentication is disabled")
+    if not hmac.compare_digest(body.api_key, API_KEY):
+        raise HTTPException(401, "invalid API key")
+    return {"token": _make_token(config.TOKEN_TTL_SECONDS),
+            "expires_in": config.TOKEN_TTL_SECONDS}
+
+
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}
+
+
+def _auth(request: Request,
+          x_api_key: str | None = Header(default=None),
+          authorization: str | None = Header(default=None)):
+    if not API_KEY:
+        return
+    if request.url.path in ("/auth/session", "/healthz"):
+        return
+    if x_api_key and hmac.compare_digest(x_api_key, API_KEY):
+        return
+    if authorization and authorization.startswith("Bearer ") \
+            and _token_valid(authorization[7:].strip()):
+        return
+    raise HTTPException(401, "invalid or missing credentials "
+                             "(X-API-Key header or bearer token)")
+
+
+# Apply auth to every route when FIELDPROOF_API_KEY is configured.
+if API_KEY:
+    app.router.dependencies.append(Depends(_auth))
 
 
 class ProjectIn(BaseModel):
@@ -117,16 +261,6 @@ class ApprovalIn(BaseModel):
     acknowledge: bool = False
 
 
-def _auth(x_api_key: str | None = Header(default=None)):
-    if API_KEY and x_api_key != API_KEY:
-        raise HTTPException(401, "invalid or missing X-API-Key")
-
-
-# Apply auth to every route when FIELDPROOF_API_KEY is configured.
-if API_KEY:
-    app.router.dependencies.append(Depends(_auth))
-
-
 def _job(api_id: str) -> dict:
     with _JOBS_LOCK:
         if api_id not in _JOBS:
@@ -134,11 +268,23 @@ def _job(api_id: str) -> dict:
         return _JOBS[api_id]
 
 
+def _persist(api_id: str, status: str, **extra) -> None:
+    job = _JOBS.get(api_id) or {}
+    rec = {"api_run_id": api_id, "project": job.get("project"),
+           "status": status,
+           "mode": "offline" if job.get("offline") else "live"}
+    rec.update(extra)
+    store.put(api_id, "job", "job", rec)
+
+
 def _resolve(run_id: str) -> str:
     """Map an API job id (or a raw internal run id) to the internal run id."""
     job = _JOBS.get(run_id)
     if job and job.get("internal"):
         return job["internal"]
+    persisted = store.jobs().get(run_id)
+    if persisted and persisted.get("run_id"):
+        return persisted["run_id"]
     if store.get(run_id, "meta", "project") is not None:
         return run_id
     raise HTTPException(404, "run not found or not yet ingested")
@@ -267,17 +413,8 @@ def project_runs(project: str):
     return store.runs_for_project(project)
 
 
-def _start_audit(project: str, offline: bool, model=None) -> str:
-    api_id = uuid.uuid4().hex[:8]
-    job = {"project": project, "internal": None, "done": threading.Event(),
-           "result": None, "error": None, "approval_wait": threading.Event(),
-           "reply": None, "model": model}
-    with _JOBS_LOCK:
-        _JOBS[api_id] = job
-    store.put(api_id, "job", "job",
-              {"api_run_id": api_id, "project": project, "status": "starting",
-               "mode": "offline" if offline else "live"})
-
+def _make_decide(api_id: str, job: dict, project: str, offline: bool):
+    """Blocking callback the workflow uses to wait for the human decision."""
     def decide(message: str, run_id: str | None = None):
         # The workflow hands us the EXACT internal run id at the approval
         # pause — no guessing via runs_for_project, which races on concurrent
@@ -294,16 +431,61 @@ def _start_audit(project: str, offline: bool, model=None) -> str:
                        "status": "awaiting_approval"})
         job["approval_message"] = message
         job["approval_wait"].set()
+        _persist(api_id, "awaiting_approval",
+                 run_id=job.get("internal"),
+                 approval_message=message,
+                 **{k: job["pause"][k] for k in
+                    ("session_id", "invocation_id", "interrupt_id")
+                    if job.get("pause")})
         # Block until the API supplies the reviewer's reply (or 24h timeout).
         deadline = time.time() + 24 * 3600
         while job["reply"] is None and time.time() < deadline:
             time.sleep(0.25)
         return job["reply"]
+    return decide
+
+
+def _make_on_pause(api_id: str, job: dict, project: str, offline: bool):
+    def on_pause(info: dict):
+        job["pause"] = info
+        _persist(api_id, "awaiting_approval", run_id=info["run_id"],
+                 approval_message=info.get("message"),
+                 session_id=info["session_id"],
+                 invocation_id=info.get("invocation_id"),
+                 interrupt_id=info.get("interrupt_id"))
+    return on_pause
+
+
+def _finish_job(api_id: str, job: dict, project: str):
+    """Record the terminal state of a finished/failed audit worker."""
+    internal = job.get("internal")
+    if job["error"]:
+        _persist(api_id, "failed", run_id=internal, error=job["error"])
+    elif internal:
+        _persist(api_id, "finished", run_id=internal,
+                 decision=(job.get("result") or {}).get("decision")
+                 if isinstance(job.get("result"), dict) else None)
+    else:
+        _persist(api_id, "finished")
+
+
+def _start_audit(project: str, offline: bool, model=None) -> str:
+    api_id = uuid.uuid4().hex[:8]
+    job = {"project": project, "internal": None, "done": threading.Event(),
+           "result": None, "error": None, "approval_wait": threading.Event(),
+           "reply": None, "model": model, "offline": offline, "pause": None,
+           "approval_message": None}
+    with _JOBS_LOCK:
+        _JOBS[api_id] = job
+    _persist(api_id, "starting")
 
     def work():
         try:
-            result = asyncio.run(cli.audit(project, offline=offline, model=model,
-                                            decide=decide))
+            result = asyncio.run(cli.audit(
+                project, offline=offline, model=model,
+                decide=_make_decide(api_id, job, project, offline),
+                session_service=_session_service(),
+                on_pause=_make_on_pause(api_id, job, project, offline)))
             job["result"] = result
             job["internal"] = result.get("run_id") if isinstance(result, dict) else None
             if job["internal"] is None:
@@ -317,14 +499,88 @@ def _start_audit(project: str, offline: bool, model=None) -> str:
                            if isinstance(job["result"], dict) else None})
         except Exception as e:  # surfaced via GET /runs/{id}
             job["error"] = str(e)
-            store.put(api_id, "job", "job",
-                      {"api_run_id": api_id, "project": project,
-                       "status": "failed", "error": str(e)})
         finally:
+            _finish_job(api_id, job, project)
             job["done"].set()
 
     threading.Thread(target=work, daemon=True).start()
     return api_id
+
+
+def _resume_audit(api_id: str, rec: dict) -> None:
+    """Rebuild the live job entry for a persisted awaiting-approval audit and
+    spawn a worker that resumes its ADK session after a reply arrives."""
+    info = {"session_id": rec.get("session_id"),
+            "invocation_id": rec.get("invocation_id"),
+            "interrupt_id": rec.get("interrupt_id"),
+            "run_id": rec.get("run_id"),
+            "message": rec.get("approval_message")}
+    if not all(info.get(k) for k in ("session_id", "interrupt_id", "run_id")):
+        _persist(api_id, "interrupted",
+                 error="paused audit lacks session data; start a new audit")
+        return
+    project = rec.get("project")
+    job = {"project": project, "internal": rec.get("run_id"),
+           "done": threading.Event(), "result": None, "error": None,
+           "approval_wait": threading.Event(), "reply": None,
+           "model": rec.get("model"), "offline": rec.get("offline", False),
+           "pause": info, "approval_message": rec.get("approval_message")}
+    job["approval_wait"].set()
+    with _JOBS_LOCK:
+        _JOBS[api_id] = job
+    _persist(api_id, "awaiting_approval", run_id=rec.get("run_id"),
+             approval_message=rec.get("approval_message"),
+             session_id=info["session_id"],
+             invocation_id=info.get("invocation_id"),
+             interrupt_id=info.get("interrupt_id"))
+
+    def work():
+        try:
+            result = asyncio.run(cli.resume(
+                info, decide=_make_decide(api_id, job, project,
+                                          job["offline"]),
+                session_service=_session_service(),
+                offline=job["offline"], model=job.get("model")))
+            job["result"] = result
+            if isinstance(result, dict) and result.get("run_id"):
+                job["internal"] = result["run_id"]
+            if job["internal"]:
+                store.put(job["internal"], "job", api_id,
+                          {"api_run_id": api_id, "project": project,
+                           "status": "finished",
+                           "decision": (job["result"] or {}).get("decision")
+                           if isinstance(job["result"], dict) else None})
+        except Exception as e:
+            job["error"] = str(e)
+        finally:
+            _finish_job(api_id, job, project)
+            job["done"].set()
+
+    threading.Thread(target=work, daemon=True).start()
+
+
+def _recover_jobs() -> None:
+    """Startup recovery: resume paused audits; mark the rest interrupted."""
+    try:
+        persisted = store.jobs()
+    except Exception:
+        return
+    for api_id, rec in persisted.items():
+        status = rec.get("status")
+        if status not in LIVE_STATUSES:
+            continue
+        if api_id in _JOBS:
+            continue
+        if status == "awaiting_approval":
+            try:
+                _resume_audit(api_id, rec)
+                continue
+            except Exception:
+                pass
+        _persist(api_id, "interrupted",
+                 run_id=rec.get("run_id"),
+                 error="server restarted while the audit was running; "
+                       "start a new audit or re-audit the project")
 
 
 @app.post("/projects/{project}/runs")
@@ -343,6 +599,20 @@ def run_status(run_id: str):
                "awaiting_approval": job["approval_wait"].is_set() and job["reply"] is None,
                "approval_message": job.get("approval_message")}
         if internal:
+            out.update(_snapshot(internal))
+            out["run_id"] = internal
+        return out
+    persisted = store.jobs().get(run_id)
+    if persisted:
+        internal = persisted.get("run_id")
+        status = persisted.get("status")
+        out = {"api_run_id": run_id, "project": persisted.get("project"),
+               "finished": status not in LIVE_STATUSES,
+               "job_status": status,
+               "error": persisted.get("error"),
+               "awaiting_approval": status == "awaiting_approval",
+               "approval_message": persisted.get("approval_message")}
+        if internal and store.get(internal, "meta", "project") is not None:
             out.update(_snapshot(internal))
             out["run_id"] = internal
         return out
@@ -395,8 +665,15 @@ def submit_approval(run_id: str, body: ApprovalIn):
         raise HTTPException(400, "reviewer identity is required")
     job = _JOBS.get(run_id)
     if not job:
-        raise HTTPException(404, "no live run; approvals must be submitted while the "
-                                 "audit is paused at the human-review step")
+        # A persisted awaiting-approval job whose resume worker has not been
+        # rebuilt yet (e.g. approval arrived between restart and recovery).
+        rec = store.jobs().get(run_id)
+        if rec and rec.get("status") == "awaiting_approval":
+            _resume_audit(run_id, rec)
+            job = _JOBS.get(run_id)
+        if not job:
+            raise HTTPException(404, "no live run; approvals must be submitted while the "
+                                     "audit is paused at the human-review step")
     if job["reply"] is not None:
         raise HTTPException(409, "approval already submitted for this run")
     if not job["approval_wait"].is_set():
@@ -409,8 +686,15 @@ def submit_approval(run_id: str, body: ApprovalIn):
 @app.post("/runs/{run_id}/reaudit")
 def reaudit(run_id: str, offline: bool = False):
     job = _JOBS.get(run_id)
-    project = job["project"] if job else (
-        store.get(_resolve(run_id), "meta", "project") or {}).get("folder")
+    if job:
+        project = job["project"]
+    else:
+        persisted = store.jobs().get(run_id)
+        if persisted and persisted.get("project"):
+            project = persisted["project"]
+        else:
+            project = (store.get(_resolve(run_id), "meta", "project")
+                       or {}).get("folder")
     if not project:
         raise HTTPException(404, "project not found")
     return {"run_id": _start_audit(project, offline)}
@@ -420,6 +704,10 @@ def reaudit(run_id: str, offline: bool = False):
 def run_report(run_id: str):
     job = _JOBS.get(run_id)
     internal = job.get("internal") if job else None
+    if internal is None:
+        persisted = store.jobs().get(run_id)
+        if persisted and persisted.get("run_id"):
+            internal = persisted["run_id"]
     run = internal or _resolve(run_id)
     from . import report as report_mod
     path = report_mod.build(run)

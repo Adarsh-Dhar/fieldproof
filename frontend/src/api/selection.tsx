@@ -10,15 +10,18 @@ export function useSelection() {
   const [project, setProject] = useState(ls("fp_project"));
   const [runId, setRunId] = useState(ls("fp_run"));
   const [runs, setRuns] = useState<string[]>([]);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
-    api.listProjects().then(setProjects).catch(() => {});
+    api.listProjects().then(setProjects)
+      .catch((e) => setLoadError(`Could not reach the API: ${e.message}`));
   }, []);
 
   useEffect(() => {
     setls("fp_project", project);
     if (!project) { setRuns([]); return; }
-    api.projectRuns(project).then(setRuns).catch(() => setRuns([]));
+    api.projectRuns(project).then(setRuns)
+      .catch((e) => setLoadError(`Could not load runs: ${e.message}`));
   }, [project]);
 
   const chooseRun = useCallback((id: string) => {
@@ -32,6 +35,7 @@ export function useSelection() {
 
   const Selectors = () => (
     <div className="selectors">
+      {loadError && <p className="error">{loadError}</p>}
       <label>Project
         <select value={project} onChange={(e) => { setProject(e.target.value); setRunId(""); setls("fp_run", ""); }}>
           <option value="">— choose —</option>

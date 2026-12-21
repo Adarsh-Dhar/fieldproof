@@ -8,12 +8,15 @@ export default function ClaimReview() {
   const { runId, Selectors } = useSelection();
   const [pairs, setPairs] = useState<ClaimVerdictPair[]>([]);
   const [ch, setCh] = useState<Challenges | null>(null);
+  const [err, setErr] = useState("");
 
   useEffect(() => {
-    setPairs([]); setCh(null);
+    setPairs([]); setCh(null); setErr("");
     if (runId) {
-      api.claims(runId).then(setPairs).catch(() => {});
-      api.challenges(runId).then(setCh).catch(() => {});
+      api.claims(runId).then(setPairs)
+        .catch((e) => setErr(`Could not load claims: ${e.message}`));
+      api.challenges(runId).then(setCh)
+        .catch((e) => setErr(`Could not load review data: ${e.message}`));
     }
   }, [runId]);
 
@@ -24,6 +27,7 @@ export default function ClaimReview() {
       {!runId && <p>Select an audit run.</p>}
       {runId && (
         <div className="card">
+          {err && <p className="error">{err}</p>}
           {pairs.map(({ claim: c, verdict: v }) => (
             <div key={c.claim_id} className="claim">
               <div className="finding-head">

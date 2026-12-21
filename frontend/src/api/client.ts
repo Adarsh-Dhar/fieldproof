@@ -2,19 +2,31 @@
 // the backend owns all audit state; this only transports it.
 
 const BASE = (import.meta as any).env?.VITE_API_URL ?? "/api";
-const API_KEY = (import.meta as any).env?.VITE_API_KEY ?? "";
+// Bearer token minted by POST /auth/session. The shared API key itself is
+// never stored in or shipped with the frontend bundle.
+const TOKEN_KEY = "fp_token";
+
+export function getToken(): string {
+  return localStorage.getItem(TOKEN_KEY) ?? "";
+}
+export function setToken(token: string) {
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
 
 async function req<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
+  const token = getToken();
   const res = await fetch(`${BASE}${path}`, {
     ...opts,
     headers: {
       ...(opts.body && !(opts.body instanceof FormData)
         ? { "Content-Type": "application/json" }
         : {}),
-      ...(API_KEY ? { "X-API-Key": API_KEY } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(opts.headers ?? {}),
     },
   });
+  if (res.status === 401) setToken("");
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -27,6 +39,10 @@ async function req<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  login: (apiKey: string) =>
+    req<{ token: string; expires_in: number }>("/auth/session", {
+      method: "POST", body: JSON.stringify({ api_key: apiKey }),
+    }),
   listProjects: () => req<string[]>("/projects"),
   createProject: (p: ProjectIn) =>
     req("/projects", { method: "POST", body: JSON.stringify(p) }),

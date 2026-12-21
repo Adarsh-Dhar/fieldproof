@@ -1,0 +1,37 @@
+# FieldProof production deployment — one backend worker + nginx frontend.
+#
+#   cp .env.example .env   # then fill in FIELDPROOF_API_KEY, GOOGLE_API_KEY
+#   docker compose up -d --build
+#
+# Persistent state (projects, evidence files, SQLite job/session stores)
+# lives in the `fieldproof-data` volume mounted at /data in the backend.
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    image: fieldproof-api
+    env_file: .env
+    environment:
+      FIELDPROOF_PROJECTS: /data/projects
+      FIELDPROOF_OUTPUT: /data/runs
+      # Only the nginx frontend origin may call the API from a browser.
+      FIELDPROOF_CORS: http://localhost:8080,https://fieldproof.example.com
+    volumes:
+      - fieldproof-data:/data
+    restart: unless-stopped
+    # The API is also reachable directly on :8000 for scripts/health checks.
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build: ./frontend
+    image: fieldproof-web
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+volumes:
+  fieldproof-data:

@@ -53,6 +53,17 @@ def evidence_ids(run: str) -> set:
     return ids
 
 
+def jobs() -> dict:
+    """API-level job records (kind='job', id='job'), keyed by API run id.
+
+    These persist across restarts so the API can recover or report the state
+    of audits that were live when the process stopped.
+    """
+    with closing(_db()) as c:
+        rows = c.execute("SELECT run, body FROM doc WHERE kind='job' AND id='job'").fetchall()
+    return {r: json.loads(b) for r, b in rows}
+
+
 def runs_for_project(project: str) -> list:
     """Run IDs whose project folder matches, oldest first."""
     with closing(_db()) as c:

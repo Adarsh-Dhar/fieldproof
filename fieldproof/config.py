@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-MODEL = os.getenv("FIELDPROOF_MODEL", "gemini-flash-latest")
+MODEL = os.getenv("FIELDPROOF_MODEL", "gemini-3.1-flash-lite")
 PROJECTS = Path(os.getenv("FIELDPROOF_PROJECTS", "demo/projects")).resolve()
 OUTPUT = Path(os.getenv("FIELDPROOF_OUTPUT", "runs")).resolve()
 RULEBOOK = Path(os.getenv("FIELDPROOF_RULEBOOK", Path(__file__).with_name("rules.yaml"))).resolve()
@@ -9,6 +9,11 @@ USE_GBIF = os.getenv("FIELDPROOF_GBIF", "0") == "1"
 MAX_REVIEW_ROUNDS = 2
 AGENT_RETRIES = 2
 MAX_FILE_BYTES = int(os.getenv("FIELDPROOF_MAX_FILE_MB", "50")) * 1024 * 1024
+# API server settings (fieldproof.api)
+API_KEY = os.getenv("FIELDPROOF_API_KEY", "")
+TOKEN_TTL_SECONDS = int(os.getenv("FIELDPROOF_TOKEN_TTL_HOURS", "12")) * 3600
+RATE_LIMIT_PER_MIN = int(os.getenv("FIELDPROOF_RATE_LIMIT", "300"))
+UPLOAD_RATE_LIMIT_PER_MIN = int(os.getenv("FIELDPROOF_UPLOAD_RATE_LIMIT", "120"))
 TIMEZONE = "Europe/London"
 
 # Audit scope. FieldProof is an evidence audit, not a regulatory certification.
@@ -26,3 +31,9 @@ ASSESSMENT_DATE = os.getenv("FIELDPROOF_ASSESSMENT_DATE", "")  # ISO date; defau
 def db_path() -> Path:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     return OUTPUT / "fieldproof.db"
+
+
+def adk_db_path() -> Path:
+    """SQLite database backing the persistent ADK session service."""
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    return OUTPUT / "adk_sessions.db"

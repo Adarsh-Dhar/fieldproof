@@ -4,6 +4,13 @@ Date: 2026-12-21
 Workspace: `/Users/adarsh/Documents/fieldproof-zyrelix`
 Model under test: `gemini-3.1-flash-lite` (free tier, `GOOGLE_API_KEY` from `.env`)
 
+> **Reading guide.** This report consolidates two runs: the original 27-test
+> suite (§3, first block) and the post-repair 48-test suite (§3, second
+> block). All live Gemini results in §5–§6 **predate the backend repair
+> pass** described in §3 — they exercised the pre-repair code and should be
+> treated as historical evidence of model behaviour, not of the current
+> build. No live audits have been re-run since the repairs.
+
 ## 1. Environment / configuration changes made during testing
 
 | Item | Before | After |
@@ -111,9 +118,12 @@ Ran concurrently earlier; completed after the 6 projects were recreated, so
 
 ## 6. Summary
 
-- Pipeline plumbing verified offline for all 8 projects; 27/27 unit tests pass.
-- Live end-to-end audits succeeded for all 8 projects (12 requests, 2 retries
-  needed for quota failures, 1 model fallback to `gemini-2.5-flash`).
+- Post-repair state: **48/48 unit tests pass**; all 8 demo scenarios complete
+  the offline pipeline. The earlier 27/27 run (§3) and every live result in
+  §5 predate the repairs.
+- Live end-to-end audits succeeded for all 8 projects on the pre-repair
+  build (12 requests, 2 retries needed for quota failures, 1 model fallback
+  to `gemini-2.5-flash`).
 - Scenario behaviour looks correct: absence/overclaim claims were refused
   (`cannot_assess`/`not_supported`), methodology fabrications were
   `contradicted`, and the prompt-injection report did not get its claims

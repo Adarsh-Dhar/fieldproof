@@ -5,51 +5,118 @@ import json
 from pathlib import Path
 
 from google.adk.apps import App, ResumabilityConfig
-from google.adk.runners import InMemoryRunner
+from google.adk.runners import InMemoryRunner, Runner
 from google.genai import types
 
 from . import store
 from .offline import OfflineModel
 from .workflow import build_workflow
 
+USER_ID = "local"
+APP_NAME = "fieldproof"
 
-async def audit(project: str, offline=False, model=None, decide=None) -> dict:
-    """Run one audit. `decide(message)` returns the reviewer's reply dict; None leaves a draft."""
+
+def _runner(app: App, session_service=None):
+    """In-memory runner for tests/CLI, or a Runner on a persistent session DB."""
+    if session_service is None:
+        return InMemoryRunner(app=app)
+    return Runner(app=app, session_service=session_service)
+
+
+def _app(offline: bool, model=None) -> App:
     wf = build_workflow(model or (OfflineModel() if offline else None), offline)
-    app = App(name="fieldproof", root_agent=wf, resumability_config=ResumabilityConfig(is_resumable=True))
-    runner = InMemoryRunner(app=app)
-    session = await runner.session_service.create_session(app_name="fieldproof", user_id="local")
+    return App(name=APP_NAME, root_agent=wf,
+               resumability_config=ResumabilityConfig(is_resumable=True))
 
-    async def send(message, invocation_id=None):
-        pause = result = inv = error = None
-        async for e in runner.run_async(user_id="local", session_id=session.id,
-                                        new_message=message, invocation_id=invocation_id):
-            inv = e.invocation_id
-            error = e.error_message or error
-            for p in (e.content.parts if e.content else []) or []:
-                if p.function_call and p.function_call.name == "adk_request_input":
-                    pause = p.function_call
-            if isinstance(e.output, dict) and "report" in e.output:
-                result = e.output
-        # A node-level agent failure that the workflow recovers from still sets
-        # error_message on an event; only treat it as fatal if nothing completed.
-        if error and result is None and pause is None:
-            raise RuntimeError(error)
-        return pause, result, inv
 
-    pause, result, inv = await send(types.Content(role="user", parts=[types.Part(text=project)]))
+async def _collect(runner, session_id: str, message, invocation_id=None):
+    """Run the workflow once; return (pause_call, result, invocation_id)."""
+    pause = result = inv = error = None
+    async for e in runner.run_async(user_id=USER_ID, session_id=session_id,
+                                    new_message=message, invocation_id=invocation_id):
+        inv = e.invocation_id
+        error = e.error_message or error
+        for p in (e.content.parts if e.content else []) or []:
+            if p.function_call and p.function_call.name == "adk_request_input":
+                pause = p.function_call
+        if isinstance(e.output, dict) and "report" in e.output:
+            result = e.output
+    # A node-level agent failure that the workflow recovers from still sets
+    # error_message on an event; only treat it as fatal if nothing completed.
+    if error and result is None and pause is None:
+        raise RuntimeError(error)
+    return pause, result, inv
+
+
+async def _send_reply(runner, session_id: str, info: dict, reply) -> dict:
+    """Send the reviewer's function_response and collect the final output."""
+    answer = types.FunctionResponse(id=info["interrupt_id"],
+                                    name="adk_request_input", response=reply)
+    _, result, _ = await _collect(
+        runner, session_id,
+        types.Content(role="user", parts=[types.Part(function_response=answer)]),
+        invocation_id=info.get("invocation_id"))
+    return result or {"run_id": info["run_id"], "decision": "pending"}
+
+
+def _call_decide(decide, message: str, run_id: str):
+    try:
+        return decide(message, run_id=run_id)
+    except TypeError:
+        # Older decide(message) callbacks without the run_id parameter.
+        return decide(message)
+
+
+async def audit(project: str, offline=False, model=None, decide=None,
+                session_service=None, on_pause=None) -> dict:
+    """Run one audit. `decide(message, run_id)` returns the reviewer's reply
+    dict; None leaves a draft.
+
+    `session_service` persists ADK session state (e.g. SqliteSessionService) so
+    a paused audit can be resumed by `resume()` even after a restart.
+    `on_pause(info)` is invoked once the workflow pauses for human review;
+    info carries session_id, invocation_id, interrupt_id, run_id and message.
+    """
+    runner = _runner(_app(offline, model), session_service)
+    session = await runner.session_service.create_session(app_name=APP_NAME,
+                                                          user_id=USER_ID)
+    pause, result, inv = await _collect(
+        runner, session.id,
+        types.Content(role="user", parts=[types.Part(text=project)]))
     if not pause:
         return result
     run_id = pause.id.removeprefix("approval-")
-    try:
-        reply = decide(pause.args.get("message"), run_id=run_id) if decide else None
-    except TypeError:
-        # Older decide(message) callbacks without the run_id parameter.
-        reply = decide(pause.args.get("message")) if decide else None
+    info = {"session_id": session.id, "invocation_id": inv,
+            "interrupt_id": pause.id, "run_id": run_id,
+            "message": pause.args.get("message")}
+    if on_pause:
+        on_pause(info)
+    reply = _call_decide(decide, info["message"], run_id) if decide else None
     if reply is None:
-        return {"run_id": pause.id.removeprefix("approval-"), "decision": "pending"}
-    answer = types.FunctionResponse(id=pause.id, name="adk_request_input", response=reply)
-    return (await send(types.Content(role="user", parts=[types.Part(function_response=answer)]), inv))[1]
+        return {"run_id": run_id, "decision": "pending"}
+    return await _send_reply(runner, session.id, info, reply)
+
+
+async def resume(info: dict, decide=None, session_service=None,
+                 offline=False, model=None) -> dict:
+    """Resume an audit paused at human review, in a fresh runner.
+
+    `info` is the dict previously handed to `on_pause` (session_id,
+    invocation_id, interrupt_id, run_id, message). Used after a restart: the
+    ADK session lives in `session_service`, so the workflow picks up exactly
+    where it paused.
+    """
+    runner = _runner(_app(offline, model), session_service)
+    session = await runner.session_service.get_session(
+        app_name=APP_NAME, user_id=USER_ID, session_id=info["session_id"])
+    if session is None:
+        raise RuntimeError(f"ADK session {info['session_id']} not found; "
+                           "the audit cannot be resumed")
+    reply = _call_decide(decide, info.get("message") or "",
+                         info["run_id"]) if decide else None
+    if reply is None:
+        return {"run_id": info["run_id"], "decision": "pending"}
+    return await _send_reply(runner, session.id, info, reply)
 
 
 def ask_person(message: str, run_id: str | None = None):

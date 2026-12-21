@@ -5,7 +5,7 @@ import { useSelection } from "../api/selection";
 
 export default function ReAudit() {
   const { project, runId, runs, chooseRun, Selectors } = useSelection();
-  const [offline, setOffline] = useState(true);
+  const [offline, setOffline] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const nav = useNavigate();
