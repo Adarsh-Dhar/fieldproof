@@ -1,4 +1,4 @@
-id,date,start,duration_min,method,equipment,surveyor,temp_c,wind_ms,rain_mm
-SV-1,2026-05-20,18:35,150,walked transect,full-spectrum detector,Demo Surveyor,24,2,0
-SV-2,2026-07-01,18:35,150,walked transect,full-spectrum detector,Demo Surveyor,24,2,0
-SV-3,2026-08-12,18:35,150,walked transect,full-spectrum detector,Demo Surveyor,24,2,0
+id,survey_date,timezone,arrival_time,stationary_observation_start,stationary_observation_end,walk_start,walk_end,method,equipment,surveyor,competence_notes,weather_start_temp_c,weather_start_wind_ms,weather_start_rain_mm,weather_end_temp_c,weather_end_wind_ms,weather_end_rain_mm,weather_notes,route_notes,acoustic_notes,deviation_notes
+SV-1,2026-04-22,Europe/London,19:33,19:53,20:18,20:58,22:28,night-time bat walkover (NBW),"Elektopus UE-4000 full-spectrum detector, SM4 acoustic recorder",A. Demo Ecologist,Bat Research and Conservation Grant licence holder,11,2,0,11,3,0,"dry, light wind",predetermined route followed; GPS track recorded,recordings analysed in Kaleidoscope,
+SV-2,2026-06-24,Europe/London,20:49,21:09,21:34,22:14,23:44,night-time bat walkover (NBW),"Elektopus UE-4000 full-spectrum detector, SM4 acoustic recorder",A. Demo Ecologist,Bat Research and Conservation Grant licence holder,11,2,0,11,3,0,"dry, light wind",predetermined route followed; GPS track recorded,recordings analysed in Kaleidoscope,
+SV-3,2026-10-14,Europe/London,17:36,17:56,18:21,19:01,20:31,night-time bat walkover (NBW),"Elektopus UE-4000 full-spectrum detector, SM4 acoustic recorder",A. Demo Ecologist,Bat Research and Conservation Grant licence holder,11,2,0,11,3,0,"dry, light wind",predetermined route followed; GPS track recorded,recordings analysed in Kaleidoscope,

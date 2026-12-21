@@ -1,0 +1,9 @@
+{
+  "project": "clean",
+  "synthetic": true,
+  "jurisdiction": "England",
+  "survey_type": "NBW",
+  "expected_rules": [],
+  "expected_constraints": {},
+  "note": "Internally consistent; must produce no findings."
+}

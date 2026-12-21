@@ -31,7 +31,9 @@ async def audit(project: str, offline=False, model=None, decide=None) -> dict:
                     pause = p.function_call
             if isinstance(e.output, dict) and "report" in e.output:
                 result = e.output
-        if error:
+        # A node-level agent failure that the workflow recovers from still sets
+        # error_message on an event; only treat it as fatal if nothing completed.
+        if error and result is None and pause is None:
             raise RuntimeError(error)
         return pause, result, inv
 
@@ -48,7 +50,11 @@ async def audit(project: str, offline=False, model=None, decide=None) -> dict:
 def ask_person(message: str):
     print("\n" + (message or ""))
     decision = input("approve / reject / (enter to leave as draft): ").strip()
-    return {"decision": decision, "reviewer": input("Your name: ")} if decision else None
+    if not decision:
+        return None
+    ack = input("Confirm this is an evidence review, not a certification? [y/N]: ").strip().lower()
+    return {"decision": decision, "reviewer": input("Your name: "),
+            "acknowledge": ack == "y"}
 
 
 if __name__ == "__main__":

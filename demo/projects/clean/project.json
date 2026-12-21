@@ -1,1 +1,1 @@
-{"name": "Synthetic wind site (clean)", "lat": 21.0, "lon": 85.0, "utc_offset": 5.5, "as_of": "2026-12-21"}
+{"name": "Synthetic English wind farm (clean) \u2014 all data synthetic", "lat": 52.0, "lon": -1.5, "timezone": "Europe/London", "as_of": "2026-12-21", "required_seasons": ["spring", "summer", "autumn"]}

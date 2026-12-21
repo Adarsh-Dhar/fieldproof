@@ -2,8 +2,7 @@
 import json
 import urllib.parse
 import urllib.request
-from calendar import monthrange
-from datetime import date
+from datetime import date, timedelta
 
 from google.adk.tools import ToolContext
 
@@ -17,27 +16,35 @@ def _run(ctx: ToolContext) -> str:
 
 def get_evidence(evidence_ids: list[str], tool_context: ToolContext) -> dict:
     """Return the evidence records with these IDs. Unknown IDs return null."""
-    return {i: store.get(_run(tool_context), "evidence", i) for i in evidence_ids[:30]}
+    run = _run(tool_context)
+    return {i: store.lookup(run, i) for i in evidence_ids[:30]}
 
 
 def query_observations(species_contains: str, tool_context: ToolContext) -> list[dict]:
     """Return observations whose species name contains the text. Empty text returns all."""
     q = species_contains.lower()
-    return [o for o in records(_run(tool_context), "observation") if q in o["species"].lower()][:100]
+    return [o for o in records(_run(tool_context), "observation")
+            if q in o["species"].lower()][:100]
 
 
 def list_survey_visits(tool_context: ToolContext) -> list[dict]:
-    """Return every survey visit with its date, effort, method and weather."""
+    """Return every survey visit with its dates, activity times, method and weather."""
     return records(_run(tool_context), "survey")
 
 
 def search_project_text(query: str, tool_context: ToolContext) -> list[dict]:
-    """Search report pages for a phrase and return matching passages with page numbers."""
+    """Search report pages/blocks for a phrase and return matching passages."""
     hits = []
     for p in records(_run(tool_context), "page"):
-        at = p["text"].lower().find(query.lower())
-        if query and at >= 0:
-            hits.append({"evidence_id": f"DOC-p{p['page']}", "passage": p["text"][max(0, at - 200):at + 300]})
+        text = p["text"]
+        start = 0
+        q = query.lower()
+        while query and (at := text.lower().find(q, start)) >= 0:
+            hits.append({"evidence_id": f"DOC-p{p['page']}", "locator": p.get("locator"),
+                         "passage": text[max(0, at - 200):at + 300]})
+            start = at + len(query)
+            if len(hits) >= 20:
+                return hits
     return hits
 
 
@@ -47,18 +54,20 @@ def get_findings(tool_context: ToolContext) -> list[dict]:
 
 
 def get_rule(rule_id: str) -> dict:
-    """Return the rulebook entry for a rule ID."""
-    return checks.rules().get(rule_id, {"error": "unknown rule"})
+    """Return the rulebook entry for a rule ID, including its source reference."""
+    return checks.get_rule(rule_id)
 
 
 def next_survey_window(today: str) -> dict:
-    """Given an ISO date, return the next date range in which visits are allowed."""
+    """Given an ISO date, return the next day inside the NBW survey seasons
+    (spring/autumn field seasons; NBW effort is a judgement, not a fixed window)."""
     d = date.fromisoformat(today)
-    lo, hi = checks.rules()["TIM-WINDOW"]["value"]
-    year = d.year + (d.month > hi)
-    start = max(d, date(year, lo, 1))
-    end = date(year, hi, monthrange(year, hi)[1])
-    return {"from": start.isoformat(), "to": end.isoformat()}
+    for i in range(370):
+        cand = d + timedelta(days=i)
+        if cand.month in checks.SEASONS:
+            return {"from": cand.isoformat(), "to": cand.isoformat(),
+                    "season": checks.SEASONS[cand.month]}
+    return {"from": "", "to": "", "season": ""}
 
 
 def _gbif(path: str, params: dict) -> dict:
@@ -73,7 +82,8 @@ def _gbif(path: str, params: dict) -> dict:
 
 
 def match_taxon(scientific_name: str) -> dict:
-    """Check a scientific name against the GBIF taxonomy."""
+    """Check a scientific name against the GBIF taxonomy (supplementary only:
+    a taxonomy match never proves a field identification)."""
     return _gbif("species/match", {"name": scientific_name})
 
 

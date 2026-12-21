@@ -31,20 +31,58 @@ class OfflineModel(BaseLlm):
                     s = s.strip()
                     if s.startswith("#") or not s:
                         continue
-                    kind = ("absence" if re.match(r"No\b", s) else "presence" if "recorded" in s
-                            else "impact" if "impact" in s else None)
+                    kind = self._claim_type(s)
                     if kind:
-                        claims.append({"quote": s, "page": p["page"], "type": kind, "species_group": "bats"})
-            return {"claims": claims}
+                        claims.append({"quote": s, "page": p["page"], "type": kind,
+                                       "species_group": "bats", "claim_id": "",
+                                       "source_file_id": "", "start_offset": -1,
+                                       "end_offset": -1})
+            return {"claims": claims, "limitations": [], "deviations": []}
         if "Judge ONE claim" in system:
             bad = [f for f in d["findings"] if f["severity"] in ("critical", "high")]
-            verdict = ("not_supported" if bad and d["claim"]["type"] != "presence"
+            ctype = d["claim"]["type"]
+            verdict = ("not_supported" if bad and ctype != "presence"
                        else "partly_supported" if bad else "supported")
-            return {"claim_id": d["claim_id"], "verdict": verdict, "evidence_for": [],
+            # cite real-looking evidence so the workflow guard can validate it:
+            # the claim's own report page plus any observation IDs it mentions
+            page_ev = f"DOC-p{d['claim']['page']}"
+            mentioned = re.findall(r"\bOBS-\d+\b", d["claim"]["quote"])
+            return {"claim_id": d["claim_id"], "verdict": verdict,
+                    "evidence_for": [page_ev] + mentioned,
                     "evidence_against": [], "missing": [f["message"] for f in bad],
-                    "reasoning": "Scripted placeholder based on the presence of serious findings."}
+                    "reasoning": "Scripted placeholder based on the presence of "
+                                 "serious findings."}
         if "Try to break the verdict" in system:
             return {"accept": True}
-        if "one action for every finding" in system:
-            return {"actions": []}
-        return {"summary": f"{len(d['findings'])} finding(s); see the list above.", "affected_claim_ids": []}
+        if "one action for every finding" in system or "exactly one action" in system:
+            actions = []
+            for f in d.get("findings", []):
+                ftype = {"coverage": "arrange_documentation", "timing": "additional_survey",
+                         "methodology": "arrange_documentation",
+                         "integrity": "supply_evidence", "claim": "correct_wording"}.get(
+                    f.get("node"), "expert_review")
+                actions.append({"finding_id": f["id"], "type": ftype,
+                                "priority": f.get("severity", "medium"),
+                                "description": f"Resolve: {f['message'][:120]}",
+                                "depends_on": [], "earliest_date": "",
+                                "closing_test": "Re-audit shows the finding resolved."})
+            return {"actions": actions}
+        return {"summary": f"{len(d['findings'])} finding(s); see the list above.",
+                "affected_claim_ids": []}
+
+    @staticmethod
+    def _claim_type(s: str) -> str | None:
+        low = s.lower()
+        if re.search(r"no bats? (are|is|'?re) (present|on (the|this|a) site|using|"
+                     r"inhabiting|occur)|absence of bats?|bats? (are|is) absent|"
+                     r"no chiroptera|bat[- ]free", low):
+            return "species_absence"
+        if re.match(r"no\b", low) and re.search(r"bat|recorded|observed|detected", low):
+            return "absence"
+        if "impact" in low:
+            return "impact"
+        if "recorded" in low or "observed" in low or "detected" in low:
+            return "presence"
+        if re.search(r"survey|method|walkover|route|visit", low):
+            return "method"
+        return None

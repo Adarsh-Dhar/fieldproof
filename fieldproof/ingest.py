@@ -1,15 +1,23 @@
-"""Read a project folder into evidence records. Pure code, no model."""
+"""Read a project folder into evidence records. Pure code, no model.
+
+Every source row/page becomes a provenance-bearing evidence record:
+internal id, original source id, source file, row/page locator and the full
+SHA-256 of the file it came from. Observation and survey IDs live in separate
+namespaces so a reused ID in one file cannot overwrite the other.
+"""
 import hashlib
 import json
+import mimetypes
 from pathlib import Path
 
 import pandas as pd
 
 from . import config, store
 
-OBS_COLS = {"id", "survey_id", "species", "datetime", "lat", "lon", "uncertainty_m", "photo"}
-EVENT_COLS = {"id", "date", "start", "duration_min", "method", "equipment", "surveyor",
-              "temp_c", "wind_ms", "rain_mm"}
+OBS_REQUIRED = {"id", "survey_id", "species", "datetime"}
+SURVEY_REQUIRED = {"id", "survey_date"}
+REPORT_SUFFIXES = {".pdf", ".docx", ".md", ".txt"}
+GEO_SUFFIX = ".geojson"
 
 
 def project_dir(name: str) -> Path:
@@ -19,18 +27,48 @@ def project_dir(name: str) -> Path:
     return path
 
 
-def read_pages(path: Path) -> list[str]:
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _pages_pdf(path: Path, sha: str) -> list[dict]:
+    import pymupdf
+    doc = pymupdf.open(path)
+    pages = [{"text": p.get_text(), "locator": f"page {i + 1}"} for i, p in enumerate(doc)]
+    textless = bool(pages) and all(not p["text"].strip() for p in pages)
+    return [{**p, "kind": "pdf_page", "unreadable": textless} for p in pages]
+
+
+def _pages_docx(path: Path, sha: str) -> list[dict]:
+    import docx
+    d = docx.Document(path)
+    blocks = []
+    for i, p in enumerate(d.paragraphs):
+        if p.text.strip():
+            style = (p.style.name or "").lower() if p.style else ""
+            kind = "heading" if style.startswith("heading") or style == "title" else "paragraph"
+            blocks.append({"text": p.text, "locator": f"{kind} {i + 1}", "kind": kind})
+    for ti, t in enumerate(d.tables):
+        for ri, r in enumerate(t.rows):
+            cells = [c.text for c in r.cells]
+            if any(cells):
+                blocks.append({"text": " | ".join(cells),
+                               "locator": f"table {ti + 1} row {ri + 1}", "kind": "table"})
+    return [{**b, "unreadable": False} for b in blocks]
+
+
+def read_pages(path: Path) -> list[dict]:
+    """Return [{text, locator, kind, unreadable}] preserving document structure."""
+    sha = _sha256(path)
     if path.suffix == ".pdf":
-        import pymupdf
-        return [p.get_text() for p in pymupdf.open(path)]
+        return _pages_pdf(path, sha)
     if path.suffix == ".docx":
-        import docx
-        d = docx.Document(path)
-        text = [p.text for p in d.paragraphs]
-        text += [" | ".join(c.text for c in r.cells) for t in d.tables for r in t.rows]
-        return ["\n".join(text)]
+        return _pages_docx(path, sha)
     # Markdown or text: form feed or a line '---' separates pages
-    return path.read_text(encoding="utf-8").replace("\f", "\n---\n").split("\n---\n")
+    text = path.read_text(encoding="utf-8").replace("\f", "\n---\n")
+    return [{"text": s, "locator": f"section {i + 1}", "kind": "text_section",
+             "unreadable": False}
+            for i, s in enumerate(text.split("\n---\n"))]
 
 
 def read_table(path: Path, required: set) -> list[dict]:
@@ -40,30 +78,111 @@ def read_table(path: Path, required: set) -> list[dict]:
     return df.to_dict("records")
 
 
+def _pick_report(d: Path, meta: dict) -> Path:
+    if meta.get("report_file"):
+        p = (d / meta["report_file"]).resolve()
+        if d not in p.parents or p.suffix.lower() not in REPORT_SUFFIXES or not p.is_file():
+            raise ValueError(f"project.json report_file {meta['report_file']!r} is not a "
+                             f"usable report inside the project")
+        return p
+    candidates = sorted(p for p in d.iterdir()
+                        if p.is_file() and p.suffix.lower() in REPORT_SUFFIXES
+                        and p.name.lower().startswith("report"))
+    if not candidates:
+        raise ValueError("No report file found. Expected report.pdf, report.docx, "
+                         "report.md or report.txt.")
+    if len(candidates) > 1:
+        raise ValueError("Ambiguous report files: "
+                         + ", ".join(p.name for p in candidates)
+                         + ". Set \"report_file\" in project.json to choose one.")
+    return candidates[0]
+
+
+def _store_rows(run: str, kind: str, file: str, sha: str, rows: list[dict]) -> list[str]:
+    """Store each CSV row under its own namespace; preserve and flag duplicate IDs."""
+    used, warnings = set(), []
+    for n, row in enumerate(rows, start=2):  # row 1 is the header
+        source_id = (row.get("id") or "").strip()
+        internal = source_id or f"{kind}-{n}"
+        if internal in used:
+            internal = f"{internal}~{n}"
+            row["duplicate_id"] = True
+            warnings.append(f"{file} row {n}: duplicate id {source_id!r} kept as {internal}")
+        used.add(internal)
+        store.put(run, kind, internal, {
+            **row, "id": internal, "source_id": source_id or internal, "kind": kind,
+            "source_file": file, "source_row": n, "file_sha256": sha,
+            "duplicate_id": bool(row.get("duplicate_id"))})
+    return warnings
+
+
 def ingest(run: str, name: str) -> dict:
     d = project_dir(name)
+    if not (d / "project.json").is_file():
+        raise ValueError(f"{d.name}: missing required file project.json")
     meta = json.loads((d / "project.json").read_text())
-    report = next(p for p in sorted(d.glob("report.*")))
-    for i, text in enumerate(read_pages(report), 1):
-        store.put(run, "evidence", f"DOC-p{i}", {"kind": "page", "page": i, "text": text})
-    seen = set()
-    for kind, file, cols in (("observation", "observations.csv", OBS_COLS),
-                             ("survey", "surveys.csv", EVENT_COLS)):
-        for row in read_table(d / file, cols):
-            key = row["id"]
-            if not key or key in seen:
-                key = f"{key or kind}#dup{len(seen)}"
-                row["duplicate_id"] = True
-            seen.add(key)
-            store.put(run, "evidence", key, {**row, "id": key, "kind": kind})
-    geo = {f.stem: json.loads(f.read_text()) for f in d.glob("*.geojson")}
-    meta["photos"] = sorted(p.name for p in (d / "photos").glob("*"))
-    meta["files"] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()[:12]
-                     for p in sorted(d.rglob("*")) if p.is_file()}
+    for required in ("observations.csv", "surveys.csv"):
+        if not (d / required).is_file():
+            raise ValueError(f"{d.name}: missing required file {required}")
+
+    warnings = []
+    files = {}
+    for p in sorted(d.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(d).as_posix()
+        if p.is_symlink():
+            warnings.append(f"skipped symlink {rel}")
+            continue
+        if p.stat().st_size > config.MAX_FILE_BYTES:
+            warnings.append(f"skipped oversized file {rel}")
+            continue
+        sha = _sha256(p)
+        files[rel] = {"sha256": sha, "bytes": p.stat().st_size,
+                      "type": p.suffix.lower() or mimetypes.guess_type(rel)[0] or "file"}
+
+    # Report -> page/block evidence
+    report = _pick_report(d, meta)
+    report_sha = files[report.relative_to(d).as_posix()]["sha256"]
+    pages = read_pages(report)
+    textless = all(p.get("unreadable") for p in pages) if pages else True
+    for i, p in enumerate(pages, 1):
+        store.put(run, "page", f"DOC-p{i}", {
+            "kind": "page", "page": i, "locator": p["locator"], "doc_kind": p["kind"],
+            "text": p["text"], "unreadable": p.get("unreadable", False),
+            "source_file": report.name, "file_sha256": report_sha})
+    meta["report_readable"] = not textless
+
+    # Tabular evidence, one namespace per record kind
+    for kind, file, cols in (("observation", "observations.csv", OBS_REQUIRED),
+                             ("survey", "surveys.csv", SURVEY_REQUIRED)):
+        sha = files[file]["sha256"]
+        warnings += _store_rows(run, kind, file, sha, read_table(d / file, cols))
+
+    # GeoJSON: traceable evidence records plus the parsed features checks need
+    geo = {}
+    for f in sorted(d.glob(f"*{GEO_SUFFIX}")):
+        rel = f.relative_to(d).as_posix()
+        data = json.loads(f.read_text())
+        geo[f.stem] = data
+        store.put(run, "evidence", f"GEO-{f.stem}", {
+            "kind": "geojson", "file": rel, "file_sha256": files[rel]["sha256"],
+            "feature_count": len(data.get("features", [])), "locator": rel})
+
+    photos_dir = d / "photos"
+    meta["photos"] = sorted(p.relative_to(d).as_posix()
+                            for p in photos_dir.rglob("*")
+                            if p.is_file() and not p.is_symlink()) if photos_dir.is_dir() else []
+
+    meta["files"] = files
+    meta["ingest_warnings"] = warnings
     store.put(run, "meta", "project", {**meta, "folder": name.strip()})
     store.put(run, "meta", "geo", geo)
+    store.put(run, "meta", "ingestion",
+              {"files": len(files), "pages": len(pages), "warnings": warnings,
+               "report_readable": meta["report_readable"]})
     return meta
 
 
 def records(run: str, kind: str) -> list[dict]:
-    return [e for e in store.all_(run, "evidence").values() if e["kind"] == kind]
+    return list(store.all_(run, kind).values())

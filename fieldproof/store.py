@@ -5,6 +5,10 @@ from contextlib import closing
 
 from . import config
 
+# Kinds that hold citable evidence. Claim verdicts, findings and challenges may
+# only cite IDs that resolve through lookup().
+EVIDENCE_KINDS = ("evidence", "page", "observation", "survey")
+
 
 def _db():
     c = sqlite3.connect(config.db_path(), timeout=30)
@@ -33,8 +37,34 @@ def all_(run: str, kind: str) -> dict:
     return {i: json.loads(b) for i, b in rows}
 
 
+def lookup(run: str, id: str):
+    """Resolve a citable evidence ID across all evidence-bearing kinds."""
+    for kind in EVIDENCE_KINDS:
+        doc = get(run, kind, id)
+        if doc is not None:
+            return doc
+    return None
+
+
+def evidence_ids(run: str) -> set:
+    ids = set()
+    for kind in EVIDENCE_KINDS:
+        ids.update(all_(run, kind))
+    return ids
+
+
+def runs_for_project(project: str) -> list:
+    """Run IDs whose project folder matches, oldest first."""
+    with closing(_db()) as c:
+        rows = c.execute("SELECT run, body FROM doc WHERE kind='meta' AND id='project'"
+                         " ORDER BY rowid").fetchall()
+    return [r for r, b in rows if json.loads(b).get("folder") == project]
+
+
 def previous_run(project: str, current: str):
-    """Latest completed run of the same project, for re-audit comparison."""
+    """Latest run of the same project with a recorded human decision, for re-audit."""
     with closing(_db()) as c:
         rows = c.execute("SELECT run, body FROM doc WHERE kind='done' ORDER BY rowid DESC").fetchall()
-    return next((r for r, b in rows if r != current and json.loads(b)["project"] == project), None)
+    return next((r for r, b in rows if r != current
+                 and json.loads(b).get("project") == project
+                 and json.loads(b).get("decision") in ("approve", "reject")), None)

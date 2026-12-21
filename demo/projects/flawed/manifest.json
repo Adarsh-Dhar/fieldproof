@@ -1,0 +1,20 @@
+{
+  "project": "flawed",
+  "synthetic": true,
+  "jurisdiction": "England",
+  "survey_type": "NBW",
+  "expected_rules": [
+    "NBW-WALK-START",
+    "NBW-DEVIATION-JUSTIFIED",
+    "NBW-DOC-EQUIPMENT",
+    "NBW-WEATHER-RECORDED",
+    "GEO-ROUTE-DISCREPANCY",
+    "INT-REF"
+  ],
+  "expected_constraints": {
+    "absolute_absence_verdict_not_supported": true,
+    "impact_claim_not_supported": true,
+    "non_detection_over_gaps_not_supported": true
+  },
+  "note": "Walk starts 10 min after sunset (min 30); last planned route segment has no recorded track; SV-2 lacks equipment and end weather; OBS-3 links to missing SV-99; report cites missing OBS-99; absolute absence and unsupported impact claims."
+}

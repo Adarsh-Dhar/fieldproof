@@ -1,3 +1,4 @@
 id,survey_id,species,datetime,lat,lon,uncertainty_m,photo
-OBS-1,SV-1,Pipistrellus coromandra,2026-06-10T19:11,21.001,85.0006,10,
-OBS-2,SV-1,Rhinolophus lepidus,2026-06-10T19:12,21.001,85.0006,10,
+OBS-1,SV-1,Pipistrellus pygmaeus,2026-04-22T21:00,52.001,-1.4994,10,
+OBS-2,SV-1,Myotis daubentonii,2026-04-22T21:20,52.002,-1.4986,12,
+OBS-3,SV-99,Rhinolophus hipposideros,2026-04-22T21:40,52.0015,-1.4978,15,

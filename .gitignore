@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Env / secrets
+.env
+fieldproof/.env
+
+# Generated runs and local DB
+runs/
+gemini_results*.json
+
+# Ad-hoc test project copies (keep clean/ and flawed/)
+demo/projects/test*/
+demo/projects/intake/
+demo/projects/contra/
+demo/projects/absence/
+demo/projects/overclaim/
+demo/projects/method/
+demo/projects/inject/

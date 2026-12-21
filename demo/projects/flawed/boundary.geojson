@@ -1,1 +1,1 @@
-{"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {}, "geometry": {"type": "Polygon", "coordinates": [[[85.0, 21.0], [85.003, 21.0], [85.003, 21.003], [85.0, 21.003], [85.0, 21.0]]]}}]}
+{"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {}, "geometry": {"type": "Polygon", "coordinates": [[[-1.5, 52.0], [-1.497, 52.0], [-1.497, 52.003], [-1.5, 52.003], [-1.5, 52.0]]]}}]}
