@@ -1,0 +1,90 @@
+import { useEffect, useState } from "react";
+import { api } from "../api/client";
+import { useSelection } from "../api/selection";
+
+/** Minimal markdown renderer: headings, lists, bold, code, quotes, tables-as-text. */
+function md(src: string): string {
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const inline = (s: string) => esc(s)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  const out: string[] = [];
+  let inList = false, inQuote = false, inCode = false;
+  const close = () => {
+    if (inList) { out.push("</ul>"); inList = false; }
+    if (inQuote) { out.push("</blockquote>"); inQuote = false; }
+    if (inCode) { out.push("</code></pre>"); inCode = false; }
+  };
+  for (const line of src.split("\n")) {
+    if (line.startsWith("```")) {
+      if (inCode) { out.push("</code></pre>"); inCode = false; }
+      else { close(); out.push("<pre><code>"); inCode = true; }
+      continue;
+    }
+    if (inCode) { out.push(inline(line)); continue; }
+    let m;
+    if ((m = line.match(/^(#{1,4})\s+(.*)/))) {
+      close(); const lv = m[1].length;
+      out.push(`<h${lv}>${inline(m[2])}</h${lv}>`); continue;
+    }
+    if (line.startsWith("> ")) {
+      if (!inQuote) { if (inList) { out.push("</ul>"); inList = false; } out.push("<blockquote>"); inQuote = true; }
+      out.push(`<p>${inline(line.slice(2))}</p>`); continue;
+    }
+    if (inQuote) { out.push("</blockquote>"); inQuote = false; }
+    if ((m = line.match(/^[-*]\s+(.*)/))) {
+      if (!inList) { out.push("<ul>"); inList = true; }
+      out.push(`<li>${inline(m[1])}</li>`); continue;
+    }
+    if (inList) { out.push("</ul>"); inList = false; }
+    if (!line.trim()) { out.push(""); continue; }
+    out.push(`<p>${inline(line)}</p>`);
+  }
+  close();
+  return out.join("\n");
+}
+
+export default function Report() {
+  const { runId, project, chooseRun, Selectors, runs } = useSelection();
+  const [mdText, setMdText] = useState("");
+  const [err, setErr] = useState("");
+  const [raw, setRaw] = useState(false);
+
+  useEffect(() => {
+    setMdText(""); setErr("");
+    if (runId) api.report(runId).then(setMdText).catch((e) => setErr(String(e)));
+  }, [runId]);
+
+  return (
+    <section>
+      <h1>Audit report</h1>
+      <Selectors />
+      {runId && (
+        <div className="card">
+          <div className="row">
+            <button onClick={() => {
+              const blob = new Blob([mdText], { type: "text/markdown" });
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(blob);
+              a.download = `fieldproof-${runId}.md`;
+              a.click();
+            }}>Export Markdown</button>
+            <label className="inline">
+              <input type="checkbox" checked={raw}
+                onChange={(e) => setRaw(e.target.checked)} /> raw source
+            </label>
+          </div>
+          {err && <p className="error">{err}</p>}
+          {mdText && (raw
+            ? <pre className="report">{mdText}</pre>
+            : <div className="report" dangerouslySetInnerHTML={{ __html: md(mdText) }} />)}
+          {!mdText && !err && <p>Loading…</p>}
+        </div>
+      )}
+      {project && runs.length > 1 && (
+        <p className="hint">Re-audit comparison (section 12) appears when this
+          run follows a previously decided run of <code>{project}</code>.</p>
+      )}
+    </section>
+  );
+}

@@ -99,21 +99,46 @@ def _pick_report(d: Path, meta: dict) -> Path:
 
 
 def _store_rows(run: str, kind: str, file: str, sha: str, rows: list[dict]) -> list[str]:
-    """Store each CSV row under its own namespace; preserve and flag duplicate IDs."""
+    """Store each CSV row under its own namespace; preserve and flag duplicate IDs.
+
+    `source_id` always holds the ORIGINAL identifier from the file (empty when
+    the record had none); `generated_id` records that the internal id was
+    synthesised so integrity checks can flag the missing original ID.
+    """
     used, warnings = set(), []
     for n, row in enumerate(rows, start=2):  # row 1 is the header
         source_id = (row.get("id") or "").strip()
         internal = source_id or f"{kind}-{n}"
-        if internal in used:
+        duplicate = internal in used
+        if duplicate:
             internal = f"{internal}~{n}"
-            row["duplicate_id"] = True
             warnings.append(f"{file} row {n}: duplicate id {source_id!r} kept as {internal}")
         used.add(internal)
         store.put(run, kind, internal, {
-            **row, "id": internal, "source_id": source_id or internal, "kind": kind,
-            "source_file": file, "source_row": n, "file_sha256": sha,
-            "duplicate_id": bool(row.get("duplicate_id"))})
+            **row, "id": internal, "source_id": source_id,
+            "generated_id": not bool(source_id), "duplicate_id": duplicate,
+            "kind": kind, "source_file": file, "source_row": n,
+            "file_sha256": sha})
     return warnings
+
+
+SUPPORTED_SCOPE = {"jurisdiction": "England", "survey_type": "NBW",
+                   "timezone": "Europe/London"}
+
+
+def _validate_project(meta: dict) -> None:
+    """Reject projects outside the supported audit scope before processing."""
+    for key, want in SUPPORTED_SCOPE.items():
+        got = str(meta.get(key, want)).strip()
+        if got != want:
+            raise ValueError(f"Unsupported {key} {got!r}: FieldProof audits "
+                             f"{want} projects only")
+    try:
+        lat, lon = float(meta["lat"]), float(meta["lon"])
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("project.json needs numeric 'lat' and 'lon'")
+    if not (-90 <= lat <= 90) or not (-180 <= lon <= 180):
+        raise ValueError(f"project.json coordinates out of range: {lat}, {lon}")
 
 
 def ingest(run: str, name: str) -> dict:
@@ -121,6 +146,7 @@ def ingest(run: str, name: str) -> dict:
     if not (d / "project.json").is_file():
         raise ValueError(f"{d.name}: missing required file project.json")
     meta = json.loads((d / "project.json").read_text())
+    _validate_project(meta)
     for required in ("observations.csv", "surveys.csv"):
         if not (d / required).is_file():
             raise ValueError(f"{d.name}: missing required file {required}")
@@ -163,11 +189,17 @@ def ingest(run: str, name: str) -> dict:
     geo = {}
     for f in sorted(d.glob(f"*{GEO_SUFFIX}")):
         rel = f.relative_to(d).as_posix()
-        data = json.loads(f.read_text())
+        try:
+            data = json.loads(f.read_text())
+        except ValueError as e:
+            warnings.append(f"{rel}: unreadable GeoJSON ({e})")
+            continue
         geo[f.stem] = data
+        feats = data.get("features") if isinstance(data, dict) else None
         store.put(run, "evidence", f"GEO-{f.stem}", {
             "kind": "geojson", "file": rel, "file_sha256": files[rel]["sha256"],
-            "feature_count": len(data.get("features", [])), "locator": rel})
+            "feature_count": len(feats) if isinstance(feats, list) else 0,
+            "locator": rel})
 
     photos_dir = d / "photos"
     meta["photos"] = sorted(p.relative_to(d).as_posix()

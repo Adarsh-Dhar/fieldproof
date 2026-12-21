@@ -24,8 +24,12 @@ meta:
     edition: 4
     amendment_date: "2024-03-25"
   product_role: evidence_audit
+  # The rulebook has NOT been verified by an independent ecologist. Rules whose
+  # source is the Bat Conservation Trust are guidance-derived; rules whose
+  # source is "FieldProof" are internal heuristics, not official thresholds.
   verified_by: null
   verified_at: null
+  verification_status: unverified
 rules:
   - id: NBW-SCOPE
     jurisdiction: England
@@ -134,6 +138,7 @@ rules:
                    weather_end_temp_c, weather_end_wind_ms, weather_end_rain_mm, weather_notes]
     expected_condition: conditions_suitable_or_justified
     params: {review_temp_c: 10, review_wind_ms: 5, review_rain_mm: 0.5}
+    internal_heuristic: true
     severity: medium
     verified_by: null
     verified_at: null
@@ -171,11 +176,12 @@ rules:
     rule_type: professional_judgement
     input_fields: [survey_date, as_of, survey_method, site_changes]
     expected_condition: currency_assessed_by_ecologist
-    params: {review_after_months: 24}
+    params: {internal_review_after_months: 24}
+    internal_heuristic: true
     severity: medium
     verified_by: null
     verified_at: null
-    text: "Survey currency depends on the original method and limitations, whether conclusions remain relevant, and whether the site or surroundings have changed. Older surveys require ecologist review, not automatic rejection."
+    text: "Survey currency depends on the original method and limitations, whether conclusions remain relevant, and whether the site or surroundings have changed. Older surveys require ecologist review, not automatic rejection. The 24-month review trigger is a configurable FieldProof heuristic, not an official threshold."
 
   - id: NBW-DOC-SURVEY-DESIGN
     jurisdiction: England
@@ -340,11 +346,12 @@ rules:
     rule_type: good_practice
     input_fields: [planned_route, survey_tracks]
     expected_condition: recorded_route_consistent_with_plan
-    params: {track_tolerance_m: 25, length_ratio_floor: 0.8}
+    params: {track_tolerance_m: 25}
+    internal_heuristic: true
     severity: medium
     verified_by: null
     verified_at: null
-    text: "The recorded track is compared with the planned route. Material discrepancies are flagged for ecologist assessment; the tolerance is a review indicator, not a coverage score."
+    text: "The recorded track is compared with the planned route by geometric difference in a shared metric CRS. Unmatched planned segments are flagged as a potential recording discrepancy for ecologist assessment; the tolerance is a FieldProof review heuristic, not a coverage score."
 
   - id: GEO-TRACK-GAP
     jurisdiction: England
@@ -390,6 +397,7 @@ rules:
     input_fields: [habitats, survey_tracks]
     expected_condition: all_habitats_sampled_with_emphasis_on_moderate_high_suitability
     params: {track_tolerance_m: 25}
+    internal_heuristic: true
     severity: medium
     verified_by: null
     verified_at: null

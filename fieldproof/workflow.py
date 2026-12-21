@@ -2,6 +2,7 @@
 import asyncio
 import json
 import logging
+import random
 import re
 import uuid
 from datetime import datetime, timezone
@@ -9,6 +10,7 @@ from datetime import datetime, timezone
 from google.adk import Context, Event, Workflow
 from google.adk.events import RequestInput
 from google.adk.workflow import START, JoinNode, node
+from pydantic import ValidationError
 
 from . import agents, checks, config, report, store
 from .ingest import ingest, records
@@ -17,12 +19,59 @@ log = logging.getLogger("fieldproof")
 squash = lambda s: re.sub(r"\s+", " ", s).strip().lower()
 
 # An absolute absence claim can never be established by finite survey records.
+# Observed non-detections ("no bats were recorded during the surveys") are a
+# different, weaker claim and must NOT match these patterns.
+NON_DETECTION = re.compile(
+    r"\bno\b[^.]{0,60}\b(recorded|observed|detected|heard|seen|noted|logged|"
+    r"entered|captured)\b|\bnot\s+(recorded|observed|detected|found)\b", re.I)
 ABSOLUTE_ABSENCE = re.compile(
-    r"no bats? (are|is|'?re|were) (present|on (the|this|a|any) site|using|inhabiting|"
-    r"occur|found)|absence of bats?|bats? (are|is) absent|no chiroptera|"
-    r"bat[- ]free|supports? no bats?|no evidence that bats", re.I)
+    r"\bno\s+(bats?|chiroptera)\b[^.]{0,40}\b(are|is|'?re|were|exists?|occurs?)"
+    r"\s+(present|on\b|using|inhabiting|found|live|absent)\b"
+    r"|\b(bats?|chiroptera)\b[^.]{0,30}\b(are|is|'?re|were)\s+absent\b"
+    r"|\babsence\s+of\s+(bats?|chiroptera)\b"
+    r"|\bno\s+(bat|chiropteran)\s+population\b[^.]{0,40}\b(exists?|occurs?|present|found)\b"
+    r"|\b(site|area|development|land|boundary|survey\s+area)\b[^.]{0,50}"
+    r"\b(contains?|holds?|supports?|has|comprises?)\s+no\s+(bats?|chiroptera)\b"
+    r"|\bbat[- ]free\b|\bsupports?\s+no\s+bats?\b"
+    r"|\bno\s+evidence\s+that\s+(bats?|chiroptera)\s+(are|is|were|occur|exist|live)",
+    re.I)
 ACTION_TYPES = {"supply_evidence", "correct_wording", "provide_justification",
                 "arrange_documentation", "additional_survey", "expert_review"}
+ACTION_PRIORITIES = {"critical", "high", "medium", "low"}
+RETRYABLE = ("429", "500", "502", "503", "504", "unavailable", "timed out",
+             "timeout", "connection", "rate limit", "overloaded")
+FATAL = ("quota", "resource_exhausted", "billing", "permission_denied",
+         "permission denied", "invalid", "malformed", "unauthorized",
+         "unauthenticated", "not found")
+
+
+def _retry_after_seconds(exc) -> float | None:
+    """Best-effort Retry-After extraction from an exception or its response."""
+    if exc is None:
+        return None
+    for attr in ("retry_after", "retry_after_seconds"):
+        v = getattr(exc, attr, None)
+        if isinstance(v, (int, float)):
+            return float(v)
+    headers = getattr(getattr(exc, "response", None), "headers", None)
+    if headers:
+        raw = headers.get("retry-after") or headers.get("Retry-After")
+        try:
+            return float(raw)
+        except (TypeError, ValueError):
+            pass
+    m = re.search(r"retry[-_ ]?(?:after|in)\D{0,12}(\d+(?:\.\d+)?)\s*s",
+                  str(exc), re.I)
+    return float(m.group(1)) if m else None
+
+
+def _retry_delay(attempt: int, exc=None) -> float:
+    """Bounded exponential backoff with jitter; honours Retry-After."""
+    hinted = _retry_after_seconds(exc)
+    if hinted is not None:
+        return min(60.0, hinted)
+    base = min(30.0, 2.0 ** attempt)
+    return base * (0.5 + random.random())
 
 
 def _status(run: str, key: str, value: str) -> None:
@@ -30,21 +79,75 @@ def _status(run: str, key: str, value: str) -> None:
 
 
 def _is_absolute_absence(claim: dict) -> bool:
-    return claim.get("type") == "species_absence" or \
-        bool(ABSOLUTE_ABSENCE.search(claim.get("quote", "")))
+    """True only for claims of absolute absence, not observed non-detections.
+
+    "No bats were recorded during the surveys" describes what was observed;
+    "the site contains no bats" asserts an absolute state. The latter — and
+    equivalents — can never be supported by finite survey records.
+    """
+    if claim.get("type") == "species_absence":
+        return True
+    quote = claim.get("quote", "")
+    if NON_DETECTION.search(quote):
+        return False
+    return bool(ABSOLUTE_ABSENCE.search(quote))
 
 
 def _valid_ids(run: str, ids: list) -> list:
     return [i for i in ids if store.lookup(run, i) is not None]
 
 
-def _sanitize_finding(run: str, f: dict) -> dict:
-    """Drop evidence references that do not resolve to a stored record."""
+def _sanitize_finding(run: str, f: dict):
+    """Validate a check finding's evidence references.
+
+    Returns (finding_or_None, bad_ids). A finding that cites evidence which
+    does not resolve is REJECTED — never silently repaired into something that
+    looks valid. The rejection is recorded as a traceable evidence note plus
+    an invalid_finding record, and the caller marks the stage incomplete.
+    """
     bad = [i for i in f.get("evidence", []) if store.lookup(run, i) is None]
-    if bad:
-        log.warning("finding %s cited unknown evidence %s", f["id"], bad)
-        f = {**f, "evidence": [i for i in f["evidence"] if i not in bad]}
-    return f
+    if not bad:
+        return f, []
+    log.warning("finding %s cited unknown evidence %s — rejected", f["id"], bad)
+    note_id = f"NOTE-{f['id']}"
+    store.put(run, "evidence", note_id, {
+        "kind": "note", "note": "invalid_evidence_citation",
+        "finding_id": f["id"], "invalid_ids": bad,
+        "source_file": "", "locator": "workflow validation",
+        "detail": "A deterministic finding cited evidence IDs that do not "
+                  "resolve to any submitted record; the finding was rejected "
+                  "rather than presented as verified."})
+    store.put(run, "invalid_finding", f["id"],
+              {**f, "invalid_evidence": bad, "validation_note": note_id})
+    return None, bad
+
+
+def _claim_scope(claim: dict) -> set:
+    """Evidence/record IDs a claim is about: itself plus IDs in its quote."""
+    scope = {claim.get("claim_id", ""), claim.get("evidence_id", "")}
+    scope.update(re.findall(r"\b(?:OBS|SV)-\d+\b|\bDOC-p\d+\b",
+                            claim.get("quote", "")))
+    return {s for s in scope if s}
+
+
+def _finding_relevant(f: dict, claim: dict, scope: set) -> bool:
+    """Whether a finding bears on this claim.
+
+    Findings about 'site' or 'report' are global; everything else must share a
+    record ID with the claim so an unrelated critical finding cannot
+    automatically downgrade every claim.
+    """
+    if f.get("subject") in ("site", "report") or f.get("node") == "report":
+        return True
+    if f.get("subject") in scope or f.get("rule") in scope:
+        return True
+    if scope & set(f.get("evidence", [])):
+        return True
+    # claim-node findings use the squashed claim quote as their subject
+    if f.get("node") == "claim" and f.get("subject") and \
+            squash(f["subject"]) == squash(claim.get("quote", "")):
+        return True
+    return False
 
 
 def guard(run: str, claim: dict, v: dict) -> dict:
@@ -62,14 +165,19 @@ def guard(run: str, claim: dict, v: dict) -> dict:
                  reasoning="Capped by rule: finite survey records cannot establish an "
                            "absolute species absence. " + v["reasoning"])
 
-    # An observed non-detection cannot stand over critical or unassessed gaps.
+    # An observed non-detection cannot stand over critical or unassessed gaps
+    # that are RELEVANT to this claim — an unrelated critical finding does not
+    # automatically downgrade every claim.
+    scope = _claim_scope(claim)
     gaps = [f for f in store.all_(run, "finding").values()
-            if f["severity"] == "critical" or f["status"] in ("unknown", "not_run")]
+            if (f["severity"] == "critical" or f["status"] in ("unknown", "not_run"))
+            and _finding_relevant(f, claim, scope)]
     if claim.get("type") in ("absence", "species_absence") and gaps \
             and v["verdict"] in ("supported", "partly_supported"):
         v.update(verdict="not_supported",
                  reasoning="Capped by rule: a non-detection cannot be confirmed over "
-                           "critical or unassessed survey gaps. " + v["reasoning"])
+                           "critical or unassessed survey gaps relevant to this "
+                           "claim. " + v["reasoning"])
 
     # 'supported' requires at least one valid supporting evidence reference.
     if v["verdict"] == "supported" and not _valid_ids(run, v.get("evidence_for", [])):
@@ -83,15 +191,43 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
     team = agents.build(model)
 
     async def ask(ctx: Context, name: str, payload: dict):
-        """Run one agent with retries. Returns a dict, or None if it could not run."""
+        """Run one agent. Returns a dict, or None if it could not run.
+
+        Retries only transient failures (429/5xx, timeouts, connection errors)
+        with bounded exponential backoff, jitter and Retry-After support.
+        Quota exhaustion, malformed input and schema-validation failures are
+        not retried. Every failure is persisted against the agent stage so it
+        is visible in the report instead of masquerading as a clean audit.
+        """
+        run = ctx.state.get("run_id", "")
+        last_error = "agent produced no output"
+        last_exc = None
         for attempt in range(config.AGENT_RETRIES + 1):
+            retryable = False
             try:
-                out = await ctx.run_node(team[name], node_input=json.dumps(payload, default=str))
+                out = await ctx.run_node(team[name],
+                                         node_input=json.dumps(payload, default=str))
                 if out is not None:
                     return team[name].output_schema.model_validate(out).model_dump()
-            except Exception as e:  # model, quota or schema failure must not pass silently
-                log.warning("%s attempt %s failed: %s", name, attempt + 1, e)
-                await asyncio.sleep(2 ** attempt if attempt < config.AGENT_RETRIES else 0)
+                last_error = "agent returned no output"
+                retryable = True  # empty output may be transient
+            except ValidationError as e:
+                last_error = f"malformed agent output: {e}"
+            except Exception as e:
+                last_error = str(e)
+                last_exc = e
+                low = last_error.lower()
+                # Retry only transient transport/quota-window errors; quota
+                # exhaustion, auth and malformed input are not retryable.
+                retryable = any(k in low for k in RETRYABLE) and \
+                    not any(k in low for k in FATAL)
+            if not retryable or attempt == config.AGENT_RETRIES:
+                break
+            await asyncio.sleep(_retry_delay(attempt, last_exc))
+        if run:
+            store.put(run, "agent_error", name,
+                      {"agent": name, "error": last_error,
+                       "attempts": config.AGENT_RETRIES + 1})
         return None
 
     def load_project(node_input):
@@ -114,14 +250,30 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                  for p in records(run, "page")]
         out = await ask(ctx, "intake", {"pages": pages})
         kept = dropped = 0
+        page_docs = records(run, "page")
         for c in (out or {}).get("claims", []):
-            page = store.get(run, "page", f"DOC-p{c['page']}")
-            if page and c["quote"].strip() and squash(c["quote"]) in squash(page["text"]):
+            # Resolve the claim to a stored page/block. PDF claims use the page
+            # index; DOCX/Markdown claims resolve through source_locator
+            # ("paragraph 4", "table 1 row 2", "section 2"), never a fake page.
+            target = None
+            locator = (c.get("source_locator") or "").strip()
+            if locator:
+                target = next((p for p in page_docs
+                               if p.get("locator") == locator), None)
+            if target is None and c.get("page"):
+                target = store.get(run, "page", f"DOC-p{c['page']}")
+            if target is None and page_docs:
+                target = page_docs[0]
+            if target and c["quote"].strip() and \
+                    squash(c["quote"]) in squash(target["text"]):
                 kept += 1
-                store.put(run, "claim", f"C{kept:02d}", {**c, "claim_id": f"C{kept:02d}"})
+                store.put(run, "claim", f"C{kept:02d}", {
+                    **c, "claim_id": f"C{kept:02d}",
+                    "evidence_id": f"DOC-p{target['page']}",
+                    "source_locator": target.get("locator", c.get("source_locator", ""))})
             else:
                 dropped += 1
-                log.warning("Dropped a claim whose quote is not on page %s", c["page"])
+                log.warning("Dropped a claim whose quote is not in the cited source")
         meta = store.get(run, "meta", "project") or {}
         notes = {**meta, "report_notes": {
             "limitations": (out or {}).get("limitations", []),
@@ -145,8 +297,19 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                 found = [checks.notrun(name, "NOT-RUN", name,
                                        f"The {name} check did not run: {e}")]
                 _status(run, f"{name}_check", "not_run")
+            rejected = 0
             for f in found:
-                store.put(run, "finding", f["id"], _sanitize_finding(run, f))
+                clean, bad = _sanitize_finding(run, f)
+                if clean is not None:
+                    store.put(run, "finding", f["id"], clean)
+                else:
+                    rejected += 1
+            if rejected:
+                # A check that produced invalid evidence citations is
+                # incomplete — its rejected findings are not verified results.
+                _status(run, f"{name}_check", "incomplete")
+                store.put(run, "check_status", f"{name}_validation",
+                          f"{rejected} finding(s) rejected for invalid evidence")
             if found:
                 out = await ask(ctx, name, {"findings": found,
                                             "claims": store.all_(run, "claim")})
@@ -196,21 +359,49 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                                               "round": rounds,
                                               "verdict": {k: v for k, v in verdict.items()
                                                           if k != "reasoning"}})
+            rid = f"{cid}-{rounds}"
             if out is None:
+                # The reviewer failed to run: NOT a challenge. Do not send the
+                # claim back through the auditor; flag it for human review.
                 failures += 1
-                out = {"accept": False, "question": "The reviewer did not run",
-                       "evidence_ids": [], "challenge_reason": ""}
-            if not out["accept"]:
-                challenge = {"claim_id": cid, "round": rounds,
-                             "question": out.get("question", ""),
-                             "evidence_ids": _valid_ids(run, out.get("evidence_ids", [])),
-                             "challenge_reason": out.get("challenge_reason", "")}
-                store.put(run, "challenge", f"{cid}-{rounds}", challenge)
-                if rounds < config.MAX_REVIEW_ROUNDS:
-                    questions[cid] = out.get("question", "")
-                else:
-                    store.put(run, "verdict", cid, {**verdict, "disputed": True})
-                    store.put(run, "review_status", cid, "disputed")
+                store.put(run, "review", rid, {"claim_id": cid, "round": rounds,
+                                               "result": "not_run"})
+                store.put(run, "review_status", cid, "not_run")
+                store.put(run, "verdict", cid,
+                          {**verdict, "human_review_required": True})
+                continue
+            raw_ids = list(out.get("evidence_ids") or [])
+            valid = _valid_ids(run, raw_ids)
+            if len(valid) != len(set(raw_ids)):
+                # A challenge citing nonexistent evidence is invalid.
+                store.put(run, "review", rid, {
+                    "claim_id": cid, "round": rounds, "result": "invalid_evidence",
+                    "invalid_ids": [i for i in raw_ids if i not in valid]})
+                store.put(run, "review_status", cid, "invalid")
+                store.put(run, "verdict", cid,
+                          {**verdict, "human_review_required": True})
+                continue
+            if out["accept"]:
+                store.put(run, "review", rid, {"claim_id": cid, "round": rounds,
+                                               "result": "accepted",
+                                               "evidence_ids": valid})
+                store.put(run, "review_status", cid, "accepted")
+                continue
+            challenge = {"claim_id": cid, "round": rounds,
+                         "question": out.get("question", ""),
+                         "evidence_ids": valid,
+                         "challenge_reason": out.get("challenge_reason", "")}
+            store.put(run, "challenge", rid, challenge)
+            store.put(run, "review", rid, {"claim_id": cid, "round": rounds,
+                                           "result": "challenged",
+                                           "question": challenge["question"],
+                                           "evidence_ids": valid})
+            store.put(run, "review_status", cid, "challenged")
+            if rounds < config.MAX_REVIEW_ROUNDS:
+                questions[cid] = out.get("question", "")
+            else:
+                store.put(run, "verdict", cid, {**verdict, "disputed": True})
+                store.put(run, "review_status", cid, "disputed")
         _status(run, "adversarial_review",
                 "not_run" if not node_input else
                 "ran" if failures == 0 else "partial")
@@ -247,14 +438,43 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                 if a.get("type") not in ACTION_TYPES or not (a.get("closing_test") or "").strip():
                     log.warning("remediation action for %s failed validation", fid)
                     continue
+                # Normalise priority and dependencies; a completed action must
+                # say so explicitly, everything else is only proposed.
+                a = dict(a)
+                if a.get("priority") not in ACTION_PRIORITIES:
+                    a["priority"] = problems[fid]["severity"]
+                a["depends_on"] = [d for d in (a.get("depends_on") or [])
+                                   if d in problems and d != fid]
+                a["status"] = a.get("status") if a.get("status") in \
+                    ("proposed", "completed") else "proposed"
                 actions[fid] = a
                 valid_actions.add(fid)
+            # Break dependency cycles: drop dependency edges until the graph
+            # over finding IDs is acyclic.
+            deps = {fid: set(a.get("depends_on") or []) for fid, a in actions.items()}
+            changed = True
+            while changed:
+                changed = False
+                for fid in list(deps):
+                    seen_path, stack = set(), [fid]
+                    while stack:
+                        node_id = stack.pop()
+                        for d in deps.get(node_id, ()):
+                            if d == fid:
+                                deps[node_id].discard(d)
+                                changed = True
+                            elif d not in seen_path:
+                                seen_path.add(d)
+                                stack.append(d)
+            for fid, a in actions.items():
+                a["depends_on"] = sorted(deps.get(fid, ()))
             for fid, f in problems.items():  # no finding may be left without an action
                 store.put(run, "action", fid, actions.get(fid) or {
                     "finding_id": fid, "priority": f["severity"], "type": "expert_review",
                     "description": f"Ecologist to review: {f['message']}",
                     "depends_on": [], "earliest_date": "",
-                    "closing_test": "Re-audit shows the finding resolved."})
+                    "closing_test": "Re-audit shows the finding resolved.",
+                    "status": "proposed"})
         else:
             _status(run, "remediation", "not_applicable")
         return run
@@ -263,8 +483,12 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
         run, iid = node_input, f"approval-{node_input}"
         critical = [f for f in store.all_(run, "finding").values() if f["severity"] == "critical"]
         disputed = [cid for cid, v in store.all_(run, "verdict").items() if v.get("disputed")]
+        needs_human = [cid for cid, v in store.all_(run, "verdict").items()
+                       if v.get("human_review_required")]
         pending_note = (f"{len(critical)} critical finding(s), {len(disputed)} disputed "
-                        "claim(s) remain open. " if critical or disputed else "")
+                        f"claim(s), {len(needs_human)} claim(s) awaiting human "
+                        "review remain open. " if critical or disputed or needs_human
+                        else "")
         if iid not in ctx.resume_inputs:
             yield RequestInput(
                 interrupt_id=iid,

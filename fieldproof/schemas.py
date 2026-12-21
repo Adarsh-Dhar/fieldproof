@@ -21,7 +21,12 @@ ActionType = Literal["supply_evidence", "correct_wording", "provide_justificatio
 class Claim(BaseModel):
     claim_id: str = ""
     quote: str = Field(description="Exact wording copied from the report")
-    page: int
+    page: int = 0  # PDF page index; 0/absent for non-PDF documents
+    source_locator: str = Field(
+        default="",
+        description="Original document locator, e.g. 'page 3', 'paragraph 4', "
+                    "'table 2 row 1' or 'section 2' — not a PDF page for "
+                    "DOCX/Markdown sources")
     type: ClaimType
     species_group: str = ""
     source_file_id: str = ""

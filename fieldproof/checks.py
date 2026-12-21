@@ -88,11 +88,19 @@ def number(value):
         return None
 
 
-def _projector(geom):
-    """Transformer from WGS84 to a local metric CRS centred on the geometry."""
+def _crs_epsg(geom) -> int:
+    """UTM zone for a WGS84 geometry's centroid."""
     c = geom.centroid
-    epsg = (32600 if c.y >= 0 else 32700) + int((c.x + 180) // 6) + 1
-    t = Transformer.from_crs(4326, epsg, always_xy=True)
+    return (32600 if c.y >= 0 else 32700) + int((c.x + 180) // 6) + 1
+
+
+def _projector(geom):
+    """Transformer from WGS84 to the metric UTM CRS of `geom`'s location.
+
+    All geometries in one comparison must share this transformer: projecting
+    planned and recorded routes separately can put them in different CRS.
+    """
+    t = Transformer.from_crs(4326, _crs_epsg(geom), always_xy=True)
     return lambda g: transform(t.transform, g)
 
 
@@ -112,33 +120,54 @@ def sunset(day: date, lat: float, lon: float) -> datetime:
                                - math.tan(p) * math.tan(dec)))
     minutes_utc = 720 - 4 * (lon - h) - eq
     utc = datetime.combine(day, time.min, tzinfo=timezone.utc) + timedelta(minutes=minutes_utc)
-    return utc.astimezone(LONDON)
+    # Minute precision: survey times are recorded to the minute, and arrival
+    # exactly at sunset must compare equal (and therefore fail).
+    return utc.astimezone(LONDON).replace(second=0, microsecond=0)
 
 
 def _date(value):
-    return date.fromisoformat(str(value).strip()[:10])
+    """Parse a complete ISO calendar date; reject partial or malformed input."""
+    return date.fromisoformat(str(value).strip())
 
 
 def _hm(value):
-    """Parse 'HH:MM' or 'HH:MM:SS' into a time."""
-    parts = [int(x) for x in str(value).strip().split(":")]
-    if len(parts) < 2:
-        raise ValueError("not a time")
-    return time(parts[0], parts[1], parts[2] if len(parts) > 2 else 0)
+    """Parse 'HH:MM' or 'HH:MM:SS' into a time; reject anything else."""
+    parts = str(value).strip().split(":")
+    if len(parts) not in (2, 3) or not all(p.isdigit() for p in parts):
+        raise ValueError("not a HH:MM[:SS] time")
+    return time(int(parts[0]), int(parts[1]), int(parts[2]) if len(parts) == 3 else 0)
 
 
 def local_dt(day: date, hhmm: str, tzname: str) -> datetime:
+    """Combine a survey-local date and HH:MM[:SS] in `tzname`.
+
+    Raises ValueError for unknown timezones, malformed times, and local times
+    that do not exist (spring-forward gap) or are ambiguous (fall-back fold).
+    """
     try:
         tz = ZoneInfo(tzname or config.TIMEZONE)
     except ZoneInfoNotFoundError:
         raise ValueError(f"unknown timezone {tzname!r}")
-    return datetime.combine(day, _hm(hhmm), tzinfo=tz)
+    naive = datetime.combine(day, _hm(hhmm))
+    aware = naive.replace(tzinfo=tz)
+    roundtrip = aware.astimezone(timezone.utc).astimezone(tz).replace(tzinfo=None)
+    if roundtrip != naive:
+        raise ValueError(f"{hhmm} does not exist in {tzname} on {day}")
+    if aware.replace(fold=1).utcoffset() != aware.utcoffset():
+        raise ValueError(f"{hhmm} is ambiguous in {tzname} on {day}")
+    return aware
 
 
 def obs_dt(value: str) -> datetime:
-    """Parse an observation timestamp; naive values are Europe/London local."""
+    """Parse an observation timestamp; naive values are Europe/London local.
+
+    The result is always timezone-aware; callers convert to the survey's local
+    timezone before comparing calendar dates.
+    """
     dt = datetime.fromisoformat(str(value).strip())
-    return dt if dt.tzinfo else dt.replace(tzinfo=LONDON)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=LONDON)
+    return dt
 
 
 def _season(day: date) -> str:
@@ -151,17 +180,42 @@ def _months_between(start: date, end: date) -> int:
 
 # ---------------------------------------------------------------- coverage --
 
+SUPPORTED_GEOM_TYPES = {"Point", "MultiPoint", "LineString", "MultiLineString",
+                        "Polygon", "MultiPolygon"}
+
+
 def _valid_geoms(data, rule_id, name, node, out) -> list:
-    """Shape every feature; flag invalid/empty geometry. Returns shapely geoms."""
+    """Shape every feature; flag invalid/empty/unsupported geometry.
+
+    Never raises on malformed GeoJSON — a bad file produces findings, not a
+    crashed audit. Returns shapely geometries in WGS84.
+    """
     geoms = []
-    feats = data.get("features") if isinstance(data, dict) else None
+    if not isinstance(data, dict):
+        out.append(finding(node, rule_id, name, "high",
+                           f"{name}: GeoJSON content is not a JSON object",
+                           [f"GEO-{name}"]))
+        return geoms
+    feats = data.get("features")
     if data.get("type") != "FeatureCollection" or not isinstance(feats, list) or not feats:
         out.append(finding(node, rule_id, name, "high",
                            f"{name}: not a usable FeatureCollection", [f"GEO-{name}"]))
         return geoms
     for i, f in enumerate(feats):
+        geom = f.get("geometry") if isinstance(f, dict) else None
+        if not isinstance(geom, dict) or not geom.get("type"):
+            out.append(finding(node, rule_id, f"{name}[{i}]", "medium",
+                               f"{name} feature {i}: missing geometry",
+                               [f"GEO-{name}"]))
+            continue
+        if geom["type"] == "GeometryCollection" or \
+                geom["type"] not in SUPPORTED_GEOM_TYPES:
+            out.append(finding(node, rule_id, f"{name}[{i}]", "medium",
+                               f"{name} feature {i}: unsupported geometry type "
+                               f"{geom['type']!r}", [f"GEO-{name}"]))
+            continue
         try:
-            g = shape(f.get("geometry") or {})
+            g = shape(geom)
         except Exception as e:
             out.append(finding(node, rule_id, f"{name}[{i}]", "medium",
                                f"{name} feature {i}: unreadable geometry ({e})",
@@ -197,37 +251,47 @@ def coverage(run: str) -> list[dict]:
             continue
         parsed[name] = _valid_geoms(data, rule_id, name, "coverage", out)
 
-    site_m = recorded_m = planned_m = None
-    if parsed.get("boundary"):
-        site_ll = unary_union(parsed["boundary"])
-        to_m = _projector(site_ll)
-        site_m = to_m(site_ll)
-        if site_m.area <= 0:
-            out.append(unknown("coverage", "GEO-BOUNDARY-VALID", "boundary",
-                               "Site boundary has zero area after projection"))
-            site_m = None
-    if parsed.get("survey_tracks"):
-        # tracks need their own metric frame if no boundary exists
-        frame = unary_union(parsed["survey_tracks"])
-        to_m_t = _projector(frame)
-        recorded_m = unary_union([to_m_t(g) for g in parsed["survey_tracks"]])
-    if parsed.get("planned_route"):
-        frame = unary_union(parsed["planned_route"])
-        to_m_p = _projector(frame)
-        planned_m = unary_union([to_m_p(g) for g in parsed["planned_route"]])
+    # One shared metric CRS for every spatial comparison. The UTM zone is
+    # derived from the project boundary when present, otherwise from the
+    # combined geometry, so planned and recorded routes can never be measured
+    # in different projected coordinate systems.
+    all_geoms = [g for gs in parsed.values() for g in gs]
+    frame_ll = (unary_union(parsed["boundary"]) if parsed.get("boundary")
+                else unary_union(all_geoms) if all_geoms else None)
+    site_m = recorded_m = planned_m = report_m = None
+    to_m = None
+    habitats_m = []
+    if frame_ll is not None and not frame_ll.is_empty:
+        try:
+            to_m = _projector(frame_ll)
+            if parsed.get("boundary"):
+                site_m = to_m(unary_union(parsed["boundary"]))
+                if site_m.area <= 0:
+                    out.append(unknown("coverage", "GEO-BOUNDARY-VALID", "boundary",
+                                       "Site boundary has zero area after projection"))
+                    site_m = None
+            if parsed.get("survey_tracks"):
+                recorded_m = unary_union([to_m(g) for g in parsed["survey_tracks"]])
+            if parsed.get("planned_route"):
+                planned_m = unary_union([to_m(g) for g in parsed["planned_route"]])
+            if parsed.get("report_boundary") and site_m is not None:
+                report_m = to_m(unary_union(parsed["report_boundary"]))
+            if parsed.get("habitats"):
+                habitats_m = [to_m(g) for g in parsed["habitats"]]
+        except Exception as e:
+            out.append(unknown("coverage", "GEO-BOUNDARY-VALID", "projection",
+                               f"Geometries could not be projected to a metric CRS: {e}"))
+            site_m = recorded_m = planned_m = report_m = None
+            to_m = None
+            habitats_m = []
 
-    if site_m is not None and parsed.get("report_boundary"):
-        # reproject report boundary with the site frame
-        site_ll = unary_union(parsed["boundary"])
-        to_m = _projector(site_ll)
-        other = to_m(unary_union(parsed["report_boundary"]))
-        if site_m.area > 0:
-            diff = site_m.symmetric_difference(other).area / site_m.area
-            if diff > 0.01:
-                out.append(review("coverage", "GEO-BOUNDARY-VALID", "report_boundary",
-                                  "medium",
-                                  f"Report boundary differs from project boundary "
-                                  f"(symmetric difference {diff:.0%})", ["GEO-report_boundary"]))
+    if site_m is not None and report_m is not None and site_m.area > 0:
+        diff = site_m.symmetric_difference(report_m).area / site_m.area
+        if diff > 0.01:
+            out.append(review("coverage", "GEO-BOUNDARY-VALID", "report_boundary",
+                              "medium",
+                              f"Report boundary differs from project boundary "
+                              f"(symmetric difference {diff:.0%})", ["GEO-report_boundary"]))
 
     # Track integrity: segments too short to be a walk, declared gaps
     for i, g in enumerate(parsed.get("survey_tracks", [])):
@@ -242,51 +306,46 @@ def coverage(run: str) -> list[dict]:
                                "medium", "Track segment is declared incomplete",
                                ["GEO-survey_tracks"]))
 
-    # Planned vs recorded route comparison (metric CRS, review indicators only)
-    if planned_m is not None and recorded_m is not None:
-        rec_len, plan_len = recorded_m.length, planned_m.length
-        floor = params("GEO-ROUTE-DISCREPANCY").get("length_ratio_floor", 0.8)
-        if plan_len > 0 and rec_len / plan_len < floor:
+    # Recorded track vs project boundary — independent of whether a planned
+    # route exists.
+    if site_m is not None and recorded_m is not None and recorded_m.length > 0:
+        outside = recorded_m.difference(site_m).length
+        if outside > tol:
             out.append(review("coverage", "GEO-ROUTE-DISCREPANCY", "survey_tracks",
-                              "medium",
-                              f"Recorded track is {rec_len / plan_len:.0%} of the planned "
-                              f"route length; possible missing segments",
-                              ["GEO-survey_tracks", "GEO-planned_route"]))
-        # Each planned feature should pass near some recorded track
-        plan_feats = parsed["planned_route"]
-        rec_feats = parsed["survey_tracks"]
-        if plan_feats and rec_feats:
-            # put both in one metric frame centred on the planned route
-            frame = unary_union(plan_feats + rec_feats)
-            to_m = _projector(frame)
-            rec_net = unary_union([to_m(g) for g in rec_feats])
-            for i, g in enumerate(plan_feats):
-                verts = [to_m(Point(c[0], c[1])) for c in
-                         (list(g.coords) if g.geom_type == "LineString" else [])]
-                if verts and min(v.distance(rec_net) for v in verts) > tol:
-                    out.append(review("coverage", "GEO-ROUTE-DISCREPANCY",
-                                      f"planned_route[{i}]", "medium",
-                                      f"Planned route segment {i} has no recorded track "
-                                      f"within {tol:.0f} m",
-                                      ["GEO-planned_route", "GEO-survey_tracks"]))
-        if site_m is not None and recorded_m.length > 0:
-            site_frame = unary_union(parsed["boundary"])
-            to_m_s = _projector(site_frame)
-            rec_in_site = unary_union([to_m_s(g) for g in rec_feats])
-            outside = rec_in_site.difference(site_m).length
-            if outside > tol:
-                out.append(review("coverage", "GEO-ROUTE-DISCREPANCY", "survey_tracks",
-                                  "low", "Part of the recorded track lies outside the "
-                                  "site boundary", ["GEO-survey_tracks"]))
+                              "low", "Part of the recorded track lies outside the "
+                              "site boundary", ["GEO-survey_tracks"]))
+
+    # Planned vs recorded route: geometric difference in the shared metric CRS.
+    # Portions of the planned route farther than the configured GPS tolerance
+    # from every recorded track are unmatched segments — a potential recording
+    # discrepancy for ecologist review, not proof of an ecological gap.
+    if planned_m is not None and recorded_m is not None and to_m is not None:
+        rec_buffer = recorded_m.buffer(tol)
+        for i, g in enumerate(parsed["planned_route"]):
+            gap = to_m(g).difference(rec_buffer)
+            parts = [p for p in getattr(gap, "geoms", [gap])
+                     if p.geom_type in ("LineString", "MultiLineString")]
+            gap_len = sum(p.length for p in parts)
+            if gap_len <= 1.0:
+                continue
+            unmatched = unary_union(parts) if parts else gap
+            f = review("coverage", "GEO-ROUTE-DISCREPANCY", f"planned_route[{i}]",
+                       "medium",
+                       f"Planned route segment {i} has {gap_len:.0f} m with no "
+                       f"recorded track within {tol:.0f} m — a potential "
+                       "recording discrepancy for ecologist assessment",
+                       ["GEO-planned_route", "GEO-survey_tracks"])
+            try:
+                from shapely.geometry import mapping
+                f["unmatched_geometry"] = mapping(unmatched)
+            except Exception:
+                pass
+            out.append(f)
 
     # Habitats without nearby recorded track -> potential coverage gap for review
-    if parsed.get("habitats") and parsed.get("survey_tracks"):
-        frame = unary_union(parsed["habitats"] + parsed["survey_tracks"])
-        to_m = _projector(frame)
-        rec_net = unary_union([to_m(g) for g in parsed["survey_tracks"]])
-        for i, g in enumerate(parsed["habitats"]):
-            poly = to_m(g)
-            if poly.distance(rec_net) > tol:
+    if habitats_m and recorded_m is not None:
+        for i, poly in enumerate(habitats_m):
+            if poly.distance(recorded_m) > tol:
                 out.append(review("coverage", "GEO-HABITAT-COVERAGE", f"habitats[{i}]",
                                   "medium",
                                   "Mapped habitat polygon has no recorded track within "
@@ -295,14 +354,12 @@ def coverage(run: str) -> list[dict]:
                                   ["GEO-habitats", "GEO-survey_tracks"]))
 
     # Observation coordinates: validity handled in integrity; here, boundary & precision
-    if site_m is not None:
-        site_frame = unary_union(parsed["boundary"])
-        to_m_s = _projector(site_frame)
+    if site_m is not None and to_m is not None:
         for o in obs:
             lat, lon, unc = number(o.get("lat")), number(o.get("lon")), number(o.get("uncertainty_m"))
             if lat is None or lon is None or not (-90 <= lat <= 90) or not (-180 <= lon <= 180):
                 continue  # INT-COORD reports unusable coordinates
-            pt = to_m_s(Point(lon, lat))
+            pt = to_m(Point(lon, lat))
             if not site_m.covers(pt):
                 out.append(finding("coverage", "GEO-OUTSIDE-BOUNDARY", o["id"], "medium",
                                    f"{o['id']} lies outside the site boundary", [o["id"]]))
@@ -323,6 +380,12 @@ def timing(run: str) -> list[dict]:
     except (KeyError, TypeError, ValueError):
         return [unknown("timing", "NBW-ARRIVAL-SUNSET", "site",
                         "Project latitude/longitude missing; sunset cannot be computed")]
+    proj_tzname = (meta.get("timezone") or "").strip() or config.TIMEZONE
+    try:
+        ZoneInfo(proj_tzname)
+    except ZoneInfoNotFoundError:
+        return [unknown("timing", "NBW-CHRONOLOGY", "site",
+                        f"Project timezone {proj_tzname!r} is not a valid IANA zone")]
     as_of = _safe_date(meta.get("as_of") or config.ASSESSMENT_DATE
                        or date.today().isoformat())
     min_after = params("NBW-WALK-START").get("min_after_sunset_min", 30)
@@ -338,12 +401,17 @@ def timing(run: str) -> list[dict]:
 
         try:
             day = _date(e.get("survey_date"))
-            tzname = (e.get("timezone") or "").strip() or config.TIMEZONE
+            tzname = (e.get("timezone") or "").strip() or proj_tzname
             ZoneInfo(tzname)  # validate early
         except (ValueError, ZoneInfoNotFoundError):
             out.append(unknown("timing", "NBW-WALK-START", eid,
                                f"{eid}: survey_date or timezone is unreadable", ev))
             continue
+        if tzname != proj_tzname:
+            out.append(review("timing", "NBW-CHRONOLOGY", eid, "medium",
+                              f"{eid}: survey timezone {tzname} differs from the "
+                              f"project timezone {proj_tzname}; times are assessed "
+                              "in the survey's own timezone", ev))
         parsed_days.append((day, _season(day), eid))
         sun = sunset(day, lat, lon)
 
@@ -365,9 +433,9 @@ def timing(run: str) -> list[dict]:
             out.append(nodoc("timing", "NBW-ARRIVAL-SUNSET", eid, "high",
                              f"{eid}: arrival time not recorded — cannot confirm the "
                              "surveyor was on site before sunset", ev))
-        elif arrival > sun:
+        elif arrival >= sun:
             add("NBW-ARRIVAL-SUNSET", "high",
-                f"arrived {arrival.strftime('%H:%M')} after sunset "
+                f"arrived {arrival.strftime('%H:%M')} at or after sunset "
                 f"{sun.strftime('%H:%M')}")
 
         # Stationary observation period documented
@@ -412,8 +480,10 @@ def timing(run: str) -> list[dict]:
         elif walk_start is not None and walk_end <= walk_start:
             add("NBW-WALK-END", "medium", "walk end is not after walk start")
 
-        # Chronology across the activity periods
-        seq = [("arrival", arrival), ("stationary observation", stat_start),
+        # Chronology across the activity periods. Only supplied fields are
+        # ordered; each missing field already has its own finding above.
+        seq = [("arrival", arrival), ("stationary observation start", stat_start),
+               ("stationary observation end", stat_end),
                ("walk start", walk_start), ("walk end", walk_end)]
         present = [(n, t) for n, t in seq if t is not None]
         if any(b[1] < a[1] for a, b in zip(present, present[1:])):
@@ -484,14 +554,17 @@ def timing(run: str) -> list[dict]:
                                       "days (successive-night walkovers may form one "
                                       "visit — ecologist to confirm)", []))
 
-    # Survey age: review indicator only, never an automatic expiry
-    age_limit = params("NBW-SURVEY-AGE").get("review_after_months", 24)
+    # Survey age: FieldProof internal review indicator only — NOT an official
+    # threshold. BCT 2.6.16-2.6.21 leaves currency to ecologist judgement.
+    age_limit = params("NBW-SURVEY-AGE").get("internal_review_after_months", 24)
     for day, _season_name, eid in parsed_days:
         if as_of and _months_between(day, as_of) > age_limit:
             out.append(review("timing", "NBW-SURVEY-AGE", eid, "medium",
-                              f"{eid}: survey is over {age_limit} months old; currency "
-                              "depends on method, limitations and site change — "
-                              "ecologist to assess (BCT 2.6.16-2.6.21)", [eid]))
+                              f"{eid}: survey is over {age_limit} months old "
+                              "(FieldProof internal review indicator, not an "
+                              "official limit); currency depends on method, "
+                              "limitations and site change — ecologist to assess "
+                              "(BCT 2.6.16-2.6.21)", [eid]))
     return out
 
 
@@ -599,46 +672,96 @@ def _known_taxon(name: str) -> bool:
         "noctule", "leislers", "serotine", "horseshoe"}
 
 
+def _photo_matches(cited: str, photos: set) -> bool:
+    """A photo citation resolves only against the full project-relative path.
+
+    A bare filename is accepted only when it identifies exactly one submitted
+    photo; identical filenames in different folders stay distinct.
+    """
+    cited = (cited or "").strip().replace("\\", "/")
+    if not cited:
+        return False
+    parts = [p for p in cited.split("/") if p not in ("", ".")]
+    if not parts or ".." in parts or cited.startswith("/"):
+        return False
+    norm = "/".join(parts)
+    if norm in photos:
+        return True
+    candidates = {p for p in photos
+                  if p == norm or p.endswith("/" + norm)
+                  or ("/" not in norm and p.rsplit("/", 1)[-1] == norm)}
+    return len(candidates) == 1
+
+
 def integrity(run: str) -> list[dict]:
     out, meta = [], store.get(run, "meta", "project") or {}
     obs, surveys = records(run, "observation"), records(run, "survey")
-    by_source = {s.get("source_id") or s["id"]: s for s in surveys}
-    known_ids = {o.get("source_id") or o["id"] for o in obs} | set(by_source)
-    photo_names = {p.rsplit("/", 1)[-1] for p in meta.get("photos", [])}
+    photos = set(meta.get("photos") or [])
+    proj_tzname = (meta.get("timezone") or "").strip() or config.TIMEZONE
     as_of = _safe_date(meta.get("as_of") or config.ASSESSMENT_DATE
                        or date.today().isoformat())
 
     def add(rule, subject, sev, msg, ev=(), status="failed"):
         out.append(finding("integrity", rule, subject, sev, msg, ev, status=status))
 
+    # Survey IDs: detect empty, generated and duplicated source IDs. The first
+    # record keeps the lookup slot; duplicates are still flagged, not hidden.
+    by_source, survey_src_seen = {}, {}
+    for s in surveys:
+        sid = s["id"]
+        src = (s.get("source_id") or "").strip()
+        flagged = s.get("generated_id") or s.get("duplicate_id") or not src
+        if flagged:
+            add("INT-ID", sid, "medium",
+                f"{sid}: survey source record ID is empty or reused "
+                f"(original: {s.get('source_id')!r})", [sid])
+        if src and not flagged:
+            if src in survey_src_seen:
+                add("INT-ID", sid, "medium",
+                    f"{sid}: duplicate survey source ID {src!r} (also used by "
+                    f"{survey_src_seen[src]})", [sid, survey_src_seen[src]])
+            else:
+                survey_src_seen[src] = sid
+        by_source.setdefault(src or sid, s)
+        by_source.setdefault(sid, s)
+
+    known_ids = {(o.get("source_id") or "").strip() or o["id"] for o in obs} | set(by_source)
+
     seen = {}
     for o in obs:
         oid = o["id"]
         ev = [oid]
 
-        if o.get("duplicate_id") or not (o.get("source_id") or "").strip():
+        if o.get("generated_id") or o.get("duplicate_id") or \
+                not (o.get("source_id") or "").strip():
             add("INT-ID", oid, "medium",
                 f"{oid}: source record ID is empty or reused "
                 f"(original: {o.get('source_id')!r})", ev)
-        key = (o["species"].lower(), o["datetime"], o["lat"], o["lon"])
+        species = (o.get("species") or "").strip()
+        o_dt, o_lat, o_lon = o.get("datetime") or "", o.get("lat"), o.get("lon")
+        key = (species.lower(), o_dt, o_lat, o_lon)
         if key in seen:
             add("INT-DUP", oid, "low", f"{oid} duplicates {seen[key]}",
                 [oid, seen[key]])
         seen.setdefault(key, oid)
 
-        event = by_source.get(o.get("survey_id", ""))
+        event = by_source.get((o.get("survey_id") or "").strip()) or \
+            by_source.get(o.get("survey_id") or "")
         if not event:
             add("INT-REF", oid, "high",
                 f"{oid} points to unknown survey {o.get('survey_id')!r}", ev)
         else:
             try:
-                when = obs_dt(o["datetime"])
+                when = obs_dt(o_dt)
                 day = _date(event.get("survey_date"))
-                tzname = (event.get("timezone") or "").strip() or config.TIMEZONE
-                if when.date().isoformat() != day.isoformat():
+                tzname = (event.get("timezone") or "").strip() or proj_tzname
+                event_tz = ZoneInfo(tzname)
+                # Compare calendar dates in the survey's own timezone so an
+                # explicit UTC offset cannot shift the observation to another day.
+                if when.astimezone(event_tz).date() != day:
                     add("INT-DATE", oid, "high",
-                        f"{oid} is dated {when.date()} but survey "
-                        f"{event['id']} was on {day}", [oid, event["id"]])
+                        f"{oid} is dated {when.astimezone(event_tz).date()} but "
+                        f"survey {event['id']} was on {day}", [oid, event["id"]])
                 ws, we = (event.get("walk_start") or "").strip(), \
                          (event.get("walk_end") or "").strip()
                 if ws and we:
@@ -659,35 +782,38 @@ def integrity(run: str) -> list[dict]:
                 add("INT-DATE", oid, "medium",
                     f"{oid}: date or time cannot be verified", ev)
 
-        if o.get("photo"):
-            name = o["photo"].rsplit("/", 1)[-1]
-            if name not in photo_names:
-                add("INT-PHOTO", oid, "medium",
-                    f"{oid} cites missing photo {o['photo']!r}", ev)
+        if o.get("photo") and not _photo_matches(o["photo"], photos):
+            add("INT-PHOTO", oid, "medium",
+                f"{oid} cites missing photo {o['photo']!r}", ev)
         lat, lon = number(o.get("lat")), number(o.get("lon"))
         if lat is None or lon is None or not (-90 <= lat <= 90) \
                 or not (-180 <= lon <= 180):
             add("INT-COORD", oid, "medium",
                 f"{oid} has missing or unusable coordinates", ev)
-        if not _known_taxon(o.get("species", "")):
+        if not _known_taxon(species):
             out.append(review("integrity", "INT-TAXON", oid, "low",
-                              f"{oid}: taxon {o.get('species')!r} is unrecognised or "
+                              f"{oid}: taxon {species!r} is unrecognised or "
                               "ambiguous — ecologist to verify the identification",
                               ev))
 
     for s in surveys:
+        sid = s["id"]
         day = _safe_date(s.get("survey_date"))
         if day and as_of and day > as_of:
-            add("INT-CONSIST", s["id"], "medium",
-                f"{s['id']}: survey date {day} is after the assessment date "
-                f"{as_of}", [s["id"]])
+            add("INT-CONSIST", sid, "medium",
+                f"{sid}: survey date {day} is after the assessment date "
+                f"{as_of}", [sid])
+        stz = (s.get("timezone") or "").strip() or proj_tzname
+        if stz != proj_tzname:
+            add("INT-CONSIST", sid, "medium",
+                f"{sid}: survey timezone {stz} differs from project timezone "
+                f"{proj_tzname}", [sid])
         ws, we = (s.get("walk_start") or "").strip(), (s.get("walk_end") or "").strip()
         if day and ws and we:
             try:
-                if local_dt(day, we, s.get("timezone") or config.TIMEZONE) <= \
-                        local_dt(day, ws, s.get("timezone") or config.TIMEZONE):
-                    add("INT-DATE", s["id"], "high",
-                        f"{s['id']}: walk end is not after walk start", [s["id"]])
+                if local_dt(day, we, stz) <= local_dt(day, ws, stz):
+                    add("INT-DATE", sid, "high",
+                        f"{sid}: walk end is not after walk start", [sid])
             except (ValueError, ZoneInfoNotFoundError):
                 pass
 

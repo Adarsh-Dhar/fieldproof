@@ -39,6 +39,22 @@ Request: `.venv/bin/python -m pytest -q`
 Response: **27 passed**, 0 failed (51.7s). Only deprecation warnings
 (shapely `ops.transform`, SwigPy/PyMuPDF internals).
 
+### Post-repair test run (2026-12-21, later same day)
+
+After the backend repair pass (shared metric CRS for all spatial checks,
+route-gap geometric difference, timezone/chronology fixes, ingest source-ID
+preservation, evidence-citation rejection, claim-scoped guards, reviewer
+failure handling, remediation dependency validation, re-audit resolution
+logic, API validation/CORS/auth/job persistence, England-only scenarios):
+
+- `python -m compileall -q fieldproof demo tests` — clean.
+- `pytest tests` — **48 passed**, 0 failed (~21s).
+- All 8 demo scenarios re-run offline after converting the six extra
+  scenarios from the India template to the England site: every project
+  ingested and completed the pipeline with no failed/incomplete stages.
+- Live Gemini audits have NOT been re-run since the repairs; the results in
+  sections 5–6 predate them.
+
 ## 4. Offline audits (scripted model, no API)
 
 Request: `.venv/bin/python -m fieldproof.cli <project> --offline` for each of

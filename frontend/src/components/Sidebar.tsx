@@ -1,0 +1,32 @@
+import { NavLink } from "react-router-dom";
+
+const LINKS = [
+  ["/", "Projects"],
+  ["/new", "New project"],
+  ["/upload", "Evidence upload"],
+  ["/audit", "Run audit"],
+  ["/findings", "Findings"],
+  ["/claims", "Claim review"],
+  ["/approval", "Approval"],
+  ["/reaudit", "Re-audit"],
+  ["/report", "Report"],
+] as const;
+
+export default function Sidebar() {
+  return (
+    <aside className="sidebar">
+      <div className="brand">
+        <strong>FieldProof</strong>
+        <span>NBW evidence audit</span>
+      </div>
+      <nav>
+        {LINKS.map(([to, label]) => (
+          <NavLink key={to} to={to} end={to === "/"}
+                   className={({ isActive }) => (isActive ? "active" : "")}>
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+    </aside>
+  );
+}

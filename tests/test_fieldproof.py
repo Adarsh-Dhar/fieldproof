@@ -162,6 +162,6 @@ def test_tools():
 
     assert len(tools.query_observations("rhinolophus", Ctx())) == 1
     assert tools.search_project_text("horseshoe", Ctx())[0]["evidence_id"] == "DOC-p2"
-    assert tools.next_survey_window("2026-12-21") == {
-        "from": "2027-03-01", "to": "2027-03-01", "season": "spring"}
+    # Disabled until an ecologist-verified seasonal rulebook exists
+    assert "unavailable" in tools.next_survey_window("2026-12-21")
     assert "unavailable" in tools.match_taxon("Pipistrellus")

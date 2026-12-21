@@ -11,7 +11,11 @@ def _describe(run: str, evid: str) -> str:
         return f"{evid} (not found)"
     kind = doc.get("kind", "")
     if kind == "page":
-        return f"{doc.get('source_file', 'report')} — {doc.get('locator', 'page ' + str(doc.get('page')))}"
+        text = (doc.get("text") or "").strip().replace("\n", " ")
+        excerpt = f' — "{text[:160]}{"…" if len(text) > 160 else ""}"' \
+            if text else ""
+        return (f"{doc.get('source_file', 'report')} — "
+                f"{doc.get('locator', 'page ' + str(doc.get('page')))}{excerpt}")
     if kind in ("observation", "survey"):
         return (f"{doc.get('source_file', kind + 's.csv')} — row {doc.get('source_row', '?')} "
                 f"({doc.get('source_id') or doc.get('id')})")
@@ -20,14 +24,31 @@ def _describe(run: str, evid: str) -> str:
     return evid
 
 
+def _evidence_files(run: str, evid: str) -> set:
+    """Source files behind an evidence ID (for change detection)."""
+    doc = store.lookup(run, evid)
+    if not doc:
+        return set()
+    for key in ("source_file", "file"):
+        if doc.get(key):
+            return {doc[key]}
+    return set()
+
+
 def compare(run: str, project: str) -> dict:
+    """Compare this run with the previous decided run of the same project.
+
+    A finding that disappears is NOT automatically resolved: it is resolved
+    only when its check ran, its remediation action has a closing test, and
+    the underlying evidence files are unchanged. Changed/removed evidence
+    means the disappearance needs human review.
+    """
     prev = store.previous_run(project, run)
     if not prev:
         return {}
     old, new = store.all_(prev, "finding"), store.all_(run, "finding")
     old_status = store.all_(prev, "check_status")
     new_status = store.all_(run, "check_status")
-    old_node = {f["node"] for f in old.values()}
     gone = [f for i, f in old.items() if i not in new]
     old_verdicts = store.all_(prev, "verdict")
     new_verdicts = store.all_(run, "verdict")
@@ -35,21 +56,63 @@ def compare(run: str, project: str) -> dict:
     new_files = ((store.get(run, "meta", "project") or {}).get("files") or {})
     changed = sorted(n for n in set(old_files) | set(new_files)
                      if old_files.get(n, {}).get("sha256") != new_files.get(n, {}).get("sha256"))
+    changed_set = set(changed)
+    old_actions = store.all_(prev, "action")
     verdict_changes = [{"claim": cid, "was": v["verdict"], "now": new_verdicts[cid]["verdict"]}
                        for cid, v in old_verdicts.items()
                        if cid in new_verdicts and new_verdicts[cid]["verdict"] != v["verdict"]]
     done = store.get(prev, "done", "done") or {}
+
+    resolved, still_open, new_items, unverified, requires_review = [], [], [], [], []
+    action_outcomes = []
+    for fid, f in old.items():
+        action = old_actions.get(fid) or {}
+        outcome = {"finding_id": fid, "message": f["message"],
+                   "action_type": action.get("type", ""),
+                   "action_status": action.get("status", ""),
+                   "closing_test": action.get("closing_test", "")}
+        if fid in new:
+            still_open.append(f["message"])
+            outcome["result"] = "still_open"
+        else:
+            # The finding disappeared — did its check actually run, and is the
+            # evidence behind it unchanged?
+            if new_status.get(f"{f['node']}_check") != "ran":
+                unverified.append(f["message"])
+                outcome["result"] = "unverified"
+            else:
+                ev_files = set()
+                for ev in f.get("evidence", []):
+                    ev_files |= _evidence_files(prev, ev)
+                touched = bool(ev_files & changed_set)
+                has_closing = bool((action.get("closing_test") or "").strip())
+                if touched or not has_closing:
+                    requires_review.append(f["message"])
+                    outcome["result"] = "requires_review"
+                    if touched:
+                        outcome["changed_evidence"] = sorted(ev_files & changed_set)
+                else:
+                    resolved.append(f["message"])
+                    outcome["result"] = "resolved"
+        action_outcomes.append(outcome)
+    for i, f in new.items():
+        if i not in old:
+            new_items.append(f["message"])
+    disputed = [cid for cid, v in new_verdicts.items() if v.get("disputed")]
+    # Reviewer challenges carried over unresolved also count as disputed.
+    disputed += [cid for cid, v in new_verdicts.items()
+                 if v.get("human_review_required") and cid not in disputed]
     return {"previous_run": prev,
             "previous_decision": done.get("decision", "unknown"),
-            "resolved": [f["message"] for f in gone
-                         if new_status.get(f"{f['node']}_check") == "ran"],
-            "unverified": [f["message"] for f in gone
-                           if new_status.get(f"{f['node']}_check") != "ran"],
-            "new": [f["message"] for i, f in new.items() if i not in old],
-            "still_open": [f["message"] for i, f in new.items() if i in old],
-            "disputed": [cid for cid, v in new_verdicts.items() if v.get("disputed")],
+            "resolved": resolved,
+            "still_open": still_open,
+            "new": new_items,
+            "unverified": unverified,
+            "requires_review": requires_review,
+            "disputed": disputed,
             "changed_files": changed,
-            "verdict_changes": verdict_changes}
+            "verdict_changes": verdict_changes,
+            "action_outcomes": action_outcomes}
 
 
 def build(run: str) -> str:
@@ -87,12 +150,17 @@ def build(run: str) -> str:
               f"- Survey type: night-time bat walkover (NBW)",
               "- Product role: evidence audit — not a regulatory certification or "
               "ecological sign-off.", ""]
-    g = rb.get("meta", {}).get("guidance", {})
+    g = rb.get("meta", {})
+    guidance = g.get("guidance", {})
     lines += ["## 3. Guidance and rulebook", "",
-              f"- {g.get('organization')}: \"{g.get('document')}\", edition "
-              f"{g.get('edition')}, amended {g.get('amendment_date')}",
-              f"- Rulebook: {rb.get('meta', {}).get('name', 'rules.yaml')} "
-              f"(verified_by: {rb.get('meta', {}).get('verified_by')})", ""]
+              f"- {guidance.get('organization')}: \"{guidance.get('document')}\", edition "
+              f"{guidance.get('edition')}, amended {guidance.get('amendment_date')}",
+              f"- Rulebook: {g.get('name', 'rules.yaml')} — verification status: "
+              f"**{g.get('verification_status', 'unverified')}** "
+              f"(verified_by: {g.get('verified_by') or 'none — internal heuristics '
+              'are labelled per rule'})",
+              "- Rules sourced to 'FieldProof' are internal numerical heuristics, "
+              "not official guidance thresholds.", ""]
 
     lines += ["## 4. Input file inventory", ""]
     for name, info in sorted((project.get("files") or {}).items()):
@@ -109,6 +177,12 @@ def build(run: str) -> str:
     for k, v in sorted(statuses.items()):
         if "_check" in k or "_explanation" in k:
             lines.append(f"- {k}: **{v}**")
+    agent_errors = store.all_(run, "agent_error")
+    if agent_errors:
+        lines += ["", "### Agent execution failures", ""]
+        for name, err in sorted(agent_errors.items()):
+            lines.append(f"- `{name}`: {err.get('error', '?')} "
+                         f"({err.get('attempts', '?')} attempt(s))")
     lines += [""]
 
     lines += ["## 6. Survey event summary", ""]
@@ -126,8 +200,11 @@ def build(run: str) -> str:
         lines += ["**No claims were extracted — this audit is INCOMPLETE, not a pass.**", ""]
     for cid, c in claims.items():
         v = verdicts.get(cid, {"verdict": "cannot_assess", "reasoning": "Not audited"})
-        lines += ["", f"### {cid} (page {c.get('page')}): {v['verdict'].replace('_', ' ')}"
-                  + (" (DISPUTED)" if v.get("disputed") else ""),
+        loc = c.get("source_locator") or (
+            f"page {c['page']}" if c.get("page") else "unknown location")
+        lines += ["", f"### {cid} ({loc}): {v['verdict'].replace('_', ' ')}"
+                  + (" (DISPUTED)" if v.get("disputed") else "")
+                  + (" (HUMAN REVIEW REQUIRED)" if v.get("human_review_required") else ""),
                   f"> {c['quote']}", "", v.get("reasoning", "")]
         for key in ("evidence_for", "evidence_against", "missing"):
             if v.get(key):
@@ -176,6 +253,7 @@ def build(run: str) -> str:
                   f"previous decision: {diff['previous_decision']})", ""]
         for key, label in (("resolved", "Resolved"), ("still_open", "Still open"),
                            ("new", "New"), ("unverified", "Unverified"),
+                           ("requires_review", "Requires review"),
                            ("disputed", "Disputed")):
             items = diff[key]
             lines.append(f"- {label}: {len(items)}")
@@ -184,6 +262,16 @@ def build(run: str) -> str:
             lines.append(f"- Changed source files: {', '.join(diff['changed_files'])}")
         for vc in diff["verdict_changes"]:
             lines.append(f"- Verdict change {vc['claim']}: {vc['was']} -> {vc['now']}")
+        outcomes = [o for o in diff.get("action_outcomes", [])
+                    if o["result"] != "still_open"]
+        if outcomes:
+            lines += ["", "Re-audit action outcomes:"]
+            for o in outcomes:
+                extra = f" (evidence changed: {', '.join(o['changed_evidence'])})" \
+                    if o.get("changed_evidence") else ""
+                lines.append(f"- {o['result']}: {o['message']} "
+                             f"[action: {o.get('action_type') or '—'}, "
+                             f"closing test: {o.get('closing_test') or '—'}]{extra}")
 
     lines += ["", "## 13. Limitations and disclaimers", "",
               "- This is an evidence audit of submitted documents, not a scientific "

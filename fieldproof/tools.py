@@ -2,7 +2,6 @@
 import json
 import urllib.parse
 import urllib.request
-from datetime import date, timedelta
 
 from google.adk.tools import ToolContext
 
@@ -59,15 +58,10 @@ def get_rule(rule_id: str) -> dict:
 
 
 def next_survey_window(today: str) -> dict:
-    """Given an ISO date, return the next day inside the NBW survey seasons
-    (spring/autumn field seasons; NBW effort is a judgement, not a fixed window)."""
-    d = date.fromisoformat(today)
-    for i in range(370):
-        cand = d + timedelta(days=i)
-        if cand.month in checks.SEASONS:
-            return {"from": cand.isoformat(), "to": cand.isoformat(),
-                    "season": checks.SEASONS[cand.month]}
-    return {"from": "", "to": "", "season": ""}
+    """Disabled: FieldProof has no ecologist-verified seasonal rulebook, so it
+    cannot compute a defensible survey window. The ecologist must advise."""
+    return {"unavailable": "No verified seasonal rulebook; the ecologist must "
+                          "advise on the appropriate survey window."}
 
 
 def _gbif(path: str, params: dict) -> dict:

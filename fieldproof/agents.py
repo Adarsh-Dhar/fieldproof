@@ -20,6 +20,8 @@ SPECS = {
 Extract every checkable claim from the report pages/blocks: absence, presence,
 impact, mitigation, method and species_absence claims.
 - Copy each quote exactly, character for character, with its page number.
+- For non-PDF sources also copy source_locator exactly as given (e.g.
+  'paragraph 4', 'table 1 row 2', 'section 2'); it is not a PDF page number.
 - claim_type "absence" means an observed non-detection during the surveyed
   period (e.g. "no bats were recorded"). claim_type "species_absence" means an
   absolute claim (e.g. "no bats are present on this site").
@@ -67,13 +69,13 @@ If you find a real problem, set accept=false, ask one specific question,
 cite real evidence IDs, and set challenge_reason to one of:
 contradictory_evidence, unsupported_claim, overly_harsh, missing_evidence, other.
 Otherwise set accept=true."""),
-    "remediation": (Plan, [tools.get_findings, tools.get_rule, tools.next_survey_window], """
+    "remediation": (Plan, [tools.get_findings, tools.get_rule], """
 Give exactly one action for every finding ID in the input. Action types:
 supply_evidence, correct_wording, provide_justification, arrange_documentation,
 additional_survey, expert_review. Prefer the cheapest honest fix: narrowing a
 claim is often enough when fieldwork must wait for the next season. State the
-test that closes each action. Do not invent survey dates; use next_survey_window
-for seasonal timing."""),
+test that closes each action. Do not invent survey dates or seasonal windows —
+leave earliest_date empty unless the project requirements specify one."""),
 }
 
 

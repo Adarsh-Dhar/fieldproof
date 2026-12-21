@@ -40,14 +40,19 @@ async def audit(project: str, offline=False, model=None, decide=None) -> dict:
     pause, result, inv = await send(types.Content(role="user", parts=[types.Part(text=project)]))
     if not pause:
         return result
-    reply = decide(pause.args.get("message")) if decide else None
+    run_id = pause.id.removeprefix("approval-")
+    try:
+        reply = decide(pause.args.get("message"), run_id=run_id) if decide else None
+    except TypeError:
+        # Older decide(message) callbacks without the run_id parameter.
+        reply = decide(pause.args.get("message")) if decide else None
     if reply is None:
         return {"run_id": pause.id.removeprefix("approval-"), "decision": "pending"}
     answer = types.FunctionResponse(id=pause.id, name="adk_request_input", response=reply)
     return (await send(types.Content(role="user", parts=[types.Part(function_response=answer)]), inv))[1]
 
 
-def ask_person(message: str):
+def ask_person(message: str, run_id: str | None = None):
     print("\n" + (message or ""))
     decision = input("approve / reject / (enter to leave as draft): ").strip()
     if not decision:

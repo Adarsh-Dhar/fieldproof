@@ -33,7 +33,9 @@ class OfflineModel(BaseLlm):
                         continue
                     kind = self._claim_type(s)
                     if kind:
-                        claims.append({"quote": s, "page": p["page"], "type": kind,
+                        claims.append({"quote": s, "page": p["page"],
+                                       "source_locator": p.get("locator", ""),
+                                       "type": kind,
                                        "species_group": "bats", "claim_id": "",
                                        "source_file_id": "", "start_offset": -1,
                                        "end_offset": -1})

@@ -73,6 +73,7 @@ def write_project(root: Path, name="p", surveys=None, obs=None, report="# Report
                           "geometry": {"type": "LineString",
                                        "coordinates": [[-1.4995, 52.0], [-1.4995, 52.003]]}}]}))
     for name_, content in (extra_files or {}).items():
+        (d / name_).parent.mkdir(parents=True, exist_ok=True)
         (d / name_).write_text(content)
     return d
 
@@ -329,3 +330,369 @@ def test_agent_failure_yields_cannot_assess(tmp_path, monkeypatch):
     assert store.get(rid, "check_status", "claim_audit") == "not_run"
     assert all(v["verdict"] == "cannot_assess"
                for v in store.all_(rid, "verdict").values())
+
+
+# ------------------------------------------------- repair-spec additions ----
+
+def _geo(features):
+    return json.dumps({"type": "FeatureCollection", "features": features})
+
+
+def _line(coords):
+    return {"type": "Feature", "properties": {},
+            "geometry": {"type": "LineString", "coordinates": coords}}
+
+
+def _poly(coords):
+    return {"type": "Feature", "properties": {},
+            "geometry": {"type": "Polygon", "coordinates": [coords]}}
+
+
+def test_track_outside_boundary_without_planned_route(projects):
+    """Outside-boundary check must not depend on a planned route existing."""
+    ring = [[-1.5, 52.0], [-1.497, 52.0], [-1.497, 52.003], [-1.5, 52.003], [-1.5, 52.0]]
+    rid = ingest_dir(projects, boundary=False, tracks=False, extra_files={
+        "boundary.geojson": _geo([_poly(ring)]),
+        # ~700 m east of the boundary, no planned_route.geojson at all
+        "survey_tracks.geojson": _geo([_line([[-1.49, 52.001], [-1.49, 52.002]])])})
+    out = checks.coverage(rid)
+    assert any(f["rule"] == "GEO-ROUTE-DISCREPANCY" and "outside the site boundary"
+               in f["message"] for f in out)
+
+
+def test_missing_middle_section_of_route_flagged(projects):
+    """A gap between recorded endpoints must be found geometrically."""
+    ring = [[-1.5, 52.0], [-1.497, 52.0], [-1.497, 52.003], [-1.5, 52.003], [-1.5, 52.0]]
+    planned = _line([[-1.4995, 52.0], [-1.4995, 52.003]])  # ~333 m north-south
+    # recorded only near the two ends; the middle ~230 m is unrecorded
+    tracks = _geo([
+        _line([[-1.4995, 52.0], [-1.4995, 52.0008]]),
+        _line([[-1.4995, 52.0022], [-1.4995, 52.003]])])
+    rid = ingest_dir(projects, boundary=False, tracks=False, extra_files={
+        "boundary.geojson": _geo([_poly(ring)]),
+        "planned_route.geojson": _geo([planned]),
+        "survey_tracks.geojson": tracks})
+    out = checks.coverage(rid)
+    gaps = [f for f in out if f["rule"] == "GEO-ROUTE-DISCREPANCY"
+            and f["subject"] == "planned_route[0]"]
+    assert gaps and "unmatched_geometry" in gaps[0]
+    assert gaps[0]["status"] == "review_required"
+
+
+def test_multilinestring_route_processed(projects):
+    ring = [[-1.5, 52.0], [-1.497, 52.0], [-1.497, 52.003], [-1.5, 52.003], [-1.5, 52.0]]
+    planned = {"type": "Feature", "properties": {},
+               "geometry": {"type": "MultiLineString", "coordinates": [
+                   [[-1.4995, 52.0], [-1.4995, 52.001]],
+                   [[-1.4985, 52.002], [-1.4985, 52.003]]]}}
+    tracks = _geo([
+        _line([[-1.4995, 52.0], [-1.4995, 52.001]]),
+        _line([[-1.4985, 52.002], [-1.4985, 52.003]])])
+    rid = ingest_dir(projects, boundary=False, tracks=False, extra_files={
+        "boundary.geojson": _geo([_poly(ring)]),
+        "planned_route.geojson": _geo([planned]),
+        "survey_tracks.geojson": tracks})
+    out = checks.coverage(rid)
+    assert not any(f["rule"] == "GEO-ROUTE-DISCREPANCY"
+                   and "no recorded track" in f["message"] for f in out)
+
+
+def test_malformed_geojson_never_crashes(projects):
+    for bad in ("not json", "[1,2,3]", json.dumps({"type": "FeatureCollection"}),
+                json.dumps({"type": "FeatureCollection", "features": [
+                    {"type": "Feature", "properties": {},
+                     "geometry": {"type": "GeometryCollection", "geometries": []}}]})):
+        rid = ingest_dir(projects, name="p", extra_files={"weird.geojson": bad})
+        out = checks.coverage(rid)  # must not raise
+        assert isinstance(out, list)
+
+
+def test_obs_utc_timestamp_uses_survey_local_date(projects):
+    # 22:30 UTC on 2026-06-24 is 23:30 BST — same local day, inside walk window
+    rid = ingest_dir(projects, obs=[dict(
+        id="OBS-1", survey_id="SV-1", species="Pipistrellus pygmaeus",
+        datetime="2026-06-24T22:30:00+00:00", lat=52.001, lon=-1.499,
+        uncertainty_m="10", photo="")])
+    assert not any(f["rule"] == "INT-DATE" for f in checks.integrity(rid))
+    # 23:30 UTC is 00:30 BST the NEXT day — must be flagged
+    rid = ingest_dir(projects, obs=[dict(
+        id="OBS-1", survey_id="SV-1", species="Pipistrellus pygmaeus",
+        datetime="2026-06-24T23:30:00+00:00", lat=52.001, lon=-1.499,
+        uncertainty_m="10", photo="")])
+    assert any(f["rule"] == "INT-DATE" and f["severity"] == "high"
+               for f in checks.integrity(rid))
+
+
+def test_dst_ambiguous_and_nonexistent_local_times():
+    from datetime import date
+    # 2026-10-25 01:30 occurs twice in Europe/London (BST->GMT)
+    with pytest.raises(ValueError):
+        checks.local_dt(date(2026, 10, 25), "01:30", "Europe/London")
+    # 2026-03-29 01:30 does not exist (GMT->BST)
+    with pytest.raises(ValueError):
+        checks.local_dt(date(2026, 3, 29), "01:30", "Europe/London")
+    # normal times still work and carry the right offset
+    assert checks.local_dt(date(2026, 6, 24), "12:00", "Europe/London") \
+        .utcoffset().total_seconds() == 3600
+
+
+def test_chronology_includes_stationary_end(projects):
+    from fieldproof import checks as c
+    day = "2026-06-24"
+    sun = c.sunset(date.fromisoformat(day), 52.0, -1.5)
+    hm = lambda dt: dt.strftime("%H:%M")
+    walk_start = sun + timedelta(minutes=45)
+    # stationary observation ends AFTER walking starts -> chronology failure
+    rid = ingest_dir(projects, surveys=[base_survey(
+        stationary_observation_end=hm(walk_start + timedelta(minutes=10)))])
+    out = {f["rule"]: f["status"] for f in checks.timing(rid)}
+    assert out["NBW-CHRONOLOGY"] == "failed"
+
+
+def test_arrival_exactly_at_sunset_fails(projects):
+    from fieldproof import checks as c
+    sun = c.sunset(date(2026, 6, 24), 52.0, -1.5)
+    rid = ingest_dir(projects, surveys=[base_survey(
+        arrival_time=sun.strftime("%H:%M"))])
+    out = {f["rule"]: f["status"] for f in checks.timing(rid)}
+    assert out["NBW-ARRIVAL-SUNSET"] == "failed"
+
+
+def test_missing_and_duplicate_source_ids_flagged(projects):
+    rid = ingest_dir(projects,
+                     surveys=[base_survey(id="SV-1"), base_survey(id="SV-1")],
+                     obs=[dict(id="", survey_id="SV-1", species="Pipistrellus pygmaeus",
+                               datetime="2026-06-24T23:00", lat=52.001, lon=-1.499,
+                               uncertainty_m="10", photo="")])
+    out = checks.integrity(rid)
+    id_findings = [f for f in out if f["rule"] == "INT-ID"]
+    assert any("survey source record ID" in f["message"] for f in id_findings)
+    assert any("empty or reused" in f["message"] and f["subject"].startswith(
+        "observation-") for f in id_findings)
+
+
+def test_photos_same_filename_different_folders(projects):
+    rid = ingest_dir(projects, extra_files={
+        "photos/a/pic.jpg": "aaa", "photos/b/pic.jpg": "bbb"},
+        obs=[
+            dict(id="OBS-1", survey_id="SV-1", species="Pipistrellus pygmaeus",
+                 datetime="2026-06-24T23:00", lat=52.001, lon=-1.499,
+                 uncertainty_m="10", photo="photos/a/pic.jpg"),
+            dict(id="OBS-2", survey_id="SV-1", species="Pipistrellus pygmaeus",
+                 datetime="2026-06-24T23:05", lat=52.001, lon=-1.499,
+                 uncertainty_m="10", photo="photos/b/pic.jpg"),
+            # bare filename is ambiguous across the two folders -> flagged
+            dict(id="OBS-3", survey_id="SV-1", species="Pipistrellus pygmaeus",
+                 datetime="2026-06-24T23:10", lat=52.001, lon=-1.499,
+                 uncertainty_m="10", photo="pic.jpg"),
+        ])
+    out = checks.integrity(rid)
+    photo = {f["subject"] for f in out if f["rule"] == "INT-PHOTO"}
+    assert photo == {"OBS-3"}
+
+
+def test_docx_claim_locator_not_pdf_page(projects, tmp_path):
+    import docx
+    d = write_project(projects)
+    (d / "report.md").unlink()
+    document = docx.Document()
+    document.add_paragraph("First paragraph of the report.")
+    document.add_paragraph("No bats were recorded during the surveys.")
+    t = document.add_table(rows=1, cols=1)
+    t.rows[0].cells[0].text = "SV-1 details"
+    document.save(d / "report.docx")
+    ingest.ingest("r1", "p")
+    pages = store.all_("r1", "page")
+    locators = {p["locator"] for p in pages.values()}
+    assert any(loc.startswith("paragraph") for loc in locators)
+    assert any(loc.startswith("table") for loc in locators)
+    assert not any(loc.startswith("page") for loc in locators)
+
+
+def test_markdown_report_uses_section_locators(projects):
+    rid = ingest_dir(projects)
+    pages = store.all_(rid, "page")
+    assert all(p["locator"].startswith("section") for p in pages.values())
+
+
+# ------------------------------------------------------- workflow guards ----
+
+def test_invalid_evidence_citation_rejects_finding(projects):
+    from fieldproof import workflow
+    rid = ingest_dir(projects)
+    bad = {"id": "F-bad", "node": "integrity", "rule": "INT-REF", "subject": "x",
+           "severity": "high", "status": "failed", "message": "bad",
+           "evidence": ["OBS-404", "OBS-1"]}
+    clean, invalid = workflow._sanitize_finding(rid, bad)
+    assert clean is None and invalid == ["OBS-404"]
+    assert store.get(rid, "invalid_finding", "F-bad")["invalid_evidence"] == ["OBS-404"]
+    assert store.lookup(rid, "NOTE-F-bad")["note"] == "invalid_evidence_citation"
+
+
+def test_unrelated_critical_finding_does_not_downgrade_claim(projects):
+    from fieldproof import workflow
+    rid = ingest_dir(projects)
+    claim = {"claim_id": "C01", "quote": "No bats were recorded during SV-1 (OBS-1).",
+             "type": "absence", "page": 1}
+    store.put(rid, "claim", "C01", claim)
+    # critical finding about an unrelated record
+    store.put(rid, "finding", "F-unrelated", {
+        "id": "F-unrelated", "node": "integrity", "rule": "INT-REF",
+        "subject": "OBS-77", "severity": "critical", "status": "failed",
+        "message": "unrelated", "evidence": []})
+    v = {"verdict": "supported", "reasoning": "ok", "evidence_for": ["OBS-1"],
+         "evidence_against": [], "missing": []}
+    out = workflow.guard(rid, claim, dict(v))
+    assert out["verdict"] == "supported"
+    # a critical finding ON the claim's own record does cap it
+    store.put(rid, "finding", "F-related", {
+        "id": "F-related", "node": "integrity", "rule": "INT-REF",
+        "subject": "OBS-1", "severity": "critical", "status": "failed",
+        "message": "related", "evidence": ["OBS-1"]})
+    out = workflow.guard(rid, claim, dict(v))
+    assert out["verdict"] == "not_supported"
+
+
+def test_absolute_absence_wording_classification():
+    from fieldproof import workflow
+    cases = [
+        ("No bats were recorded during the surveys.", False),
+        ("The site contains no bats.", True),
+        ("No evidence of a bat roost was identified.", False),
+        ("No bat population exists in this area.", True),
+        ("No bats are present anywhere on the development site.", True),
+        ("Bats are absent from this site.", True),
+        ("No bats were detected during any of the three survey visits.", False),
+    ]
+    for quote, expected in cases:
+        assert workflow._is_absolute_absence({"quote": quote, "type": "other"}) \
+            is expected, quote
+    assert workflow._is_absolute_absence({"quote": "anything", "type": "species_absence"})
+
+
+def test_reviewer_failure_produces_no_fake_challenge(projects, tmp_path,
+                                                      monkeypatch):
+    from demo import make_demo
+    monkeypatch.setattr(config, "PROJECTS", tmp_path / "projects")
+    monkeypatch.setattr(config, "OUTPUT", tmp_path / "runs")
+    monkeypatch.setattr(make_demo, "ROOT", tmp_path / "projects")
+    make_demo.make("clean", False)
+
+    class ReviewerDown(OfflineModel):
+        def answer(self, system, d):
+            if "Try to break the verdict" in system:
+                raise RuntimeError("reviewer exploded")
+            return super().answer(system, d)
+
+    out = asyncio.run(cli.audit("clean", offline=True, model=ReviewerDown(),
+                                decide=lambda m: {"decision": "approve",
+                                                  "reviewer": "t",
+                                                  "acknowledge": True}))
+    rid = out["run_id"]
+    assert store.all_(rid, "challenge") == {}
+    assert all(v.get("human_review_required")
+               for v in store.all_(rid, "verdict").values())
+    assert store.get(rid, "check_status", "adversarial_review") == "partial"
+
+
+def test_reviewer_citing_bad_evidence_is_invalid(projects, tmp_path, monkeypatch):
+    from demo import make_demo
+    monkeypatch.setattr(config, "PROJECTS", tmp_path / "projects")
+    monkeypatch.setattr(config, "OUTPUT", tmp_path / "runs")
+    monkeypatch.setattr(make_demo, "ROOT", tmp_path / "projects")
+    make_demo.make("clean", False)
+
+    class BadReviewer(OfflineModel):
+        def answer(self, system, d):
+            if "Try to break the verdict" in system:
+                return {"accept": False, "question": "says so",
+                        "evidence_ids": ["OBS-404"],
+                        "challenge_reason": "contradictory_evidence"}
+            return super().answer(system, d)
+
+    out = asyncio.run(cli.audit("clean", offline=True, model=BadReviewer(),
+                                decide=lambda m: {"decision": "approve",
+                                                  "reviewer": "t",
+                                                  "acknowledge": True}))
+    rid = out["run_id"]
+    assert store.all_(rid, "challenge") == {}
+    assert all(store.get(rid, "review_status", cid) == "invalid"
+               for cid in store.all_(rid, "verdict"))
+
+
+def test_finding_removed_without_closing_test_not_resolved(projects):
+    from fieldproof import report as report_mod
+    # previous decided run with a finding and NO closing-test action
+    store.put("prev", "meta", "project", {"folder": "p", "files": {}})
+    store.put("prev", "done", "done", {"project": "p", "decision": "approve"})
+    store.put("prev", "finding", "F-1", {
+        "id": "F-1", "node": "timing", "rule": "NBW-WALK-START", "subject": "SV-1",
+        "severity": "high", "status": "failed", "message": "walk too early",
+        "evidence": []})
+    store.put("prev", "check_status", "timing_check", "ran")
+    # new run: finding gone, check ran, evidence unchanged -> needs a closing
+    # test; without one it is NOT resolved
+    store.put("new", "meta", "project", {"folder": "p", "files": {}})
+    store.put("new", "check_status", "timing_check", "ran")
+    diff = report_mod.compare("new", "p")
+    assert diff["previous_run"] == "prev"
+    assert "walk too early" in diff["requires_review"]
+    assert "walk too early" not in diff["resolved"]
+    # with a closing test recorded it becomes resolved
+    store.put("prev", "action", "F-1", {
+        "finding_id": "F-1", "type": "correct_wording", "priority": "high",
+        "description": "fix", "depends_on": [], "closing_test": "re-audit clean"})
+    diff = report_mod.compare("new", "p")
+    assert "walk too early" in diff["resolved"]
+
+
+def test_india_project_rejected(projects):
+    d = write_project(projects)
+    meta = json.loads((d / "project.json").read_text())
+    meta.update({"jurisdiction": "India", "timezone": "Asia/Kolkata",
+                 "lat": 21.0, "lon": 85.0})
+    (d / "project.json").write_text(json.dumps(meta))
+    with pytest.raises(ValueError, match="jurisdiction"):
+        ingest.ingest("r1", "p")
+    meta["jurisdiction"] = "England"
+    meta["survey_type"] = "static_detector"
+    (d / "project.json").write_text(json.dumps(meta))
+    with pytest.raises(ValueError, match="survey_type"):
+        ingest.ingest("r1", "p")
+
+
+def test_scenarios_are_english_projects(projects, tmp_path, monkeypatch):
+    from demo import make_scenarios
+    monkeypatch.setattr(make_scenarios, "ROOT", tmp_path / "scenarios")
+    make_scenarios.main()
+    for name in ("intake", "contra", "absence", "overclaim", "method", "inject"):
+        meta = json.loads((tmp_path / "scenarios" / name / "project.json").read_text())
+        assert meta["jurisdiction"] == "England"
+        assert meta["survey_type"] == "NBW"
+        assert meta["timezone"] == "Europe/London"
+        assert 49 < meta["lat"] < 61 and -8 < meta["lon"] < 2
+    # and they ingest cleanly under the scope validation
+    monkeypatch.setattr(config, "PROJECTS", tmp_path / "scenarios")
+    monkeypatch.setattr(config, "OUTPUT", tmp_path / "runs")
+    ingest.ingest("r1", "intake")
+    assert store.get("r1", "meta", "project")["timezone"] == "Europe/London"
+
+
+# ------------------------------------------------------------------- api ----
+
+def test_api_defaults_and_validation():
+    import inspect
+    from fieldproof import api
+    from pydantic import ValidationError
+    assert inspect.signature(api.start_run).parameters["offline"].default is False
+    assert inspect.signature(api.reaudit).parameters["offline"].default is False
+    with pytest.raises(ValidationError):
+        api.ProjectIn(name="x", lat=21.0, lon=85.0, jurisdiction="India")
+    with pytest.raises(ValidationError):
+        api.ProjectIn(name="x", lat=52.0, lon=-1.5, survey_type="roost")
+    with pytest.raises(ValidationError):
+        api.ProjectIn(name="x", lat=52.0, lon=-1.5, timezone="Asia/Kolkata")
+    with pytest.raises(ValidationError):
+        api.ProjectIn(name="x", lat=200.0, lon=-1.5)
+    p = api.ProjectIn(name="ok", lat=52.0, lon=-1.5)
+    assert p.required_seasons == [] and p.data_classification == "unspecified"

@@ -71,8 +71,9 @@ def make(name, flawed):
     d.mkdir(parents=True, exist_ok=True)
     (d / "project.json").write_text(json.dumps({
         "name": f"Synthetic English wind farm ({name}) — all data synthetic",
-        "lat": LAT, "lon": LON, "timezone": TZ, "as_of": "2026-12-21",
-        "required_seasons": SEASONS}))
+        "lat": LAT, "lon": LON, "jurisdiction": "England",
+        "survey_type": "NBW", "timezone": TZ, "as_of": "2026-12-21",
+        "required_seasons": SEASONS, "data_classification": "synthetic"}))
     ring = [[LON, LAT], [LON + .003, LAT], [LON + .003, LAT + .003],
             [LON, LAT + .003], [LON, LAT]]
     (d / "boundary.geojson").write_text(fc([box(*ring[0], *ring[2])]))
