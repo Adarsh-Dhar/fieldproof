@@ -1,0 +1,8 @@
+google-adk==2.17.1
+shapely
+pyproj
+pandas
+pyyaml
+pymupdf
+python-docx
+pytest

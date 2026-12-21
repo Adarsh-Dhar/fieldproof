@@ -1,0 +1,17 @@
+# DEMO RULEBOOK. Every value here is INVENTED to exercise the software.
+# Replace with values transcribed from your chosen guidance and record who checked them.
+meta: {name: "Demo bat activity rules", verified_by: null}
+rules:
+  COV-BUFFER:   {value: 50,      text: "A transect or detector covers ground within 50 m"}
+  COV-MIN:      {value: 0.90,    text: "At least 90% of the site boundary must be covered"}
+  COV-PRECISION: {value: 100,    text: "Location uncertainty must be 100 m or less"}
+  TIM-WINDOW:   {value: [5, 9],  text: "Visits must fall between May and September"}
+  TIM-VISITS:   {value: 3,       text: "At least 3 visits inside the window"}
+  TIM-INTERVAL: {value: 20,      text: "At least 20 days between visits"}
+  TIM-START:    {value: 30,      text: "Start no later than 30 minutes after sunset"}
+  TIM-DURATION: {value: 120,     text: "Each visit lasts at least 120 minutes"}
+  TIM-TEMP:     {value: 10,      text: "Temperature at least 10 C"}
+  TIM-WIND:     {value: 5,       text: "Wind no stronger than 5 m/s"}
+  TIM-RAIN:     {value: 0.5,     text: "Rain no more than 0.5 mm per hour"}
+  TIM-AGE:      {value: 24,      text: "Data no older than 24 months"}
+  MET-FIELDS:   {value: [method, equipment, surveyor], text: "Each visit records method, equipment and surveyor"}

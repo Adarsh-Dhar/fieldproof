@@ -1,0 +1,2 @@
+id,survey_id,species,datetime,lat,lon,uncertainty_m,photo
+OBS-1,SV-1,Pipistrellus coromandra,2026-05-20T19:11,21.001,85.0006,10,

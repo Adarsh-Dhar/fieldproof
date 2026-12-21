@@ -1,0 +1,4 @@
+id,date,start,duration_min,method,equipment,surveyor,temp_c,wind_ms,rain_mm
+SV-1,2026-05-20,18:35,150,walked transect,full-spectrum detector,Demo Surveyor,24,2,0
+SV-2,2026-07-01,18:35,150,walked transect,full-spectrum detector,Demo Surveyor,24,2,0
+SV-3,2026-08-12,18:35,150,walked transect,full-spectrum detector,Demo Surveyor,24,2,0
