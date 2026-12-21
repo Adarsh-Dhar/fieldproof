@@ -19,3 +19,8 @@ demo/projects/absence/
 demo/projects/overclaim/
 demo/projects/method/
 demo/projects/inject/
+
+# Frontend build artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/tsconfig.tsbuildinfo
