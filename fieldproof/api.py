@@ -36,7 +36,8 @@ from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path, PurePosixPath
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi import (Depends, FastAPI, File, Form, Header, HTTPException,
+                     Request, UploadFile)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, field_validator
@@ -86,7 +87,15 @@ class RateLimitMiddleware:
             while hits and now - hits[0] > self.window:
                 hits.popleft()
             if len(hits) >= limit:
-                resp = JSONResponse({"detail": "rate limit exceeded"}, status_code=429)
+                resp = JSONResponse(
+                    {"detail": {"code": "UPLOAD_RATE_LIMITED" if is_upload
+                                else "RATE_LIMITED",
+                                "message": ("Too many files are being uploaded."
+                                            if is_upload else
+                                            "Rate limit exceeded."),
+                                "retry_after_seconds": int(self.window)}},
+                    status_code=429,
+                    headers={"Retry-After": str(int(self.window))})
                 await resp(scope, receive, send)
                 return
             hits.append(now)
@@ -107,10 +116,11 @@ _JOBS_LOCK = threading.Lock()
 _SESSION_SERVICE = None
 _SESSION_LOCK = threading.Lock()
 
-ALLOWED_UPLOAD_SUFFIXES = {
-    ".pdf", ".docx", ".md", ".txt", ".csv", ".geojson", ".json",
-    ".jpg", ".jpeg", ".png", ".heic", ".tif", ".tiff",
-}
+IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".heic", ".tif", ".tiff"}
+EVIDENCE_SUFFIXES = {".pdf", ".docx", ".md", ".txt", ".csv", ".geojson",
+                     ".json"}
+ALLOWED_UPLOAD_SUFFIXES = IMAGE_SUFFIXES | EVIDENCE_SUFFIXES
+UPLOAD_MODES = {"evidence", "photos"}
 SEASONS = {"spring", "summer", "autumn", "winter"}
 # Job statuses that mean "the worker is (or was) alive". Anything else is final.
 LIVE_STATUSES = {"starting", "running", "awaiting_approval"}
@@ -327,52 +337,151 @@ def _project_dir_or_404(project: str) -> Path:
         raise HTTPException(404, str(e))
 
 
-def _validate_upload(name: str, data: bytes) -> None:
+# Filenames that must never be stored as project evidence: the project
+# inventory itself, runtime logs/databases, and VCS internals.
+PROTECTED_UPLOAD_NAMES = {"project.json"}
+PROTECTED_UPLOAD_SUFFIXES = {".db", ".sqlite", ".sqlite3", ".log", ".pyc"}
+
+
+def _reject(status: int, code: str, message: str):
+    raise HTTPException(status, detail={"code": code, "message": message})
+
+
+def _has_image_signature(suffix: str, data: bytes) -> bool:
+    """Magic-byte check so a renamed non-image cannot pass as a photo."""
+    if suffix in (".jpg", ".jpeg"):
+        return data.startswith(b"\xff\xd8\xff")
+    if suffix == ".png":
+        return data.startswith(b"\x89PNG\r\n\x1a\n")
+    if suffix == ".tif" or suffix == ".tiff":
+        return data[:4] in (b"II*\x00", b"MM\x00*")
+    if suffix in (".heic", ".heif"):
+        # HEIF/HEIC files are ISO-BMFF: bytes 4..8 are 'ftyp', brand at 8..12.
+        return len(data) >= 12 and data[4:8] == b"ftyp" and \
+            data[8:12] in (b"heic", b"heix", b"hevc", b"hevx", b"mif1",
+                           b"msf1", b"heim", b"heis")
+    return False
+
+
+def _validate_upload(name: str, data: bytes, mode: str = "evidence") -> None:
     suffix = Path(name).suffix.lower()
-    if suffix not in ALLOWED_UPLOAD_SUFFIXES:
-        raise HTTPException(400, f"unsupported file type {suffix!r}; allowed: "
-                                 + ", ".join(sorted(ALLOWED_UPLOAD_SUFFIXES)))
+    leaf = PurePosixPath(name).name.lower()
+    if leaf in PROTECTED_UPLOAD_NAMES or suffix in PROTECTED_UPLOAD_SUFFIXES:
+        _reject(400, "PROTECTED_FILE",
+                f"{leaf!r} is a project/runtime file and cannot be stored "
+                "as evidence.")
+    if mode == "photos":
+        if suffix not in IMAGE_SUFFIXES:
+            _reject(400, "INVALID_PHOTO_TYPE",
+                    "The photos folder accepts images only "
+                    f"(JPG, JPEG, PNG, HEIC, TIF, TIFF); got "
+                    f"{suffix or 'no extension'}.")
+    elif mode == "evidence":
+        if suffix not in EVIDENCE_SUFFIXES | IMAGE_SUFFIXES:
+            _reject(400, "UNSUPPORTED_FILE_TYPE",
+                    f"Unsupported evidence file {suffix or 'no extension'}; "
+                    "allowed: PDF, DOCX, MD, TXT, CSV, GeoJSON, JSON and "
+                    "photographs.")
+    else:
+        _reject(400, "INVALID_UPLOAD_MODE",
+                "Upload mode must be 'evidence' or 'photos'.")
     if not data:
-        raise HTTPException(400, "empty file")
+        _reject(400, "EMPTY_FILE", "File is empty.")
     if suffix == ".pdf" and not data.startswith(b"%PDF"):
-        raise HTTPException(400, "file is not a PDF")
+        _reject(400, "INVALID_CONTENT", "File is not a PDF.")
     if suffix == ".docx" and not data.startswith(b"PK"):
-        raise HTTPException(400, "file is not a DOCX (zip) container")
+        _reject(400, "INVALID_CONTENT",
+                "File is not a DOCX (zip) container.")
     if suffix in (".geojson", ".json"):
         try:
             json.loads(data)
         except ValueError:
-            raise HTTPException(400, "file is not valid JSON")
+            _reject(400, "INVALID_CONTENT", "File is not valid JSON.")
     if suffix == ".csv":
         try:
             data.decode("utf-8")
         except UnicodeDecodeError:
-            raise HTTPException(400, "CSV is not valid UTF-8")
+            _reject(400, "INVALID_CONTENT", "CSV is not valid UTF-8.")
+    if suffix in IMAGE_SUFFIXES and not _has_image_signature(suffix, data):
+        _reject(422, "INVALID_IMAGE_CONTENT",
+                f"File content does not look like a {suffix} image.")
 
 
 @app.post("/projects/{project}/files")
-async def upload_file(project: str, file: UploadFile = File(...)):
+async def upload_file(project: str, file: UploadFile = File(...),
+                      upload_mode: str = Form("evidence")):
+    if upload_mode not in UPLOAD_MODES:
+        _reject(400, "INVALID_UPLOAD_MODE",
+                "Upload mode must be 'evidence' or 'photos'.")
     d = _project_dir_or_404(project)
     raw = (file.filename or "").replace("\\", "/")
     parts = [p for p in PurePosixPath(raw).parts if p not in ("", "/")]
     if not parts or any(p in (".", "..") for p in parts):
-        raise HTTPException(400, "bad filename")
+        _reject(400, "BAD_FILENAME", "Bad filename.")
+    # Hidden files and VCS/runtime directories never belong in evidence.
+    if any(p.startswith(".") for p in parts[:-1]) or \
+            parts[-1].startswith("."):
+        _reject(400, "HIDDEN_FILE",
+                "Hidden files and dot-directories cannot be uploaded.")
     rel = PurePosixPath(*parts)
     target = (d / rel).resolve()
     if d not in target.parents:
-        raise HTTPException(400, "path escapes the project folder")
+        _reject(400, "PATH_ESCAPE", "Path escapes the project folder.")
     if target.is_symlink():
-        raise HTTPException(400, "refusing to write through a symlink")
+        _reject(400, "SYMLINK", "Refusing to write through a symlink.")
     if target.exists():
-        raise HTTPException(409, f"{rel.as_posix()!r} already exists; refusing "
-                                 "to overwrite evidence")
+        _reject(409, "ALREADY_EXISTS",
+                f"{rel.as_posix()!r} already exists; existing evidence was "
+                "preserved.")
     data = await file.read(config.MAX_FILE_BYTES + 1)
     if len(data) > config.MAX_FILE_BYTES:
-        raise HTTPException(413, "file too large")
-    _validate_upload(rel.as_posix(), data)
+        _reject(413, "FILE_TOO_LARGE",
+                f"File exceeds the {config.MAX_FILE_BYTES // (1024 * 1024)} MB "
+                "limit.")
+    _validate_upload(rel.as_posix(), data, upload_mode)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(data)
-    return {"stored": rel.as_posix(), "bytes": len(data)}
+    return {"stored": rel.as_posix(), "bytes": len(data),
+            "mode": upload_mode}
+
+
+class DeleteFileIn(BaseModel):
+    path: str
+    confirm: bool = False
+
+
+@app.delete("/projects/{project}/files")
+def delete_project_file(project: str, body: DeleteFileIn):
+    """Remove a mistakenly uploaded evidence file.
+
+    Requires explicit confirmation and appends an audit record so the
+    deletion is traceable. Project metadata (project.json) and anything
+    outside the project folder can never be deleted here.
+    """
+    if not body.confirm:
+        _reject(400, "CONFIRMATION_REQUIRED",
+                "Set confirm=true to delete a project file.")
+    d = _project_dir_or_404(project)
+    raw = body.path.replace("\\", "/")
+    parts = [p for p in PurePosixPath(raw).parts if p not in ("", "/")]
+    if not parts or any(p in (".", "..") for p in parts):
+        _reject(400, "BAD_PATH", "Bad path.")
+    if parts[-1] == "project.json":
+        _reject(400, "PROTECTED_FILE",
+                "project.json is project metadata and cannot be deleted.")
+    target = (d / PurePosixPath(*parts)).resolve()
+    if d not in target.parents and target != d:
+        _reject(400, "PATH_ESCAPE", "Path escapes the project folder.")
+    if not target.is_file() or target.is_symlink():
+        _reject(404, "NOT_FOUND", f"{body.path!r} not found.")
+    digest = hashlib.sha256(target.read_bytes()).hexdigest()
+    size = target.stat().st_size
+    target.unlink()
+    store.put(f"fileops:{project}", "file_audit", uuid.uuid4().hex,
+              {"action": "delete", "path": PurePosixPath(*parts).as_posix(),
+               "bytes": size, "sha256": digest,
+               "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+    return {"deleted": PurePosixPath(*parts).as_posix()}
 
 
 @app.get("/projects")

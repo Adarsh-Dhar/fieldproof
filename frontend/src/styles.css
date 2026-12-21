@@ -76,3 +76,7 @@ dl.meta { display: grid; grid-template-columns: 160px 1fr; gap: 4px 16px;
   font-size: 13px; }
 dl.meta dt { color: var(--muted); } dl.meta dd { margin: 0; }
 fieldset { border: 1px solid var(--line); border-radius: 6px; margin-bottom: 10px; }
+.progress-track { height: 8px; background: #e5e9ee; border-radius: 4px;
+  overflow: hidden; margin: 8px 0; }
+.progress-fill { height: 100%; background: var(--accent);
+  transition: width .2s ease; }

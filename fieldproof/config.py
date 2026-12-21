@@ -7,7 +7,11 @@ OUTPUT = Path(os.getenv("FIELDPROOF_OUTPUT", "runs")).resolve()
 RULEBOOK = Path(os.getenv("FIELDPROOF_RULEBOOK", Path(__file__).with_name("rules.yaml"))).resolve()
 USE_GBIF = os.getenv("FIELDPROOF_GBIF", "0") == "1"
 MAX_REVIEW_ROUNDS = 2
-AGENT_RETRIES = 2
+AGENT_RETRIES = int(os.getenv("FIELDPROOF_AGENT_RETRIES", "6"))
+# Minimum seconds between LLM agent calls. Free-tier Gemini keys allow only
+# ~10-15 requests/minute; without pacing, parallel check nodes burst past it
+# and agents fail even with retries. 0 disables pacing.
+AGENT_MIN_INTERVAL = float(os.getenv("FIELDPROOF_AGENT_MIN_INTERVAL", "0"))
 MAX_FILE_BYTES = int(os.getenv("FIELDPROOF_MAX_FILE_MB", "50")) * 1024 * 1024
 # API server settings (fieldproof.api)
 API_KEY = os.getenv("FIELDPROOF_API_KEY", "")

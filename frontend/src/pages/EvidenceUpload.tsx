@@ -1,41 +1,166 @@
 import { useEffect, useRef, useState } from "react";
-import { api, type FileInfo } from "../api/client";
+import { api, ApiError, type FileInfo } from "../api/client";
 import { useSelection } from "../api/selection";
+import {
+  planSelection, MIN_UPLOAD_GAP_MS,
+  type PickedFile, type SelectionPlan, type UploadMode,
+} from "../api/uploadPlan";
+
+interface FailedUpload { path: string; message: string }
+interface Progress {
+  done: number; total: number; current: string;
+  stored: number; skipped: number;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function pickedFrom(list: FileList | null, mode: UploadMode): PickedFile[] {
+  if (!list) return [];
+  return Array.from(list).map((file) => ({
+    name: file.name,
+    relPath: (file as any).webkitRelativePath || file.name,
+    size: file.size,
+    file,
+  }));
+}
 
 export default function EvidenceUpload() {
   const { project, Selectors } = useSelection();
   const [files, setFiles] = useState<FileInfo[]>([]);
-  const [log, setLog] = useState<string[]>([]);
   const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+  const [plan, setPlan] = useState<SelectionPlan | null>(null);
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [failed, setFailed] = useState<FailedUpload[]>([]);
+  const [paused, setPaused] = useState("");
+  const [done, setDone] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const dirInput = useRef<HTMLInputElement>(null);
+  // Mutable upload state shared across renders.
+  const queue = useRef<PickedFile[]>([]);
+  const index = useRef(0);
+  const cancelled = useRef(false);
+  const running = useRef(false);
+  const failsRef = useRef<FailedUpload[]>([]);
+  const storedRef = useRef(0);
 
   const refresh = () => {
     if (!project) return;
     api.projectFiles(project).then(setFiles)
       .catch((e) => setErr(`Could not load project files: ${e.message}`));
   };
-  useEffect(() => { setFiles([]); setErr(""); refresh(); }, [project]); // eslint-disable-line
+  useEffect(() => { setFiles([]); setErr(""); setPlan(null); setFailed([]);
+    setProgress(null); setDone(false); }, [project]); // eslint-disable-line
 
-  async function upload(list: FileList | null) {
-    if (!list || !project) return;
-    setBusy(true); setErr("");
-    for (const file of Array.from(list)) {
-      // preserve relative path (e.g. photos/x.jpg) where the browser exposes it
-      const rel = (file as any).webkitRelativePath || file.name;
-      try {
-        const r: any = await api.uploadFile(project, file, rel);
-        setLog((l) => [...l, `stored ${r.stored} (${r.bytes} bytes)`]);
-      } catch (e: any) {
-        setLog((l) => [...l, `FAILED ${rel}: ${e.message}`]);
-      }
-    }
-    setBusy(false);
-    refresh();
-    if (input.current) input.current.value = "";
+  function inspect(list: FileList | null, mode: UploadMode) {
+    setErr(""); setDone(false); setFailed([]); setPaused("");
+    setProgress(null);
+    const picked = pickedFrom(list, mode);
+    if (picked.length === 0) return;
+    setPlan(planSelection(picked, mode));
+  }
+
+  function resetPickers() {
+    if (fileInput.current) fileInput.current.value = "";
     if (dirInput.current) dirInput.current.value = "";
   }
+
+  async function runQueue() {
+    if (!project || running.current) return;
+    running.current = true;
+    cancelled.current = false;
+    const total = queue.current.length;
+    let stored = storedRef.current;
+    const fails = failsRef.current;
+    setFailed(fails); setDone(false); setPaused("");
+
+    while (index.current < queue.current.length) {
+      if (cancelled.current) break;
+      const item = queue.current[index.current];
+      const rel = item.relPath || item.name;
+      setProgress({ done: index.current, total, current: rel,
+                    stored, skipped: 0 });
+      try {
+        if (!project) throw new ApiError(0, "NO_PROJECT", "No project selected.");
+        const r: any = await api.uploadFile(project, item.file!, rel,
+                                          plan?.mode ?? "evidence");
+        stored++;
+        storedRef.current = stored;
+        setProgress({ done: index.current + 1, total, current: rel,
+                      stored, skipped: 0 });
+      } catch (e: any) {
+        const message = e instanceof ApiError ? e.message : String(e?.message ?? e);
+        if (e instanceof ApiError && (e.status === 429 || e.network)) {
+          // Pause the batch — do not hammer a rate-limited or unreachable
+          // server. Remaining files stay queued for an explicit resume.
+          setPaused(
+            e.status === 429
+              ? `Upload paused: ${message}` +
+                (e.retryAfterSeconds ? ` Try again in ~${e.retryAfterSeconds}s.` : "")
+              : `Upload paused: ${message}`,
+          );
+          setProgress({ done: index.current, total, current: rel,
+                        stored, skipped: fails.length });
+          running.current = false;
+          return;
+        }
+        fails.push({ path: rel, message });
+        setFailed([...fails]);
+      }
+      index.current++;
+      if (index.current < queue.current.length && !cancelled.current) {
+        await sleep(MIN_UPLOAD_GAP_MS);
+      }
+    }
+    storedRef.current = stored;
+    if (cancelled.current) {
+      setPaused("Upload cancelled. Completed files were kept; " +
+                "remaining files were not sent.");
+      setProgress({ done: index.current, total, current: "", stored,
+                    skipped: fails.length });
+      running.current = false;
+      return;
+    }
+    setProgress({ done: index.current, total, current: "", stored,
+                  skipped: fails.length });
+    setDone(true);
+    running.current = false;
+    refresh();
+    resetPickers();
+  }
+
+  function confirmUpload() {
+    if (!plan || plan.fatal.length > 0) return;
+    queue.current = plan.accepted;
+    index.current = 0;
+    failsRef.current = [];
+    storedRef.current = 0;
+    runQueue();
+  }
+
+  function retryFailed() {
+    // Re-queue only the files that failed — never the whole batch.
+    const byPath = new Map(queue.current.map((q) => [q.relPath || q.name, q]));
+    const retry = failed
+      .map((f) => byPath.get(f.path))
+      .filter((q): q is PickedFile => !!q);
+    if (retry.length === 0) return;
+    queue.current = retry;
+    index.current = 0;
+    failsRef.current = [];
+    storedRef.current = 0;
+    setFailed([]);
+    runQueue();
+  }
+
+  function cancel() {
+    cancelled.current = true;
+    running.current = false;
+    setPaused("Upload cancelled. Completed files were kept; " +
+              "remaining files were not sent.");
+  }
+
+  const uploading = progress !== null && !done && !paused;
+  const remaining = plan ? plan.accepted.length - (progress?.done ?? 0) : 0;
 
   return (
     <section>
@@ -46,18 +171,129 @@ export default function EvidenceUpload() {
         <div className="card">
           <p>Upload the report (PDF/DOCX/MD/TXT), observations.csv, surveys.csv,
             GeoJSON files and photos. Existing files are never overwritten.</p>
-          <input ref={input} type="file" multiple disabled={busy}
-            onChange={(e) => upload(e.target.files)} />{" "}
-          <input ref={dirInput} type="file" multiple disabled={busy}
-            {...({ webkitdirectory: "", directory: "" } as any)}
-            onChange={(e) => upload(e.target.files)} />
-          <p className="hint">The second picker accepts a whole folder
-            (e.g. <code>photos/</code>) and keeps relative paths.</p>
+
+          <p>
+            <strong>Upload survey documents and data</strong>{" "}
+            <span className="hint">(PDF, DOCX, CSV, GeoJSON, JSON, MD, TXT,
+              photographs)</span>
+            <br />
+            <input ref={fileInput} type="file" multiple disabled={uploading}
+              accept=".pdf,.docx,.csv,.geojson,.json,.md,.txt,.jpg,.jpeg,.png,.heic,.tif,.tiff"
+              onChange={(e) => { inspect(e.target.files, "evidence");
+                                 e.target.value = ""; }} />
+          </p>
+          <p>
+            <strong>Upload survey photographs</strong>{" "}
+            <span className="hint">(whole photos folder; images only)</span>
+            <br />
+            <input ref={dirInput} type="file" multiple disabled={uploading}
+              accept=".jpg,.jpeg,.png,.heic,.tif,.tiff"
+              {...({ webkitdirectory: "", directory: "" } as any)}
+              onChange={(e) => { inspect(e.target.files, "photos");
+                                 e.target.value = ""; }} />
+          </p>
+
           {err && <p className="error">{err}</p>}
-          {busy && <p>Uploading…</p>}
-          {log.length > 0 && (
-            <pre className="log">{log.join("\n")}</pre>
+
+          {plan && !progress && (
+            <div className="card" data-testid="selection-summary">
+              <h3>
+                {plan.fatal.length > 0
+                  ? "Wrong folder selected"
+                  : "Review selection before uploading"}
+              </h3>
+              <p>
+                {plan.accepted.length} file{plan.accepted.length === 1 ? "" : "s"}{" "}
+                ready · {plan.rejected.length} skipped ·{" "}
+                {(plan.totalBytes / 1024 / 1024).toFixed(1)} MB
+              </p>
+              {plan.fatal.map((f) => <p key={f} className="error">{f}</p>)}
+              {plan.warnings.map((w) => <p key={w} className="error">{w}</p>)}
+              {plan.fatal.length === 0 && (
+                <>
+                  <p className="hint">
+                    No files have been uploaded yet. Confirm to upload{" "}
+                    {plan.accepted.length} file{plan.accepted.length === 1 ? "" : "s"}
+                    {" "}in batches of up to 100.
+                  </p>
+                  <button onClick={confirmUpload} disabled={plan.accepted.length === 0}>
+                    Upload {plan.accepted.length} file{plan.accepted.length === 1 ? "" : "s"}
+                  </button>{" "}
+                  <button className="link" onClick={() => setPlan(null)}>
+                    Cancel
+                  </button>
+                </>
+              )}
+              {plan.rejected.length > 0 && (
+                <details>
+                  <summary>Skipped files ({plan.rejected.length})</summary>
+                  <ul>
+                    {plan.rejected.slice(0, 200).map((r) => (
+                      <li key={r.path}><code>{r.path}</code> — {r.reason}</li>
+                    ))}
+                    {plan.rejected.length > 200 && (
+                      <li>…and {plan.rejected.length - 200} more</li>
+                    )}
+                  </ul>
+                </details>
+              )}
+            </div>
           )}
+
+          {progress && (
+            <div className="card" data-testid="upload-progress">
+              <h3>
+                {done ? "Upload complete" : paused ? "Upload paused" : "Uploading…"}
+              </h3>
+              <div className="progress-track">
+                <div className="progress-fill"
+                  style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
+              </div>
+              <p>
+                {progress.done} / {progress.total} processed ·{" "}
+                {progress.stored} stored · {progress.skipped} failed
+                {progress.current && !done ? ` · now: ${progress.current}` : ""}
+              </p>
+              {!done && !paused && (
+                <button onClick={cancel}>Cancel upload</button>
+              )}
+              {paused && (
+                <>
+                  <p className="error">{paused}</p>
+                  <button onClick={runQueue} disabled={remaining <= 0}>
+                    Resume ({remaining} remaining)
+                  </button>{" "}
+                  <button className="link" onClick={() => {
+                    cancelled.current = true; setPaused(""); setPlan(null);
+                    setProgress(null);
+                  }}>Discard remaining</button>
+                </>
+              )}
+            </div>
+          )}
+
+          {done && failed.length > 0 && (
+            <div className="card">
+              <h3>Upload summary</h3>
+              <p>
+                Stored: <strong>{progress?.stored ?? 0}</strong> ·
+                Failed: <strong>{failed.length}</strong>
+              </p>
+              <details>
+                <summary>Failed files ({failed.length})</summary>
+                <ul>
+                  {failed.map((f) => (
+                    <li key={f.path}><code>{f.path}</code> — {f.message}</li>
+                  ))}
+                </ul>
+              </details>
+              <button onClick={retryFailed}>Retry failed files only</button>
+            </div>
+          )}
+          {done && failed.length === 0 && progress && (
+            <p className="ok">All {progress.stored} file{progress.stored === 1 ? "" : "s"} stored.</p>
+          )}
+
           <h3>Project files ({files.length})</h3>
           <table>
             <thead><tr><th>Path</th><th>Bytes</th><th>Type</th><th>SHA-256</th></tr></thead>

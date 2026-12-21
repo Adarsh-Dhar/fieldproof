@@ -4,6 +4,7 @@ import json
 import logging
 import random
 import re
+import time
 import uuid
 from datetime import datetime, timezone
 
@@ -189,6 +190,21 @@ def guard(run: str, claim: dict, v: dict) -> dict:
 
 def build_workflow(model=None, offline: bool = False) -> Workflow:
     team = agents.build(model)
+    # Pace LLM calls so bursts of agent nodes stay under per-minute API rate
+    # limits. Shared across all ask() calls in this workflow.
+    _llm_lock = asyncio.Lock()
+    _last_call = [0.0]
+
+    async def _pace():
+        """Space out LLM calls so parallel agent nodes stay under per-minute
+        API rate limits (free-tier Gemini allows ~10-15 requests/minute)."""
+        if offline or config.AGENT_MIN_INTERVAL <= 0:
+            return
+        async with _llm_lock:
+            wait = config.AGENT_MIN_INTERVAL - (time.monotonic() - _last_call[0])
+            if wait > 0:
+                await asyncio.sleep(wait)
+            _last_call[0] = time.monotonic()
 
     async def ask(ctx: Context, name: str, payload: dict):
         """Run one agent. Returns a dict, or None if it could not run.
@@ -205,6 +221,7 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
         for attempt in range(config.AGENT_RETRIES + 1):
             retryable = False
             try:
+                await _pace()
                 out = await ctx.run_node(team[name],
                                          node_input=json.dumps(payload, default=str))
                 if out is not None:
@@ -219,8 +236,13 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                 low = last_error.lower()
                 # Retry only transient transport/quota-window errors; quota
                 # exhaustion, auth and malformed input are not retryable.
-                retryable = any(k in low for k in RETRYABLE) and \
-                    not any(k in low for k in FATAL)
+                retryable = any(k in low for k in RETRYABLE)
+                if retryable and any(k in low for k in FATAL):
+                    # A short Retry-After means a per-minute rate window, not
+                    # exhausted quota — worth waiting out. Daily-quota errors
+                    # carry retry delays of hours and stay fatal.
+                    hinted = _retry_after_seconds(last_exc)
+                    retryable = hinted is not None and hinted <= 120
             if not retryable or attempt == config.AGENT_RETRIES:
                 break
             await asyncio.sleep(_retry_delay(attempt, last_exc))

@@ -14,25 +14,79 @@ export function setToken(token: string) {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
+/** Normalized API error: never a raw HTTP dump, always user-facing text. */
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  retryAfterSeconds: number | null;
+  network: boolean;
+  constructor(status: number, code: string, message: string,
+              retryAfterSeconds: number | null = null,
+              network = false) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds;
+    this.network = network;
+  }
+}
+
+const STATUS_MESSAGES: Record<number, string> = {
+  400: "Unsupported or invalid file. Check the accepted formats and try again.",
+  401: "Your session expired. Please sign in again.",
+  404: "The selected project no longer exists.",
+  409: "File already exists. Existing evidence was preserved.",
+  413: "File exceeds the 50 MB limit.",
+  422: "File content could not be validated.",
+  429: "Upload rate limit reached. Upload paused; retry later.",
+  500: "Server encountered an unexpected error.",
+};
+
+function friendlyMessage(status: number, detail: any): { code: string; message: string } {
+  if (detail && typeof detail === "object") {
+    const code = String(detail.code ?? "");
+    const message = String(detail.message ?? "");
+    if (message) return { code, message };
+    if (code === "UPLOAD_RATE_LIMITED")
+      return { code, message: STATUS_MESSAGES[429] };
+    return { code: code || `HTTP_${status}`, message: STATUS_MESSAGES[status] ?? `Request failed (${status}).` };
+  }
+  const text = typeof detail === "string" ? detail : "";
+  // Auth failures always get the actionable sign-in prompt.
+  if (status === 401) return { code: "UNAUTHORIZED", message: STATUS_MESSAGES[401] };
+  return { code: `HTTP_${status}`, message: text || STATUS_MESSAGES[status] || `Request failed (${status}).` };
+}
+
 async function req<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
   const token = getToken();
-  const res = await fetch(`${BASE}${path}`, {
-    ...opts,
-    headers: {
-      ...(opts.body && !(opts.body instanceof FormData)
-        ? { "Content-Type": "application/json" }
-        : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(opts.headers ?? {}),
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      ...opts,
+      headers: {
+        ...(opts.body && !(opts.body instanceof FormData)
+          ? { "Content-Type": "application/json" }
+          : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(opts.headers ?? {}),
+      },
+    });
+  } catch (e: any) {
+    throw new ApiError(0, "NETWORK_ERROR",
+      "Cannot reach the FieldProof server. Check your connection; " +
+      "the upload status of the last file may be uncertain.", 0, true);
+  }
   if (res.status === 401) setToken("");
   if (!res.ok) {
-    let detail = res.statusText;
+    let detail: any = res.statusText;
     try {
       detail = (await res.json()).detail ?? detail;
     } catch { /* non-JSON error */ }
-    throw new Error(`${res.status}: ${detail}`);
+    const { code, message } = friendlyMessage(res.status, detail);
+    const ra = res.headers.get("Retry-After");
+    throw new ApiError(res.status, code, message,
+      ra ? parseInt(ra, 10) || null : null);
   }
   const ct = res.headers.get("content-type") ?? "";
   return (ct.includes("application/json") ? await res.json() : await res.text()) as T;
@@ -49,11 +103,18 @@ export const api = {
   projectMeta: (p: string) => req(`/projects/${p}`),
   projectFiles: (p: string) => req<FileInfo[]>(`/projects/${p}/files`),
   projectRuns: (p: string) => req<RunRef[]>(`/projects/${p}/runs`),
-  uploadFile: (p: string, file: File, path?: string) => {
+  uploadFile: (p: string, file: File, path?: string,
+               mode: "evidence" | "photos" = "evidence") => {
     const fd = new FormData();
     fd.append("file", file, path ?? file.name);
+    fd.append("upload_mode", mode);
     return req(`/projects/${p}/files`, { method: "POST", body: fd });
   },
+  deleteFile: (p: string, path: string) =>
+    req<{ deleted: string }>(`/projects/${p}/files`, {
+      method: "DELETE",
+      body: JSON.stringify({ path, confirm: true }),
+    }),
   startRun: (p: string, offline: boolean) =>
     req(`/projects/${p}/runs?offline=${offline}`, { method: "POST" }),
   runStatus: (id: string) => req<RunStatus>(`/runs/${id}`),

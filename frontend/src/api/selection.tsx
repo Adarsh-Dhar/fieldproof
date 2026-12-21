@@ -20,8 +20,19 @@ export function useSelection() {
   useEffect(() => {
     setls("fp_project", project);
     if (!project) { setRuns([]); return; }
-    api.projectRuns(project).then(setRuns)
-      .catch((e) => setLoadError(`Could not load runs: ${e.message}`));
+    api.projectRuns(project).then((rs) => {
+      setRuns(rs);
+      // A persisted run id can outlive the backend store (container reset,
+      // new deployment). Drop it if it isn't one of this project's runs —
+      // otherwise every findings/actions call 404s forever.
+      const valid = new Set(
+        rs.flatMap((r) => [r.api_run_id, r.run_id].filter(Boolean) as string[]));
+      const cur = ls("fp_run");
+      if (cur && !valid.has(cur)) {
+        setRunId("");
+        setls("fp_run", "");
+      }
+    }).catch((e) => setLoadError(`Could not load runs: ${e.message}`));
   }, [project]);
 
   const chooseRun = useCallback((id: string) => {
