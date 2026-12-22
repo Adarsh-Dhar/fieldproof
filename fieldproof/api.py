@@ -111,10 +111,12 @@ app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS,
 _JOBS: dict[str, dict] = {}
 _JOBS_LOCK = threading.Lock()
 
-# Shared persistent ADK session store; created lazily so importing this module
-# does not touch the filesystem.
-_SESSION_SERVICE = None
-_SESSION_LOCK = threading.Lock()
+# Shared persistent ADK session store. SqliteSessionService holds asyncio
+# primitives bound to the event loop that first uses them, and each audit
+# worker runs its own asyncio.run loop — so keep one instance per worker
+# thread rather than one per process. All instances point at the same
+# SQLite file, so sessions still persist across restarts.
+_SESSION_LOCAL = threading.local()
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".heic", ".tif", ".tiff"}
 EVIDENCE_SUFFIXES = {".pdf", ".docx", ".md", ".txt", ".csv", ".geojson",
@@ -127,14 +129,13 @@ LIVE_STATUSES = {"starting", "running", "awaiting_approval"}
 
 
 def _session_service():
-    global _SESSION_SERVICE
-    with _SESSION_LOCK:
-        if _SESSION_SERVICE is None:
-            from google.adk.sessions.sqlite_session_service import (
-                SqliteSessionService)
-            _SESSION_SERVICE = SqliteSessionService(
-                db_path=str(config.adk_db_path()))
-        return _SESSION_SERVICE
+    svc = getattr(_SESSION_LOCAL, "service", None)
+    if svc is None:
+        from google.adk.sessions.sqlite_session_service import (
+            SqliteSessionService)
+        svc = SqliteSessionService(db_path=str(config.adk_db_path()))
+        _SESSION_LOCAL.service = svc
+    return svc
 
 
 # ---------------------------------------------------------------- auth ----

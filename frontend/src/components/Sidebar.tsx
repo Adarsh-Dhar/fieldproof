@@ -6,8 +6,8 @@ const LINKS = [
   ["/upload", "Evidence upload"],
   ["/audit", "Run audit"],
   ["/findings", "Findings"],
-  ["/claims", "Claim review"],
   ["/approval", "Approval"],
+  ["/claims", "Claim review"],
   ["/reaudit", "Re-audit"],
   ["/report", "Report"],
 ] as const;

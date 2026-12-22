@@ -165,3 +165,28 @@ def test_tools():
     # Disabled until an ecologist-verified seasonal rulebook exists
     assert "unavailable" in tools.next_survey_window("2026-12-21")
     assert "unavailable" in tools.match_taxon("Pipistrellus")
+
+
+def test_dynamic_node_error_is_unwrapped_for_retry_classification():
+    """ADK wraps agent failures in DynamicNodeFailError('Dynamic node X
+    failed'), which hides transient errors like Gemini 503s from the retry
+    classifier in ask(). The real cause must be recovered."""
+    from google.adk.workflow._errors import DynamicNodeFailError
+    from fieldproof import workflow
+
+    inner = Exception("503 UNAVAILABLE. {'error': {'code': 503, 'message': "
+                    "'This model is currently experiencing high demand'}}")
+    wrapped = DynamicNodeFailError(message="Dynamic node intake failed",
+                                   error=inner, error_node_path="wf/intake")
+    # The wrapper text alone must NOT look retryable — that was the bug.
+    assert not any(k in str(wrapped).lower() for k in workflow.RETRYABLE)
+    cause = workflow._unwrap_agent_error(wrapped)
+    assert cause is inner
+    low = str(cause).lower()
+    assert any(k in low for k in workflow.RETRYABLE)
+    assert not any(k in low for k in workflow.FATAL)
+    # Nested wrappers and non-wrapped errors behave too.
+    nested = DynamicNodeFailError(message="outer", error=wrapped,
+                                  error_node_path="wf/outer")
+    assert workflow._unwrap_agent_error(nested) is inner
+    assert workflow._unwrap_agent_error(inner) is inner

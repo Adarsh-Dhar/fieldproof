@@ -6,6 +6,7 @@ import random
 import re
 import time
 import uuid
+import weakref
 from datetime import datetime, timezone
 
 from google.adk import Context, Event, Workflow
@@ -44,6 +45,29 @@ RETRYABLE = ("429", "500", "502", "503", "504", "unavailable", "timed out",
 FATAL = ("quota", "resource_exhausted", "billing", "permission_denied",
          "permission denied", "invalid", "malformed", "unauthorized",
          "unauthenticated", "not found")
+
+try:
+    # Private ADK module; pinned version, but guard anyway so a future ADK
+    # rename degrades to the old behaviour instead of breaking import.
+    from google.adk.workflow._errors import DynamicNodeFailError as _DNFE
+except Exception:  # pragma: no cover
+    _DNFE = ()
+
+
+def _unwrap_agent_error(exc: Exception) -> Exception:
+    """Unwrap ADK dynamic-node failures to the real underlying exception.
+
+    ctx.run_node raises DynamicNodeFailError("Dynamic node X failed") whose
+    message hides the cause (e.g. a Gemini 503). The original exception is on
+    .error; without unwrapping, transient errors look non-retryable and the
+    persisted agent_error records only the useless wrapper text.
+    """
+    depth = 0
+    while isinstance(exc, _DNFE) and getattr(exc, "error", None) is not None \
+            and depth < 5:
+        exc = exc.error
+        depth += 1
+    return exc
 
 
 def _retry_after_seconds(exc) -> float | None:
@@ -191,16 +215,27 @@ def guard(run: str, claim: dict, v: dict) -> dict:
 def build_workflow(model=None, offline: bool = False) -> Workflow:
     team = agents.build(model)
     # Pace LLM calls so bursts of agent nodes stay under per-minute API rate
-    # limits. Shared across all ask() calls in this workflow.
-    _llm_lock = asyncio.Lock()
+    # limits. Shared across all ask() calls in this workflow. asyncio.Lock is
+    # bound to the event loop that first contends on it, and this workflow can
+    # be driven by different loops (e.g. the module-level root_agent in
+    # agent.py, or Runner.run() which calls asyncio.run per invocation) — so
+    # keep one lock per running loop. Entries die with their loop.
+    _llm_locks: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
     _last_call = [0.0]
+
+    def _llm_lock() -> asyncio.Lock:
+        loop = asyncio.get_running_loop()
+        lock = _llm_locks.get(loop)
+        if lock is None:
+            lock = _llm_locks[loop] = asyncio.Lock()
+        return lock
 
     async def _pace():
         """Space out LLM calls so parallel agent nodes stay under per-minute
         API rate limits (free-tier Gemini allows ~10-15 requests/minute)."""
         if offline or config.AGENT_MIN_INTERVAL <= 0:
             return
-        async with _llm_lock:
+        async with _llm_lock():
             wait = config.AGENT_MIN_INTERVAL - (time.monotonic() - _last_call[0])
             if wait > 0:
                 await asyncio.sleep(wait)
@@ -231,8 +266,13 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
             except ValidationError as e:
                 last_error = f"malformed agent output: {e}"
             except Exception as e:
-                last_error = str(e)
-                last_exc = e
+                cause = _unwrap_agent_error(e)
+                if isinstance(cause, ValidationError):
+                    last_error = f"malformed agent output: {cause}"
+                    last_exc = cause
+                    break
+                last_error = str(cause) or str(e)
+                last_exc = cause
                 low = last_error.lower()
                 # Retry only transient transport/quota-window errors; quota
                 # exhaustion, auth and malformed input are not retryable.
