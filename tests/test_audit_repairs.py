@@ -892,6 +892,20 @@ def test_finding_removed_without_closing_test_not_resolved(projects):
     assert "walk too early" in diff["resolved"]
 
 
+def test_rejected_run_is_not_comparison_baseline(projects):
+    """A rejected run must not become the re-audit baseline; diffs measure
+    progress against the last approved run."""
+    from fieldproof import report as report_mod
+    store.put("appr", "meta", "project", {"folder": "pr", "files": {}})
+    store.put("appr", "done", "done", {"project": "pr", "decision": "approve"})
+    store.put("rej", "meta", "project", {"folder": "pr", "files": {}})
+    store.put("rej", "done", "done", {"project": "pr", "decision": "reject"})
+    store.put("newR", "meta", "project", {"folder": "pr", "files": {}})
+    diff = report_mod.compare("newR", "pr")
+    assert diff["previous_run"] == "appr"
+    assert diff["previous_decision"] == "approve"
+
+
 def test_india_project_rejected(projects):
     d = write_project(projects)
     meta = json.loads((d / "project.json").read_text())
@@ -1025,6 +1039,27 @@ def test_closing_test_fails_when_check_still_fires(projects, monkeypatch):
     assert "walk too early" in diff["requires_review"]
     assert "walk too early" not in diff["resolved"]
     assert store.get("newF", "close_test", "F-c")["result"] == "failed"
+
+
+def test_claim_finding_uses_claim_audit_status(projects):
+    """Claim-node findings are produced by claim_audit, not a 'claim_check';
+    a disappeared claim finding must not be stuck at 'unverified'."""
+    from fieldproof import report as report_mod
+    store.put("prevCl", "meta", "project", {"folder": "pcl", "files": {}})
+    store.put("prevCl", "done", "done", {"project": "pcl", "decision": "approve"})
+    store.put("prevCl", "finding", "F-cl", {
+        "id": "F-cl", "node": "claim", "rule": "CLAIM",
+        "subject": "squashed claim quote", "severity": "high",
+        "status": "failed", "message": "Claim C01 is contradicted",
+        "evidence": []})
+    store.put("prevCl", "action", "F-cl", {
+        "finding_id": "F-cl", "type": "correct_wording", "priority": "high",
+        "description": "fix", "depends_on": [], "closing_test": "re-audit clean"})
+    store.put("newCl", "meta", "project", {"folder": "pcl", "files": {}})
+    store.put("newCl", "check_status", "claim_audit", "ran")
+    diff = report_mod.compare("newCl", "pcl")
+    assert "Claim C01 is contradicted" in diff["resolved"]
+    assert diff["unverified"] == []
 
 
 def test_closing_test_without_description_never_resolves(projects):

@@ -250,3 +250,86 @@ Follow-up to the stale-evidence/stale-backend review.
 | Backend container | rebuilt with `GIT_SHA=ff195f97abc47d1d6b266a826ee074548dcf1422-dirty`; `/healthz` → `{"ok":true,"backend":{"version":"2.2.0","build_sha":"ff195f97abc47d1d6b266a826ee074548dcf1422-dirty","build_time":"2026-12-23T10:39:47Z"}}` |
 | p-1 Docker evidence | `/data/projects/p-1/observations.csv` replaced stale 857-byte file with corrected **882-byte** file, sha256 `537f642b4bf118f68b42abcf9a26eb20823e5f755ddf288eee87a9d87d862cb4` |
 | Live audit | API run `85e0aa4b` / internal run `1efbaeaa`: all stages ran with no agent errors; human approval recorded (`approve` by reviewer `a`, evidence-review acknowledged). Deterministic findings matched the target: no `GEO-OUTSIDE-BOUNDARY`, no `GEO-COORDS`, no SV-1 `NBW-WEATHER-RECORDED`; SV-2 incomplete weather, OBS-3→SV-99, report OBS-99/SV-99 refs, habitat gap and early walk start remain. Live intake extracted 3 claims; C01–C03 are all `contradicted` (including the OBS-99 citation claim). |
+
+## 10. Re-audit lifecycle validation (2026-12-23, live)
+
+End-to-end test of remediation → re-audit → approval → final report on
+project `p-1`, baseline run `f0511ba8` (approved, 24 findings).
+
+### Evidence corrections submitted (via `DELETE`/`POST /projects/p-1/files`)
+
+- `surveys.csv`: added `arrival_time`, `stationary_observation_start/end`,
+  `deviation_notes`, `competence_notes`, `acoustic_notes`; filled SV-2
+  equipment. *(First upload was malformed — unquoted commas shifted columns;
+  corrected and re-uploaded. See note below.)*
+- `observations.csv`: OBS-3 `survey_id` SV-99 → SV-1.
+- `weather.csv`: added SV-2 end-phase row (17:30).
+- `ecological_survey_report.pdf`: regenerated — corrected citations, new
+  supportable claims, added background/survey-design sections.
+
+### Runs
+
+| API run | Internal | Outcome |
+|---|---|---|
+| `89229a21` | `9658b62b` | Abandoned at awaiting-approval — based on the malformed surveys.csv (survey IDs parsed as times). Left undecided so it is not the comparison baseline. |
+| `10567bd5` | `22451ba8` | **Approved.** 9 findings (was 24). |
+
+### Re-audit comparison (vs `f0511ba8`) — report §12
+
+- **Resolved:** 2 (report background + survey design documentation)
+- **Requires review, closing tests passed:** 13 — every finding whose
+  evidence file changed is conservatively routed to human review even
+  when its closing test passes; correct behaviour.
+- **Still open:** 6 (route gap, habitat gap, 6-day visit spacing, SV-1
+  early start — now with documented justification, SV-1/SV-2 cold-weather
+  reviews, SV-2 missing arrival in baseline)
+- **New:** 3 — SV-2 timing deviation without justification, SV-2 cold-weather
+  review, C01 `partly_supported`
+- **Verdict changes:** C01 contradicted→partly_supported, C02
+  not_supported→supported, C03 contradicted→supported. C04 (OBS-3→SV-1)
+  supported.
+- **Unverified:** 3 — see known issue below.
+
+### New finding caught during validation
+
+SV-2 `arrival_time` 16:10 is after sunset (15:55) — introduced by the
+corrected evidence itself. The re-audit flagged it (`F-e83dca3c`,
+`F-66902cfd`) plus a cascading no-justification review. Demonstrates that
+new defects in submitted evidence are detected rather than absorbed.
+
+### Approval + report
+
+`POST /runs/10567bd5/approval` → approve by "Adarsh (validation)" with
+evidence-review acknowledgement. Final report (`GET /runs/10567bd5/report`)
+contains: file inventory with SHA-256s + evidence manifest hash, per-stage
+status, survey event summary, claim assessments with evidence for/against,
+findings with rule IDs and evidence citations, remediation actions with
+closing tests, reviewer decision record, and the full re-audit comparison.
+
+### Known issues observed
+
+1. ~~**Claim findings always classify as `unverified` in re-audit diffs.**~~
+   **Fixed 2026-12-23.** `report.compare()` checked
+   `check_status["{node}_check"]`, but claim findings have `node="claim"`
+   while the status key is `claim_audit`. `report.py` now maps agent-stage
+   nodes to their stage status key (`_NODE_STATUS_KEY`); the three resolved
+   claim findings in run `10567bd5` now classify as `requires_review`
+   (evidence changed) instead of `unverified`. Regression test added.
+2. ~~Run `89229a21` remains parked at awaiting-approval~~ **Resolved
+   2026-12-23.** Rejected via the approval API with an explanatory comment;
+   decision recorded in its report §11. This exposed a second bug: a
+   *rejected* run became the `previous_run` comparison baseline for
+   `10567bd5`, producing a nonsense diff against the malformed-evidence
+   run. `store.previous_run()` now only considers **approved** runs as the
+   re-audit baseline. Regression test added; backend rebuilt.
+3. Gemini `gemini-3.1-flash-lite` returned repeated 503s during the first
+   re-audit attempt; bounded retries absorbed it, but it added ~20 min.
+
+### Verdict
+
+Remediation → re-audit → approval → final report lifecycle **works end to
+end on live mode**. Resolved/still-open/new classification, closing-test
+evaluation, verdict-change tracking and the approval record all verified.
+Rulebook sign-off recorded 2026-12-23 (`verified_by: Adarsh Dhar`,
+`verification_status: verified` in `rules.yaml` meta); per-rule
+`verified_by`/`verified_at` fields remain null pending per-rule attestation.

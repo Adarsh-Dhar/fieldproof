@@ -35,6 +35,15 @@ def _evidence_files(run: str, evid: str) -> set:
     return set()
 
 
+# Findings produced by agent stages rather than a deterministic check do not
+# have a "{node}_check" status entry; they map to the producing stage's key.
+_NODE_STATUS_KEY = {"claim": "claim_audit"}
+
+
+def _status_key(node: str) -> str:
+    return _NODE_STATUS_KEY.get(node, f"{node}_check")
+
+
 def _closing_test_result(run: str, finding: dict, action: dict,
                          check_cache: dict) -> dict:
     """Structured outcome of a finding's closing test on `run`.
@@ -51,7 +60,7 @@ def _closing_test_result(run: str, finding: dict, action: dict,
     fid = finding["id"]
     closing = (action.get("closing_test") or "").strip()
     node = finding.get("node", "")
-    node_check = f"{node}_check"
+    node_check = _status_key(node)
     prior = store.get(run, "close_test", fid)
     if prior and prior.get("closing_test") == closing \
             and prior.get("result") in ("passed", "failed"):
@@ -133,7 +142,7 @@ def compare(run: str, project: str) -> dict:
         else:
             # The finding disappeared — did its check actually run, and is the
             # evidence behind it unchanged?
-            if new_status.get(f"{f['node']}_check") != "ran":
+            if new_status.get(_status_key(f["node"])) != "ran":
                 unverified.append(f["message"])
                 outcome["result"] = "unverified"
             else:

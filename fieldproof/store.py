@@ -79,9 +79,14 @@ def runs_for_project(project: str) -> list:
 
 
 def previous_run(project: str, current: str):
-    """Latest run of the same project with a recorded human decision, for re-audit."""
+    """Latest approved run of the same project, for re-audit comparison.
+
+    Rejected runs are not a baseline: their findings reflect evidence or
+    outcomes a reviewer refused, so diffs must measure progress against the
+    last accepted audit.
+    """
     with closing(_db()) as c:
         rows = c.execute("SELECT run, body FROM doc WHERE kind='done' ORDER BY rowid DESC").fetchall()
     return next((r for r, b in rows if r != current
                  and json.loads(b).get("project") == project
-                 and json.loads(b).get("decision") in ("approve", "reject")), None)
+                 and json.loads(b).get("decision") == "approve"), None)
