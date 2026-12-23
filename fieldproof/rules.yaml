@@ -24,12 +24,13 @@ meta:
     edition: 4
     amendment_date: "2024-03-25"
   product_role: evidence_audit
-  # Verified by an ecologist against the Bat Conservation Trust guidance
-  # cited per rule. Rules whose source is "FieldProof" remain internal
-  # heuristics, not official thresholds.
-  verified_by: "Adarsh Dhar"
-  verified_at: "2026-12-23"
-  verification_status: verified
+  # Pending review by a qualified ecologist against the Bat Conservation
+  # Trust guidance cited per rule. Rules whose source is "FieldProof" are
+  # internal heuristics, not official thresholds. Do not mark verified
+  # until that review has actually been completed.
+  verified_by: null
+  verified_at: null
+  verification_status: pending_ecologist_review
 rules:
   - id: NBW-SCOPE
     jurisdiction: England

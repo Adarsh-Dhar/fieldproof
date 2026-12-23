@@ -330,6 +330,10 @@ closing tests, reviewer decision record, and the full re-audit comparison.
 Remediation → re-audit → approval → final report lifecycle **works end to
 end on live mode**. Resolved/still-open/new classification, closing-test
 evaluation, verdict-change tracking and the approval record all verified.
-Rulebook sign-off recorded 2026-12-23 (`verified_by: Adarsh Dhar`,
-`verification_status: verified` in `rules.yaml` meta); per-rule
-`verified_by`/`verified_at` fields remain null pending per-rule attestation.
+
+External review flagged that the rulebook sign-off was recorded without
+confirmed ecologist review; `rules.yaml` meta now reads
+`verification_status: pending_ecologist_review` with `verified_by` /
+`verified_at` cleared. Per-rule `verified_by`/`verified_at` fields also
+remain null. The product must not imply professional ecological
+certification until a qualified ecologist completes that review.
