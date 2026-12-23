@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, type RunStatus } from "../api/client";
+import { api, ApiError, type RunStatus } from "../api/client";
 import { useSelection } from "../api/selection";
 import StatusBadge from "../components/StatusBadge";
 
@@ -23,7 +23,15 @@ export default function Approval() {
       if (s.finished || s.error || (s.approval?.decision && s.approval.decision !== "pending")) {
         if (timer.current) { clearInterval(timer.current); timer.current = null; }
       }
-    }).catch((e) => setErr(String(e?.message ?? e)));
+    }).catch((e) => {
+      setErr(e instanceof ApiError ? e.message : String(e?.message ?? e));
+      // A deleted/expired run will 404 on every poll — stop instead of
+      // hammering the API forever.
+      if (e instanceof ApiError && e.status === 404 && timer.current) {
+        clearInterval(timer.current);
+        timer.current = null;
+      }
+    });
     poll();
     timer.current = setInterval(poll, 3000);
     return () => { if (timer.current) clearInterval(timer.current); };

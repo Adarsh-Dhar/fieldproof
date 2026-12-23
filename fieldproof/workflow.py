@@ -20,6 +20,32 @@ from .ingest import ingest, records
 log = logging.getLogger("fieldproof")
 squash = lambda s: re.sub(r"\s+", " ", s).strip().lower()
 
+
+def _norm_quote_text(s: str) -> str:
+    """Normalise quotes for comparison: case/space plus quote marks and dashes."""
+    s = (s or "").replace("’", "'").replace("‘", "'") \
+        .replace("“", '"').replace("”", '"') \
+        .replace("‐", "-").replace("‑", "-").replace("‒", "-") \
+        .replace("–", "-").replace("—", "-").replace("−", "-")
+    return squash(s)
+
+
+def _quote_in_text(quote: str, text: str) -> bool:
+    """Verbatim-source check tolerant of punctuation/whitespace differences.
+
+    First tries the normalised substring match; falls back to an
+    alphanumeric-only comparison so near-verbatim quotes (different dashes,
+    quote marks, punctuation) are not dropped as fabricated.
+    """
+    if not (quote or "").strip():
+        return False
+    nq, nt = _norm_quote_text(quote), _norm_quote_text(text)
+    if nq and nq in nt:
+        return True
+    alnum = lambda s: re.sub(r"[^a-z0-9]+", " ", _norm_quote_text(s)).strip()
+    q, t = alnum(quote), alnum(text)
+    return bool(q) and q in t
+
 # An absolute absence claim can never be established by finite survey records.
 # Observed non-detections ("no bats were recorded during the surveys") are a
 # different, weaker claim and must NOT match these patterns.
@@ -122,6 +148,41 @@ def _valid_ids(run: str, ids: list) -> list:
     return [i for i in ids if store.lookup(run, i) is not None]
 
 
+def _finding_citations(run: str, finding: dict) -> list:
+    """Original evidence records behind a finding, never the finding ID itself."""
+    ids = [e for e in finding.get("evidence", []) if store.lookup(run, e)]
+    subject = finding.get("subject")
+    if subject and store.lookup(run, subject) and subject not in ids:
+        ids.append(subject)
+    return ids
+
+
+def _normalize_citations(run: str, ids: list):
+    """Resolve model citations to citable evidence IDs.
+
+    Finding IDs (F-...) are audit outputs, not evidence. When a model cites one,
+    expand it to the original records that finding relied on; only genuinely
+    unknown IDs remain invalid.
+    """
+    out, invalid, expanded = [], [], {}
+    for raw in ids or []:
+        cited = str(raw)
+        if store.lookup(run, cited) is not None:
+            if cited not in out:
+                out.append(cited)
+            continue
+        finding = store.get(run, "finding", cited)
+        evidence = _finding_citations(run, finding) if finding else []
+        if not evidence:
+            invalid.append(cited)
+            continue
+        expanded[cited] = evidence
+        for e in evidence:
+            if e not in out:
+                out.append(e)
+    return out, invalid, expanded
+
+
 def _sanitize_finding(run: str, f: dict):
     """Validate a check finding's evidence references.
 
@@ -177,12 +238,18 @@ def _finding_relevant(f: dict, claim: dict, scope: set) -> bool:
 
 def guard(run: str, claim: dict, v: dict) -> dict:
     """Code limits on what the model may conclude."""
-    cited = v.get("evidence_for", []) + v.get("evidence_against", [])
-    if bad := [i for i in cited if store.lookup(run, i) is None]:
+    evidence_for, bad_for, expanded_for = _normalize_citations(
+        run, v.get("evidence_for", []))
+    evidence_against, bad_against, expanded_against = _normalize_citations(
+        run, v.get("evidence_against", []))
+    v["evidence_for"], v["evidence_against"] = evidence_for, evidence_against
+    expanded = {**expanded_for, **expanded_against}
+    if expanded:
+        v["resolved_citations"] = expanded
+    bad = bad_for + bad_against
+    if bad:
         v.update(verdict="cannot_assess",
                  reasoning=f"Rejected: cited unknown evidence {bad}. " + v["reasoning"])
-        v["evidence_for"] = [i for i in v["evidence_for"] if i not in bad]
-        v["evidence_against"] = [i for i in v["evidence_against"] if i not in bad]
 
     # An absolute absence claim can never be 'supported' by survey records.
     if _is_absolute_absence(claim) and v["verdict"] in ("supported", "partly_supported"):
@@ -257,12 +324,19 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
             retryable = False
             try:
                 await _pace()
-                out = await ctx.run_node(team[name],
-                                         node_input=json.dumps(payload, default=str))
+                out = await asyncio.wait_for(
+                    ctx.run_node(team[name],
+                                 node_input=json.dumps(payload, default=str)),
+                    timeout=config.AGENT_TIMEOUT)
                 if out is not None:
                     return team[name].output_schema.model_validate(out).model_dump()
                 last_error = "agent returned no output"
                 retryable = True  # empty output may be transient
+            except asyncio.TimeoutError:
+                last_error = (f"agent timed out after "
+                              f"{config.AGENT_TIMEOUT:.0f}s")
+                last_exc = None
+                retryable = True
             except ValidationError as e:
                 last_error = f"malformed agent output: {e}"
             except Exception as e:
@@ -310,36 +384,73 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
         run = node_input
         pages = [{"page": p["page"], "locator": p.get("locator"), "text": p["text"]}
                  for p in records(run, "page")]
-        out = await ask(ctx, "intake", {"pages": pages})
-        kept = dropped = 0
         page_docs = records(run, "page")
-        for c in (out or {}).get("claims", []):
-            # Resolve the claim to a stored page/block. PDF claims use the page
-            # index; DOCX/Markdown claims resolve through source_locator
-            # ("paragraph 4", "table 1 row 2", "section 2"), never a fake page.
-            target = None
-            locator = (c.get("source_locator") or "").strip()
-            if locator:
-                target = next((p for p in page_docs
-                               if p.get("locator") == locator), None)
-            if target is None and c.get("page"):
-                target = store.get(run, "page", f"DOC-p{c['page']}")
-            if target is None and page_docs:
-                target = page_docs[0]
-            if target and c["quote"].strip() and \
-                    squash(c["quote"]) in squash(target["text"]):
-                kept += 1
-                store.put(run, "claim", f"C{kept:02d}", {
-                    **c, "claim_id": f"C{kept:02d}",
-                    "evidence_id": f"DOC-p{target['page']}",
-                    "source_locator": target.get("locator", c.get("source_locator", ""))})
-            else:
-                dropped += 1
-                log.warning("Dropped a claim whose quote is not in the cited source")
+
+        def collect(out):
+            """Store claims whose quotes verify against the cited source.
+
+            Returns (kept, dropped, rejected) — rejected holds the dropped
+            quotes so failures are explainable instead of silent.
+            """
+            kept = dropped = 0
+            rejected = []
+            for c in (out or {}).get("claims", []):
+                # Resolve the claim to a stored page/block. PDF claims use the
+                # page index; DOCX/Markdown claims resolve through
+                # source_locator ("paragraph 4", "table 1 row 2",
+                # "section 2"), never a fake page.
+                target = None
+                locator = (c.get("source_locator") or "").strip()
+                if locator:
+                    target = next((p for p in page_docs
+                                   if p.get("locator") == locator), None)
+                if target is None and c.get("page"):
+                    target = store.get(run, "page", f"DOC-p{c['page']}")
+                if target is None and page_docs:
+                    target = page_docs[0]
+                if target and _quote_in_text(c.get("quote", ""), target["text"]):
+                    kept += 1
+                    store.put(run, "claim", f"C{kept:02d}", {
+                        **c, "claim_id": f"C{kept:02d}",
+                        "evidence_id": f"DOC-p{target['page']}",
+                        "source_locator": target.get("locator",
+                                                     c.get("source_locator", ""))})
+                else:
+                    dropped += 1
+                    rejected.append({
+                        "quote": (c.get("quote") or "")[:200],
+                        "source_locator": c.get("source_locator", ""),
+                        "page": c.get("page")})
+                    log.warning("Dropped a claim whose quote is not in the "
+                                "cited source")
+            return kept, dropped, rejected
+
+        out = await ask(ctx, "intake", {"pages": pages})
+        kept, dropped, rejected = collect(out)
+        # If the model proposed claims but none survived verbatim validation,
+        # retry once with the rejection reasons so it can fix its quotes.
+        if kept == 0 and (out or {}).get("claims"):
+            retry = await ask(ctx, "intake", {
+                "pages": pages,
+                "retry_feedback": "Every claim you proposed was rejected: its "
+                    "quote was not a verbatim substring of the cited page or "
+                    "block. Copy each quote character-for-character from the "
+                    "source text, including punctuation.",
+                "rejected_claims": rejected[:20]})
+            if retry is not None:
+                k2, d2, rej2 = collect(retry)
+                rejected += rej2
+                dropped += d2
+                kept = k2
+                # Prefer the retry's notes when it produced usable output.
+                if k2 or retry.get("limitations") or retry.get("deviations"):
+                    out = retry
         meta = store.get(run, "meta", "project") or {}
         notes = {**meta, "report_notes": {
             "limitations": (out or {}).get("limitations", []),
-            "deviations": (out or {}).get("deviations", [])}}
+            "deviations": (out or {}).get("deviations", []),
+            "claims_proposed": kept + dropped,
+            "claims_rejected": rejected[:20]}}
         store.put(run, "meta", "project", notes)
         # An empty extraction is an incomplete audit, not a clean pass.
         _status(run, "intake", "ran" if kept else ("incomplete" if out is not None else "not_run"))
@@ -433,12 +544,13 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                           {**verdict, "human_review_required": True})
                 continue
             raw_ids = list(out.get("evidence_ids") or [])
-            valid = _valid_ids(run, raw_ids)
-            if len(valid) != len(set(raw_ids)):
+            valid, invalid, expanded = _normalize_citations(run, raw_ids)
+            if invalid:
                 # A challenge citing nonexistent evidence is invalid.
                 store.put(run, "review", rid, {
                     "claim_id": cid, "round": rounds, "result": "invalid_evidence",
-                    "invalid_ids": [i for i in raw_ids if i not in valid]})
+                    "invalid_ids": invalid,
+                    **({"resolved_citations": expanded} if expanded else {})})
                 store.put(run, "review_status", cid, "invalid")
                 store.put(run, "verdict", cid,
                           {**verdict, "human_review_required": True})
@@ -446,13 +558,16 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
             if out["accept"]:
                 store.put(run, "review", rid, {"claim_id": cid, "round": rounds,
                                                "result": "accepted",
-                                               "evidence_ids": valid})
+                                               "evidence_ids": valid,
+                                               **({"resolved_citations": expanded}
+                                                  if expanded else {})})
                 store.put(run, "review_status", cid, "accepted")
                 continue
             challenge = {"claim_id": cid, "round": rounds,
                          "question": out.get("question", ""),
                          "evidence_ids": valid,
-                         "challenge_reason": out.get("challenge_reason", "")}
+                         "challenge_reason": out.get("challenge_reason", ""),
+                         **({"resolved_citations": expanded} if expanded else {})}
             store.put(run, "challenge", rid, challenge)
             store.put(run, "review", rid, {"claim_id": cid, "round": rounds,
                                            "result": "challenged",

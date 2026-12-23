@@ -20,10 +20,19 @@ def get_evidence(evidence_ids: list[str], tool_context: ToolContext) -> dict:
 
 
 def query_observations(species_contains: str, tool_context: ToolContext) -> list[dict]:
-    """Return observations whose species name contains the text. Empty text returns all."""
-    q = species_contains.lower()
-    return [o for o in records(_run(tool_context), "observation")
-            if q in o["species"].lower()][:100]
+    """Return observations matching a species name, record ID or survey ID.
+
+    Species are stored as scientific names, so generic queries such as "bat",
+    "bats" or "" return every observation rather than an empty misleading set.
+    """
+    q = (species_contains or "").strip().lower()
+    obs = records(_run(tool_context), "observation")
+    if not q or q in {"bat", "bats", "chiroptera", "all", "any", "*"}:
+        return obs[:100]
+    return [o for o in obs
+            if q in (o.get("species") or "").lower()
+            or q in (o.get("id") or "").lower()
+            or q in (o.get("survey_id") or "").lower()][:100]
 
 
 def list_survey_visits(tool_context: ToolContext) -> list[dict]:

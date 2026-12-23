@@ -817,6 +817,16 @@ def integrity(run: str) -> list[dict]:
             except (ValueError, ZoneInfoNotFoundError):
                 pass
 
+    survey_keys = set(by_source)
+    for w in records(run, "weather"):
+        key = (w.get("survey_id") or "").strip()
+        if not key:
+            add("INT-REF", w["id"], "medium",
+                f"{w['id']}: weather record has no survey_id", [w["id"]])
+        elif key not in survey_keys and key.replace(" ", "") not in survey_keys:
+            add("INT-REF", w["id"], "high",
+                f"{w['id']} points to unknown survey {key!r}", [w["id"]])
+
     for page in records(run, "page"):
         for ref in sorted(set(re.findall(r"\b(?:OBS|SV)-\d+\b", page["text"]))
                           - known_ids):

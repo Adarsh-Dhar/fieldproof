@@ -7,7 +7,7 @@ from . import config
 
 # Kinds that hold citable evidence. Claim verdicts, findings and challenges may
 # only cite IDs that resolve through lookup().
-EVIDENCE_KINDS = ("evidence", "page", "observation", "survey")
+EVIDENCE_KINDS = ("evidence", "page", "observation", "survey", "weather")
 
 
 def _db():

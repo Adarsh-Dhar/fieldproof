@@ -8,7 +8,10 @@ namespaces so a reused ID in one file cannot overwrite the other.
 import hashlib
 import json
 import mimetypes
+import re
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -17,7 +20,75 @@ from . import config, store
 OBS_REQUIRED = {"id", "survey_id", "species", "datetime"}
 SURVEY_REQUIRED = {"id", "survey_date"}
 REPORT_SUFFIXES = {".pdf", ".docx", ".md", ".txt"}
+# Preferred report format when several candidates exist.
+REPORT_SUFFIX_RANK = {".pdf": 0, ".docx": 1, ".md": 2, ".txt": 3}
+
+# Accepted CSV header aliases, mapped to the canonical field names the
+# checks consume. The first alias present in the file wins, so the
+# canonical name itself is always listed first.
+COLUMN_ALIASES = {
+    "observation": {
+        "id": ("id", "observation_id", "obs_id", "record_id"),
+        "survey_id": ("survey_id", "survey", "survey_ref"),
+        "species": ("species", "taxon", "species_name", "scientific_name"),
+        "datetime": ("datetime", "timestamp", "observed_at",
+                     "observation_datetime"),
+        "lat": ("lat", "latitude"),
+        "lon": ("lon", "longitude", "lng"),
+    },
+    "survey": {
+        "id": ("id", "survey_id", "survey_ref", "record_id"),
+        "survey_date": ("survey_date", "date", "survey_day"),
+        "walk_start": ("walk_start", "start_time", "walk_start_time"),
+        "walk_end": ("walk_end", "end_time", "walk_end_time"),
+        "weather_start_temp_c": (
+            "weather_start_temp_c", "weather_start_temperature_c",
+            "weather_start_temp", "start_temp_c", "start_temperature_c"),
+        "weather_start_wind_ms": (
+            "weather_start_wind_ms", "weather_start_wind_speed_ms",
+            "weather_start_wind_speed", "start_wind_ms",
+            "start_wind_speed_ms", "start_wind_speed"),
+        "weather_start_rain_mm": (
+            "weather_start_rain_mm", "weather_start_rainfall_mm",
+            "weather_start_precipitation_mm", "start_rain_mm",
+            "start_rainfall_mm", "start_precipitation_mm"),
+        "weather_end_temp_c": (
+            "weather_end_temp_c", "weather_end_temperature_c",
+            "weather_end_temp", "end_temp_c", "end_temperature_c"),
+        "weather_end_wind_ms": (
+            "weather_end_wind_ms", "weather_end_wind_speed_ms",
+            "weather_end_wind_speed", "end_wind_ms",
+            "end_wind_speed_ms", "end_wind_speed"),
+        "weather_end_rain_mm": (
+            "weather_end_rain_mm", "weather_end_rainfall_mm",
+            "weather_end_precipitation_mm", "end_rain_mm",
+            "end_rainfall_mm", "end_precipitation_mm"),
+        "weather_notes": ("weather_notes", "weather_note", "conditions_notes"),
+    },
+}
 GEO_SUFFIX = ".geojson"
+GEO_NAME_ALIASES = {
+    "site_boundary": "boundary", "siteboundary": "boundary",
+    "project_boundary": "boundary", "boundary_file": "boundary",
+    "development_boundary": "boundary",
+}
+WEATHER_ID_ALIASES = ("survey_id", "survey", "survey_ref", "visit_id",
+                      "visit", "survey_visit", "event_id")
+WEATHER_PHASE_ALIASES = ("phase", "period", "stage", "measurement",
+                         "record_type", "timepoint", "when", "survey_phase",
+                         "part")
+WEATHER_TIME_ALIASES = ("datetime", "timestamp", "observed_at",
+                        "observation_datetime", "date_time")
+WEATHER_NOTE_ALIASES = ("notes", "note", "weather_notes", "conditions",
+                        "conditions_notes")
+WEATHER_METRIC_ALIASES = {
+    "temp_c": ("temp_c", "temperature_c", "air_temp_c", "air_temperature_c",
+               "temp", "temperature"),
+    "wind_ms": ("wind_ms", "wind_speed_ms", "wind_speed", "wind",
+                "wind_speed_m_s"),
+    "rain_mm": ("rain_mm", "rainfall_mm", "precipitation_mm", "precip_mm",
+                "rain", "precipitation"),
+}
 
 
 def project_dir(name: str) -> Path:
@@ -71,11 +142,236 @@ def read_pages(path: Path) -> list[dict]:
             for i, s in enumerate(text.split("\n---\n"))]
 
 
-def read_table(path: Path, required: set) -> list[dict]:
+def _norm_col(name) -> str:
+    return re.sub(r"[\s\-]+", "_", str(name).strip().lower())
+
+
+def read_table(path: Path, required: set, kind: str | None = None) -> list[dict]:
+    """Read a CSV, accepting common header aliases for the canonical fields.
+
+    Headers are matched case-insensitively with spaces/dashes normalised to
+    underscores, then renamed to the canonical column names via
+    COLUMN_ALIASES[kind]. For observations, a missing `datetime` is
+    synthesised from `date` + `time` columns when present.
+    """
     df = pd.read_csv(path, dtype=str, keep_default_na=False)
+    norm = {}
+    for c in df.columns:
+        norm.setdefault(_norm_col(c), c)
+    rename = {}
+    for canon, aliases in (COLUMN_ALIASES.get(kind) or {}).items():
+        for alias in aliases:
+            if alias in norm:
+                rename[norm[alias]] = canon
+                break
+    if rename:
+        df = df.rename(columns=rename)
+    if kind == "observation" and "datetime" not in df.columns \
+            and "date" in df.columns:
+        df["datetime"] = (df["date"].str.strip() +
+                          (" " + df["time"].str.strip()
+                           if "time" in df.columns else "")).str.strip()
     if missing := required - set(df.columns):
-        raise ValueError(f"{path.name} is missing columns: {sorted(missing)}")
+        raise ValueError(f"{path.name} is missing columns: {sorted(missing)} "
+                         f"(found: {', '.join(df.columns)})")
     return df.to_dict("records")
+
+
+def _col_tokens(name) -> list[str]:
+    return [t for t in re.split(r"[^a-z0-9]+", str(name).lower()) if t]
+
+
+def _weather_metric(col) -> str:
+    toks = _col_tokens(col)
+    if {"temp", "temperature", "celsius"} & set(toks):
+        return "temp_c"
+    if "wind" in toks:
+        return "wind_ms"
+    if {"rain", "rainfall", "precip", "precipitation"} & set(toks):
+        return "rain_mm"
+    return ""
+
+
+def _weather_phase(col) -> str:
+    toks = set(_col_tokens(col))
+    start = bool(toks & {"start", "begin", "before"})
+    end = bool(toks & {"end", "finish", "after"})
+    if start == end:
+        return ""
+    return "start" if start else "end"
+
+
+def _phase_value(value) -> str:
+    v = str(value or "").strip().lower()
+    if any(k in v for k in ("start", "begin", "before")):
+        return "start"
+    if any(k in v for k in ("end", "finish", "after")):
+        return "end"
+    return ""
+
+
+def _pick_col(norm: dict, aliases) -> str:
+    for alias in aliases:
+        if alias in norm:
+            return norm[alias]
+    return ""
+
+
+def _weather_sort_key(rec: dict):
+    try:
+        dt = datetime.fromisoformat(str(rec.get("datetime") or "").strip())
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=ZoneInfo(config.TIMEZONE))
+        return (0, dt.timestamp())
+    except (TypeError, ValueError):
+        return (1, int(rec.get("source_row") or 0))
+
+
+def _read_weather_csv(path: Path) -> list[dict]:
+    """Read optional weather evidence into canonical start/end records.
+
+    Supports a tidy layout (survey_id + phase + metric columns) and a wide
+    layout (start_/end_ metric columns, including weather_start_* names). Rows
+    without an explicit phase are inferred later, once survey times are known.
+    """
+    df = pd.read_csv(path, dtype=str, keep_default_na=False)
+    norm = {}
+    for c in df.columns:
+        norm.setdefault(_norm_col(c), c)
+    sid_col = _pick_col(norm, WEATHER_ID_ALIASES)
+    if not sid_col:
+        raise ValueError(f"{path.name} is missing a survey id column "
+                         f"(found: {', '.join(df.columns)})")
+    time_col = _pick_col(norm, WEATHER_TIME_ALIASES)
+    notes_col = _pick_col(norm, WEATHER_NOTE_ALIASES)
+    rows = df.to_dict("records")
+    out = []
+
+    wide = {}
+    for ncol, orig in norm.items():
+        phase, metric = _weather_phase(ncol), _weather_metric(ncol)
+        if phase and metric:
+            wide[(phase, metric)] = orig
+    if wide:
+        for n, row in enumerate(rows, start=2):
+            by_phase = {}
+            for (phase, metric), col in wide.items():
+                value = (row.get(col) or "").strip()
+                if value:
+                    by_phase.setdefault(phase, {})[metric] = value
+            for phase, metrics in by_phase.items():
+                out.append({"survey_id": (row.get(sid_col) or "").strip(),
+                            "phase": phase, "temp_c": "", "wind_ms": "",
+                            "rain_mm": "", "datetime":
+                                (row.get(time_col) or "").strip() if time_col else "",
+                            "notes": (row.get(notes_col) or "").strip() if notes_col else "",
+                            "source_row": n, **metrics})
+        return out
+
+    phase_col = _pick_col(norm, WEATHER_PHASE_ALIASES)
+    metric_cols = {}
+    for metric, aliases in WEATHER_METRIC_ALIASES.items():
+        col = _pick_col(norm, aliases) or next(
+            (orig for ncol, orig in norm.items()
+             if _weather_metric(ncol) == metric and not _weather_phase(ncol)), "")
+        if col:
+            metric_cols[metric] = col
+    for n, row in enumerate(rows, start=2):
+        rec = {"survey_id": (row.get(sid_col) or "").strip(), "phase": "",
+               "temp_c": "", "wind_ms": "", "rain_mm": "", "datetime": "",
+               "notes": "", "source_row": n}
+        if phase_col:
+            rec["phase"] = _phase_value(row.get(phase_col))
+        if time_col:
+            rec["datetime"] = (row.get(time_col) or "").strip()
+        if notes_col:
+            rec["notes"] = (row.get(notes_col) or "").strip()
+        for metric, col in metric_cols.items():
+            rec[metric] = (row.get(col) or "").strip()
+        if any(rec[k] for k in ("survey_id", "phase", "temp_c", "wind_ms",
+                                "rain_mm", "datetime", "notes")):
+            out.append(rec)
+    return out
+
+
+def _survey_lookup(run: str):
+    surveys = store.all_(run, "survey")
+    by_key = {}
+    for sid, s in surveys.items():
+        by_key[s["id"]] = sid
+        src = (s.get("source_id") or "").strip()
+        if src:
+            by_key.setdefault(src, sid)
+    return surveys, by_key
+
+
+def _merge_weather(run: str, warnings: list) -> None:
+    """Join weather records onto survey visits and fill missing fields."""
+    weather = store.all_(run, "weather")
+    if not weather:
+        return
+    surveys, by_key = _survey_lookup(run)
+    resolved, unphased = {}, {}
+    for wid, w in weather.items():
+        key = (w.get("survey_id") or "").strip()
+        sid = by_key.get(key) or by_key.get(key.replace(" ", ""))
+        if sid is None:
+            warnings.append(f"{w.get('source_file', 'weather.csv')} row "
+                            f"{w.get('source_row', '?')}: weather record {wid} "
+                            f"has unknown survey_id {key!r}")
+            continue
+        resolved[wid] = sid
+        if w.get("phase") not in ("start", "end"):
+            unphased.setdefault(sid, []).append(wid)
+
+    # Infer missing start/end phases for tidy rows that only carry a timestamp
+    # or row order. Explicit phases win; a single unphased record fills 'start'
+    # so the missing 'end' record is still reported as incomplete.
+    for sid, wids in unphased.items():
+        explicit = {weather[w].get("phase") for w in weather
+                    if resolved.get(w) == sid and weather[w].get("phase") in ("start", "end")}
+        missing = [p for p in ("start", "end") if p not in explicit]
+        for wid in sorted(wids, key=lambda i: _weather_sort_key(weather[i])):
+            if not missing:
+                break
+            weather[wid]["phase"] = missing.pop(0)
+            weather[wid]["phase_inferred"] = True
+            store.put(run, "weather", wid, weather[wid])
+
+    for wid, w in weather.items():
+        sid = resolved.get(wid)
+        phase = w.get("phase")
+        if sid is None:
+            continue
+        if phase not in ("start", "end"):
+            if any((w.get(m) or "").strip() for m in ("temp_c", "wind_ms", "rain_mm")):
+                warnings.append(f"{w.get('source_file', 'weather.csv')} row "
+                                f"{w.get('source_row', '?')}: weather record {wid} "
+                                "has no start/end phase and was not merged")
+            continue
+        survey = surveys[sid]
+        for metric in ("temp_c", "wind_ms", "rain_mm"):
+            value = (w.get(metric) or "").strip()
+            if not value:
+                continue
+            field = f"weather_{phase}_{metric}"
+            if not (survey.get(field) or "").strip():
+                survey[field] = value
+            elif survey[field] != value:
+                warnings.append(f"{w.get('source_file', 'weather.csv')} row "
+                                f"{w.get('source_row', '?')}: {field} for {sid} "
+                                f"conflicts with surveys.csv ({survey[field]!r} vs {value!r})")
+        if (w.get("notes") or "").strip() and not (survey.get("weather_notes") or "").strip():
+            survey["weather_notes"] = w["notes"].strip()
+        ids = survey.setdefault("weather_evidence_ids", [])
+        if wid not in ids:
+            ids.append(wid)
+        store.put(run, "survey", sid, survey)
+
+
+def _geo_logical_name(stem: str) -> str:
+    key = re.sub(r"[^a-z0-9]+", "_", str(stem).lower()).strip("_")
+    return GEO_NAME_ALIASES.get(key, key)
 
 
 def _pick_report(d: Path, meta: dict) -> Path:
@@ -85,17 +381,30 @@ def _pick_report(d: Path, meta: dict) -> Path:
             raise ValueError(f"project.json report_file {meta['report_file']!r} is not a "
                              f"usable report inside the project")
         return p
-    candidates = sorted(p for p in d.iterdir()
-                        if p.is_file() and p.suffix.lower() in REPORT_SUFFIXES
-                        and p.name.lower().startswith("report"))
+    candidates = [p for p in d.iterdir()
+                  if p.is_file() and p.suffix.lower() in REPORT_SUFFIXES]
     if not candidates:
-        raise ValueError("No report file found. Expected report.pdf, report.docx, "
-                         "report.md or report.txt.")
-    if len(candidates) > 1:
+        raise ValueError("No report file found. Expected a .pdf, .docx, .md "
+                         "or .txt report in the project folder (or set "
+                         "\"report_file\" in project.json).")
+    # Files named report.* win; a single one is used directly and several
+    # are ambiguous. With no report.* name, any report-format file is
+    # accepted, preferring pdf > docx > md > txt to break ties.
+    named = [p for p in candidates if p.name.lower().startswith("report")]
+    if len(named) > 1:
         raise ValueError("Ambiguous report files: "
-                         + ", ".join(p.name for p in candidates)
+                         + ", ".join(p.name for p in sorted(named))
                          + ". Set \"report_file\" in project.json to choose one.")
-    return candidates[0]
+    if named:
+        return named[0]
+    best_rank = min(REPORT_SUFFIX_RANK[p.suffix.lower()] for p in candidates)
+    best = [p for p in candidates
+            if REPORT_SUFFIX_RANK[p.suffix.lower()] == best_rank]
+    if len(best) > 1:
+        raise ValueError("Ambiguous report files: "
+                         + ", ".join(p.name for p in sorted(best))
+                         + ". Set \"report_file\" in project.json to choose one.")
+    return best[0]
 
 
 def _store_rows(run: str, kind: str, file: str, sha: str, rows: list[dict]) -> list[str]:
@@ -183,21 +492,57 @@ def ingest(run: str, name: str) -> dict:
     for kind, file, cols in (("observation", "observations.csv", OBS_REQUIRED),
                              ("survey", "surveys.csv", SURVEY_REQUIRED)):
         sha = files[file]["sha256"]
-        warnings += _store_rows(run, kind, file, sha, read_table(d / file, cols))
+        warnings += _store_rows(run, kind, file, sha,
+                                read_table(d / file, cols, kind))
 
-    # GeoJSON: traceable evidence records plus the parsed features checks need
+    # Optional weather evidence (weather.csv, survey_weather.csv, ...). Rows
+    # are stored as citable WX records, then joined onto the survey visits.
+    weather_count = 0
+    for p in sorted(d.rglob("*.csv")):
+        rel = p.relative_to(d).as_posix()
+        if rel in ("observations.csv", "surveys.csv") or \
+                "weather" not in _col_tokens(p.stem):
+            continue
+        if rel.split("/", 1)[0] == "photos" or rel not in files:
+            continue
+        sha = files[rel]["sha256"]
+        try:
+            parsed = _read_weather_csv(p)
+        except Exception as e:
+            warnings.append(f"{rel}: unreadable weather CSV ({e})")
+            continue
+        for rec in parsed:
+            weather_count += 1
+            wid = f"WX-{weather_count}"
+            store.put(run, "weather", wid, {
+                **rec, "id": wid, "kind": "weather", "source_id": "",
+                "generated_id": True, "source_file": rel,
+                "file_sha256": sha})
+    _merge_weather(run, warnings)
+
+    # GeoJSON: traceable evidence records plus the parsed features checks need.
+    # Recognised logical names are canonical (site_boundary -> boundary) so an
+    # evidence pack does not have to use the app's exact filename spelling.
     geo = {}
-    for f in sorted(d.glob(f"*{GEO_SUFFIX}")):
+    for f in sorted(d.rglob(f"*{GEO_SUFFIX}")):
         rel = f.relative_to(d).as_posix()
+        if rel not in files:
+            continue
         try:
             data = json.loads(f.read_text())
         except ValueError as e:
             warnings.append(f"{rel}: unreadable GeoJSON ({e})")
             continue
-        geo[f.stem] = data
+        logical = _geo_logical_name(f.stem)
+        if logical in geo:
+            warnings.append(f"{rel}: ignored because {logical}.geojson was "
+                            "already supplied by another file")
+            continue
+        geo[logical] = data
         feats = data.get("features") if isinstance(data, dict) else None
-        store.put(run, "evidence", f"GEO-{f.stem}", {
+        store.put(run, "evidence", f"GEO-{logical}", {
             "kind": "geojson", "file": rel, "file_sha256": files[rel]["sha256"],
+            "source_name": f.name, "canonical_name": logical,
             "feature_count": len(feats) if isinstance(feats, list) else 0,
             "locator": rel})
 

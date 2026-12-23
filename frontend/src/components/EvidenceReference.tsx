@@ -9,7 +9,8 @@ export default function EvidenceReference({ runId, id }: { runId: string; id: st
 
   useEffect(() => {
     if (open && doc === null && !err) {
-      api.evidence(runId, id).then(setDoc).catch((e) => setErr(String(e)));
+      api.evidence(runId, id).then(setDoc)
+        .catch((e) => setErr(e?.message ?? String(e)));
     }
   }, [open, runId, id]);
 

@@ -745,6 +745,14 @@ def _recover_jobs() -> None:
 @app.post("/projects/{project}/runs")
 def start_run(project: str, offline: bool = False):
     _project_dir_or_404(project)
+    with _JOBS_LOCK:
+        for j in _JOBS.values():
+            if j["project"] == project and not j["done"].is_set():
+                raise HTTPException(409, detail={
+                    "code": "AUDIT_ALREADY_RUNNING",
+                    "message": f"An audit for {project!r} is already running "
+                               "or awaiting approval. Wait for it to finish "
+                               "instead of starting another."})
     return {"run_id": _start_audit(project, offline)}
 
 

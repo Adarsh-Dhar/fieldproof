@@ -397,6 +397,86 @@ def test_multilinestring_route_processed(projects):
                    and "no recorded track" in f["message"] for f in out)
 
 
+def test_site_boundary_geojson_alias_recognized(projects):
+    """site_boundary.geojson satisfies the boundary requirement."""
+    ring = [[-1.5, 52.0], [-1.497, 52.0], [-1.497, 52.003],
+            [-1.5, 52.003], [-1.5, 52.0]]
+    rid = ingest_dir(projects, boundary=False, extra_files={
+        "site_boundary.geojson": _geo([_poly(ring)])})
+    geo = store.get(rid, "meta", "geo")
+    assert "boundary" in geo
+    ev = store.get(rid, "evidence", "GEO-boundary")
+    assert ev["source_name"] == "site_boundary.geojson"
+    assert ev["canonical_name"] == "boundary"
+    assert not any("boundary.geojson is missing" in f["message"]
+                   for f in checks.coverage(rid))
+
+
+def test_weather_csv_joined_to_survey_visits(projects):
+    """weather.csv supplies start/end fields; a one-sided record is incomplete."""
+    def no_weather(**kw):
+        row = base_survey(**kw)
+        for k in list(row):
+            if k.startswith("weather_"):
+                row[k] = ""
+        return row
+
+    weather_csv = (
+        "survey_id,weather_start_temp_c,weather_start_wind_ms,"
+        "weather_start_rain_mm,weather_end_temp_c,weather_end_wind_ms,"
+        "weather_end_rain_mm,notes\n"
+        "SV-1,12,2,0,11,2,0,dry\n"
+        "SV-2,10,1,0,,,,\n")
+    rid = ingest_dir(projects,
+                     surveys=[no_weather(id="SV-1"), no_weather(id="SV-2")],
+                     extra_files={"weather.csv": weather_csv})
+    weather = {f["subject"]: f for f in checks.timing(rid)
+               if f["rule"] == "NBW-WEATHER-RECORDED"}
+    assert "SV-1" not in weather
+    assert weather["SV-2"]["status"] == "review_required"
+    assert "both the start and end" in weather["SV-2"]["message"]
+    assert store.lookup(rid, "WX-1")["kind"] == "weather"
+
+
+def test_verdict_finding_ids_expand_to_underlying_evidence(projects):
+    """A verdict may cite an F-* id; it resolves to the finding's evidence."""
+    from fieldproof import workflow
+    rid = ingest_dir(projects)
+    claim = {"claim_id": "C01",
+             "quote": "All mapped habitats were fully covered by the dusk transect.",
+             "type": "method", "page": 1}
+    store.put(rid, "claim", "C01", claim)
+    store.put(rid, "finding", "F-spacing", {
+        "id": "F-spacing", "node": "timing", "rule": "NBW-EFFORT-SPACING",
+        "subject": "2026-06-18/2026-06-24", "severity": "medium",
+        "status": "review_required", "message": "visits too close",
+        "evidence": ["SV-1", "OBS-1"]})
+    v = {"verdict": "supported", "reasoning": "ok",
+         "evidence_for": ["F-spacing"], "evidence_against": [], "missing": []}
+    out = workflow.guard(rid, claim, dict(v))
+    assert out["verdict"] == "supported"
+    assert set(out["evidence_for"]) == {"SV-1", "OBS-1"}
+    assert out["resolved_citations"]["F-spacing"] == ["SV-1", "OBS-1"]
+
+
+def test_verdict_uncitable_finding_id_still_rejected(projects):
+    """An F-* id with no resolvable evidence is not a citation."""
+    from fieldproof import workflow
+    rid = ingest_dir(projects)
+    claim = {"claim_id": "C01", "quote": "The survey covered the site.",
+             "type": "method", "page": 1}
+    store.put(rid, "claim", "C01", claim)
+    store.put(rid, "finding", "F-empty", {
+        "id": "F-empty", "node": "methodology", "rule": "NBW-DOC-SURVEY-DESIGN",
+        "subject": "report", "severity": "medium", "status": "review_required",
+        "message": "design not documented", "evidence": []})
+    v = {"verdict": "supported", "reasoning": "ok",
+         "evidence_for": ["F-empty"], "evidence_against": [], "missing": []}
+    out = workflow.guard(rid, claim, dict(v))
+    assert out["verdict"] == "cannot_assess"
+    assert "F-empty" in out["reasoning"]
+
+
 def test_malformed_geojson_never_crashes(projects):
     for bad in ("not json", "[1,2,3]", json.dumps({"type": "FeatureCollection"}),
                 json.dumps({"type": "FeatureCollection", "features": [

@@ -106,7 +106,11 @@ A project is a folder inside `FIELDPROOF_PROJECTS` containing:
   acoustic_notes, deviation_notes`
 - `observations.csv` — `id, survey_id, species, datetime, lat, lon,
   uncertainty_m, photo`
-- `boundary.geojson`, `survey_tracks.geojson`, `planned_route.geojson`,
+- `weather.csv` (optional) — start/end weather per visit; common aliases such
+  as `survey_id`, `phase`, `temp_c`, `wind_ms`, `rain_mm` and `weather_start_*`
+  column names are recognised and merged onto `surveys.csv`
+- `boundary.geojson` (aliases such as `site_boundary.geojson` are accepted),
+  `survey_tracks.geojson`, `planned_route.geojson`,
   `habitats.geojson` (optional but recommended)
 - `photos/` (optional)
 
@@ -132,8 +136,10 @@ Missing timestamps become `cannot assess` findings, never silent passes.
   unusable coordinates, unrecognised taxa, cross-file inconsistencies.
 
 Every finding and verdict must cite evidence IDs that resolve to stored records;
-unknown IDs are rejected. Absolute species-absence claims can never be marked
-`supported` — non-detection is not proof of absence.
+unknown IDs are rejected. Finding IDs (`F-*`) are audit outputs, not evidence —
+when a verdict cites one it is resolved to the underlying source records, and
+uncitable finding IDs are rejected. Absolute species-absence claims can never be
+marked `supported` — non-detection is not proof of absence.
 
 ## Layout
 

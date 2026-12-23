@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type RunStatus } from "../api/client";
+import { api, ApiError, type RunStatus } from "../api/client";
 import { useSelection } from "../api/selection";
 import AgentProgress from "../components/AgentProgress";
 import StatusBadge from "../components/StatusBadge";
@@ -19,7 +19,15 @@ export default function AuditExecution() {
         if (timer.current) clearInterval(timer.current);
         timer.current = null;
       }
-    } catch (e: any) { setErr(String(e.message ?? e)); }
+    } catch (e: any) {
+      setErr(e instanceof ApiError ? e.message : String(e?.message ?? e));
+      // A deleted/expired run will 404 on every poll — stop instead of
+      // hammering the API forever.
+      if (e instanceof ApiError && e.status === 404 && timer.current) {
+        clearInterval(timer.current);
+        timer.current = null;
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -54,6 +62,25 @@ export default function AuditExecution() {
       {status && (
         <div className="card">
           <h2>Run <code>{status.run_id}</code></h2>
+          {!status.finished && !status.error && !status.awaiting_approval && (
+            <p className="running-banner">
+              <span className="spinner" />
+              <span>
+                <strong>Audit in progress.</strong> The audit is working
+                through its stages — this can take several minutes.
+                This view updates automatically.
+              </span>
+            </p>
+          )}
+          {status.awaiting_approval && !status.finished && (
+            <p className="running-banner approval-wait">
+              <span>
+                <strong>Waiting for your approval.</strong> The audit has
+                finished — review the draft report and approve or reject it
+                on the Approval page.
+              </span>
+            </p>
+          )}
           <p>
             finished: <strong>{String(status.finished)}</strong> ·
             awaiting approval: <strong>{String(!!status.awaiting_approval)}</strong> ·

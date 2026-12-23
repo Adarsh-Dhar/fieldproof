@@ -52,7 +52,8 @@ export default function Report() {
 
   useEffect(() => {
     setMdText(""); setErr("");
-    if (runId) api.report(runId).then(setMdText).catch((e) => setErr(String(e)));
+    if (runId) api.report(runId).then(setMdText)
+      .catch((e) => setErr(e?.message ?? String(e)));
   }, [runId]);
 
   return (

@@ -16,7 +16,7 @@ def _describe(run: str, evid: str) -> str:
             if text else ""
         return (f"{doc.get('source_file', 'report')} — "
                 f"{doc.get('locator', 'page ' + str(doc.get('page')))}{excerpt}")
-    if kind in ("observation", "survey"):
+    if kind in ("observation", "survey", "weather"):
         return (f"{doc.get('source_file', kind + 's.csv')} — row {doc.get('source_row', '?')} "
                 f"({doc.get('source_id') or doc.get('id')})")
     if kind == "geojson":
@@ -259,6 +259,19 @@ def build(run: str) -> str:
     lines += ["## 7. Claim assessments", ""]
     if not claims:
         lines += ["**No claims were extracted — this audit is INCOMPLETE, not a pass.**", ""]
+        notes = project.get("report_notes") or {}
+        rejected = notes.get("claims_rejected") or []
+        if rejected:
+            lines += [
+                f"Intake proposed {notes.get('claims_proposed', len(rejected))} "
+                "claim(s); every quote failed verbatim validation against the "
+                "cited source text, so none could be audited. To get claim-level "
+                "results, the report needs clear declarative sentences that can "
+                "be quoted exactly (or re-run in offline mode). Examples of "
+                "rejected quotes:", ""]
+            for r in rejected[:5]:
+                lines.append(f"- “{(r.get('quote') or '')[:120]}”")
+            lines.append("")
     for cid, c in claims.items():
         v = verdicts.get(cid, {"verdict": "cannot_assess", "reasoning": "Not audited"})
         loc = c.get("source_locator") or (
@@ -297,6 +310,14 @@ def build(run: str) -> str:
     for fid, a in actions.items():
         lines.append(f"- **{a.get('priority', '?')}** [{a.get('type', '?')}] {a.get('description', '')} "
                      f"(closes when: {a.get('closing_test', '—')})")
+    if actions:
+        counts = {}
+        for a in actions.values():
+            t = a.get("type", "?")
+            counts[t] = counts.get(t, 0) + 1
+        lines += ["", "What is needed to close these findings:"]
+        for t, n in sorted(counts.items()):
+            lines.append(f"- {t}: {n} action(s)")
 
     lines += ["", "## 11. Human reviewer decision", ""]
     if approval.get("reviewer") or approval.get("decision") != "pending":

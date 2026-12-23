@@ -8,6 +8,9 @@ RULEBOOK = Path(os.getenv("FIELDPROOF_RULEBOOK", Path(__file__).with_name("rules
 USE_GBIF = os.getenv("FIELDPROOF_GBIF", "0") == "1"
 MAX_REVIEW_ROUNDS = 2
 AGENT_RETRIES = int(os.getenv("FIELDPROOF_AGENT_RETRIES", "6"))
+# Hard cap per agent call. A hung upstream request (e.g. a stalled streaming
+# response after a 503) must become a retryable failure, not an infinite wait.
+AGENT_TIMEOUT = float(os.getenv("FIELDPROOF_AGENT_TIMEOUT", "300"))
 # Minimum seconds between LLM agent calls. Free-tier Gemini keys allow only
 # ~10-15 requests/minute; without pacing, parallel check nodes burst past it
 # and agents fail even with retries. 0 disables pacing.
