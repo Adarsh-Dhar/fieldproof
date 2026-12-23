@@ -31,6 +31,15 @@ PDF = b"%PDF-1.4 fake"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 
 
+def test_healthz_reports_backend_build(client):
+    r = client.get("/healthz")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ok"] is True
+    assert body["backend"]["version"]
+    assert "build_sha" in body["backend"]
+
+
 def test_photos_mode_rejects_non_images(client):
     for name in ("notes.md", "data.json", "script.py", "config.env",
                  "settings.yml", "report.pdf", "obs.csv"):

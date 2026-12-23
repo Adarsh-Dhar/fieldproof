@@ -129,6 +129,13 @@ def test_ingest_provenance_and_namespaces():
     assert all(o["file_sha256"] and o["source_row"] for o in obs.values())
     meta = store.get(rid, "meta", "project")
     assert all(len(v["sha256"]) == 64 for v in meta["files"].values())
+    assert len(meta["evidence_manifest_sha256"]) == 64
+    manifest = store.get(rid, "meta", "evidence_manifest")
+    assert manifest["files"] == meta["files"]
+    runtime = store.get(rid, "meta", "runtime")
+    assert runtime["mode"] == "offline"
+    assert runtime["backend"]["version"]
+    assert runtime["backend"]["build_sha"]
     # report page evidence resolves through lookup
     assert store.lookup(rid, "DOC-p1")["kind"] == "page"
 

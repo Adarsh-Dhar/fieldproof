@@ -184,7 +184,7 @@ def login(body: LoginIn):
 
 @app.get("/healthz")
 def healthz():
-    return {"ok": True}
+    return {"ok": True, "backend": config.build_info()}
 
 
 def _auth(request: Request,
@@ -312,6 +312,8 @@ def _snapshot(run: str) -> dict:
         "verdicts": {c: v["verdict"] for c, v in store.all_(run, "verdict").items()},
         "approval": store.get(run, "meta", "approval") or {"decision": "pending"},
         "offline": bool(store.get(run, "meta", "offline")),
+        "runtime": store.get(run, "meta", "runtime") or {},
+        "evidence_manifest": store.get(run, "meta", "evidence_manifest") or {},
     }
 
 

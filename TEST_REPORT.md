@@ -217,3 +217,36 @@ the correct SV-1 start/end and SV-2 start phases.
   503/429 pressure during the run) so its status is `not_run`; every
   finding still received a fallback `expert_review` action. The
   closing-test verification path is covered by unit tests only.
+
+## 9. Runtime provenance + Docker p-1 evidence repair (2026-12-23)
+
+Follow-up to the stale-evidence/stale-backend review.
+
+### Changes
+
+- `fieldproof/config.py`: added `build_info()` (`FIELDPROOF_VERSION`,
+  `FIELDPROOF_BUILD_SHA`, `FIELDPROOF_BUILD_TIME`; local runs fall back to
+  `git rev-parse HEAD` plus a `-dirty` marker).
+- `fieldproof/api.py`: `/healthz` now returns the backend build identifier;
+  run snapshots expose `meta/runtime` and `meta/evidence_manifest`.
+- `fieldproof/ingest.py`: every audit now stores an `evidence_manifest`
+  (per-file SHA-256/bytes plus a manifest hash); observation rows carry a
+  `coordinate_ingestion` diagnostic with source file/row, source columns,
+  raw and parsed lat/lon/`uncertainty_m`, and parse status. Observation
+  uncertainty aliases were added (`uncertainty`, `accuracy_m`, etc.).
+- `fieldproof/workflow.py` / `fieldproof/report.py`: audits record the
+  backend runtime used and reports print the backend build plus evidence
+  manifest hash.
+- `Dockerfile.backend` / `docker-compose.yml` / `.env.example`: build args
+  and runtime env for version/build SHA/time (`GIT_SHA`, `BUILD_TIME`).
+
+### Verification on this machine
+
+| Check | Result |
+|---|---|
+| Backend suite | `.venv/bin/python -m pytest tests -x -q` → **76 passed**, 0 failed |
+| Frontend suite | `npm test -- --run` → **15 passed**, 0 failed |
+| Frontend build | `npm run build` → OK |
+| Backend container | rebuilt with `GIT_SHA=ff195f97abc47d1d6b266a826ee074548dcf1422-dirty`; `/healthz` → `{"ok":true,"backend":{"version":"2.2.0","build_sha":"ff195f97abc47d1d6b266a826ee074548dcf1422-dirty","build_time":"2026-12-23T10:39:47Z"}}` |
+| p-1 Docker evidence | `/data/projects/p-1/observations.csv` replaced stale 857-byte file with corrected **882-byte** file, sha256 `537f642b4bf118f68b42abcf9a26eb20823e5f755ddf288eee87a9d87d862cb4` |
+| Live audit | API run `85e0aa4b` / internal run `1efbaeaa`: all stages ran with no agent errors; human approval recorded (`approve` by reviewer `a`, evidence-review acknowledged). Deterministic findings matched the target: no `GEO-OUTSIDE-BOUNDARY`, no `GEO-COORDS`, no SV-1 `NBW-WEATHER-RECORDED`; SV-2 incomplete weather, OBS-3→SV-99, report OBS-99/SV-99 refs, habitat gap and early walk start remain. Live intake extracted 3 claims; C01–C03 are all `contradicted` (including the OBS-99 citation claim). |

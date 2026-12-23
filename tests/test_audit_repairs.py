@@ -159,6 +159,34 @@ def test_observation_and_survey_namespaces(projects):
     assert store.get(rid, "observation", "SV-1")["kind"] == "observation"
 
 
+def test_observation_coordinate_ingestion_diagnostic(projects):
+    d = write_project(projects)
+    (d / "observations.csv").write_text(
+        "observation_id,survey_id,taxon,date,time,latitude,longitude,"
+        "uncertainty,method\n"
+        "OBS-1,SV-1,Pipistrellus pygmaeus,2026-06-24,23:00,52.001,-1.499,"
+        "25,Detector\n")
+    ingest.ingest("r1", "p")
+    obs = store.get("r1", "observation", "OBS-1")
+    diag = obs["coordinate_ingestion"]
+    assert diag["source_file"] == "observations.csv"
+    assert diag["source_row"] == 2
+    assert diag["source_columns"] == {
+        "lat": "latitude", "lon": "longitude", "uncertainty_m": "uncertainty"}
+    assert diag["latitude_raw"] == "52.001"
+    assert diag["longitude_raw"] == "-1.499"
+    assert diag["uncertainty_m_raw"] == "25"
+    assert diag["latitude"] == 52.001
+    assert diag["longitude"] == -1.499
+    assert diag["uncertainty_m"] == 25.0
+    assert diag["coordinate_status"] == "valid"
+    assert diag["uncertainty_status"] == "recorded"
+    manifest = store.get("r1", "meta", "evidence_manifest")
+    assert manifest["manifest_sha256"] == \
+        store.get("r1", "meta", "project")["evidence_manifest_sha256"]
+    assert manifest["files"]["observations.csv"]["sha256"] == obs["file_sha256"]
+
+
 # -------------------------------------------------------------- geography --
 
 def test_invalid_geojson_flagged(projects):

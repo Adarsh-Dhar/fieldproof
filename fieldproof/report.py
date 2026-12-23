@@ -184,6 +184,8 @@ def build(run: str) -> str:
     challenges = store.all_(run, "challenge")
     statuses = store.all_(run, "check_status")
     offline = bool(store.get(run, "meta", "offline"))
+    runtime = store.get(run, "meta", "runtime") or {}
+    backend = runtime.get("backend") or {}
     rb = checks.rulebook()
 
     incomplete = [k for k, v in statuses.items()
@@ -193,6 +195,8 @@ def build(run: str) -> str:
     lines = [f"# FieldProof evidence audit: {project.get('name', run)}", "",
              f"**Status:** {status}", f"Run `{run}`",
              f"**Execution mode:** {'offline — scripted placeholders, not AI judgement' if offline else 'live'}",
+             f"**Backend:** {backend.get('version', 'unknown')} "
+             f"(`{backend.get('build_sha', 'unknown')}`)",
              f"Generated: {datetime.now(timezone.utc).isoformat(timespec='seconds')}", ""]
     if incomplete:
         lines += ["> **INCOMPLETE AUDIT** — these stages did not finish cleanly: "
@@ -227,6 +231,8 @@ def build(run: str) -> str:
     lines += ["## 4. Input file inventory", ""]
     for name, info in sorted((project.get("files") or {}).items()):
         lines.append(f"- `{name}` — sha256 `{info['sha256'][:16]}…` ({info.get('bytes', 0)} bytes)")
+    if project.get("evidence_manifest_sha256"):
+        lines.append(f"- Evidence manifest sha256: `{project['evidence_manifest_sha256']}`")
     for w in project.get("ingest_warnings") or []:
         lines.append(f"- ! {w}")
     lines += [""]

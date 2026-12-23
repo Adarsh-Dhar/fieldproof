@@ -369,6 +369,10 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
     def load_project(node_input):
         text = node_input if isinstance(node_input, str) else "".join(p.text or "" for p in node_input.parts)
         run = uuid.uuid4().hex[:8]
+        store.put(run, "meta", "runtime", {
+            "backend": config.build_info(),
+            "mode": "offline" if offline else "live",
+            "started_at": datetime.now(timezone.utc).isoformat()})
         try:
             ingest(run, text)
             store.put(run, "meta", "offline", offline)

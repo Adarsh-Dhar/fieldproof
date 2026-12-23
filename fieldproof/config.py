@@ -1,4 +1,5 @@
 import os
+import subprocess
 from pathlib import Path
 
 MODEL = os.getenv("FIELDPROOF_MODEL", "gemini-3.1-flash-lite")
@@ -33,6 +34,32 @@ GUIDANCE = {
     "amendment_date": "2024-03-25",
 }
 ASSESSMENT_DATE = os.getenv("FIELDPROOF_ASSESSMENT_DATE", "")  # ISO date; defaults to project as_of / today
+APP_VERSION = os.getenv("FIELDPROOF_VERSION", "2.2.0")
+
+
+def _git_revision() -> str:
+    """Best-effort source revision for local runs; empty outside a checkout."""
+    root = Path(__file__).resolve().parents[1]
+    try:
+        sha = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True,
+            text=True, timeout=2, check=True).stdout.strip()
+        dirty = subprocess.run(
+            ["git", "status", "--porcelain"], cwd=root, capture_output=True,
+            text=True, timeout=2, check=True).stdout.strip()
+        return f"{sha}-dirty" if dirty else sha
+    except Exception:
+        return ""
+
+
+_BUILD_SHA = os.getenv("FIELDPROOF_BUILD_SHA") or _git_revision() or "unknown"
+_BUILD_TIME = os.getenv("FIELDPROOF_BUILD_TIME", "")
+
+
+def build_info() -> dict:
+    """Runtime/build identifier recorded on health checks and audit runs."""
+    return {"version": APP_VERSION, "build_sha": _BUILD_SHA,
+            "build_time": _BUILD_TIME}
 
 
 def db_path() -> Path:

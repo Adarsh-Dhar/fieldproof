@@ -10,7 +10,7 @@ import json
 import math
 import mimetypes
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -36,6 +36,9 @@ COLUMN_ALIASES = {
                      "observation_datetime"),
         "lat": ("lat", "latitude"),
         "lon": ("lon", "longitude", "lng"),
+        "uncertainty_m": ("uncertainty_m", "uncertainty", "accuracy_m",
+                          "location_uncertainty_m", "coordinate_uncertainty_m",
+                          "gps_accuracy_m"),
     },
     "survey": {
         "id": ("id", "survey_id", "survey_ref", "record_id"),
@@ -175,23 +178,19 @@ def _norm_col(name) -> str:
     return re.sub(r"[\s\-]+", "_", str(name).strip().lower())
 
 
-def read_table(path: Path, required: set, kind: str | None = None) -> list[dict]:
-    """Read a CSV, accepting common header aliases for the canonical fields.
-
-    Headers are matched case-insensitively with spaces/dashes normalised to
-    underscores, then renamed to the canonical column names via
-    COLUMN_ALIASES[kind]. For observations, a missing `datetime` is
-    synthesised from `date` + `time` columns when present.
-    """
+def _read_table(path: Path, required: set, kind: str | None = None):
+    """Read a CSV and return (records, canonical->source column names)."""
     df = pd.read_csv(path, dtype=str, keep_default_na=False)
     norm = {}
     for c in df.columns:
         norm.setdefault(_norm_col(c), c)
     rename = {}
+    sources = {}
     for canon, aliases in (COLUMN_ALIASES.get(kind) or {}).items():
         for alias in aliases:
             if alias in norm:
                 rename[norm[alias]] = canon
+                sources[canon] = norm[alias]
                 break
     if rename:
         df = df.rename(columns=rename)
@@ -200,10 +199,22 @@ def read_table(path: Path, required: set, kind: str | None = None) -> list[dict]
         df["datetime"] = (df["date"].str.strip() +
                           (" " + df["time"].str.strip()
                            if "time" in df.columns else "")).str.strip()
+        sources["datetime"] = "date+time" if "time" in df.columns else "date"
     if missing := required - set(df.columns):
         raise ValueError(f"{path.name} is missing columns: {sorted(missing)} "
                          f"(found: {', '.join(df.columns)})")
-    return df.to_dict("records")
+    return df.to_dict("records"), sources
+
+
+def read_table(path: Path, required: set, kind: str | None = None) -> list[dict]:
+    """Read a CSV, accepting common header aliases for the canonical fields.
+
+    Headers are matched case-insensitively with spaces/dashes normalised to
+    underscores, then renamed to the canonical column names via
+    COLUMN_ALIASES[kind]. For observations, a missing `datetime` is
+    synthesised from `date` + `time` columns when present.
+    """
+    return _read_table(path, required, kind)[0]
 
 
 def _col_tokens(name) -> list[str]:
@@ -510,7 +521,38 @@ def _pick_report(d: Path, meta: dict) -> Path:
     return best[0]
 
 
-def _store_rows(run: str, kind: str, file: str, sha: str, rows: list[dict]) -> list[str]:
+def _finite_float(value) -> float | None:
+    try:
+        x = float(str(value or "").strip())
+        return x if math.isfinite(x) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _coordinate_ingestion(file: str, row_no: int, row: dict,
+                          sources: dict) -> dict:
+    """Transparent per-observation coordinate parse record for the audit trail."""
+    lat_raw = (row.get("lat") or "").strip()
+    lon_raw = (row.get("lon") or "").strip()
+    unc_raw = (row.get("uncertainty_m") or "").strip()
+    lat, lon, unc = (_finite_float(lat_raw), _finite_float(lon_raw),
+                     _finite_float(unc_raw))
+    valid = lat is not None and lon is not None \
+        and -90 <= lat <= 90 and -180 <= lon <= 180
+    return {
+        "source_file": file, "source_row": row_no,
+        "source_columns": {k: sources[k] for k in
+                           ("lat", "lon", "uncertainty_m") if sources.get(k)},
+        "latitude_raw": lat_raw or None, "longitude_raw": lon_raw or None,
+        "uncertainty_m_raw": unc_raw or None,
+        "latitude": lat, "longitude": lon, "uncertainty_m": unc,
+        "coordinate_status": "valid" if valid else "invalid_or_missing",
+        "uncertainty_status": "recorded" if unc is not None else "missing",
+    }
+
+
+def _store_rows(run: str, kind: str, file: str, sha: str, rows: list[dict],
+                column_sources: dict | None = None) -> list[str]:
     """Store each CSV row under its own namespace; preserve and flag duplicate IDs.
 
     `source_id` always holds the ORIGINAL identifier from the file (empty when
@@ -518,6 +560,7 @@ def _store_rows(run: str, kind: str, file: str, sha: str, rows: list[dict]) -> l
     synthesised so integrity checks can flag the missing original ID.
     """
     used, warnings = set(), []
+    column_sources = column_sources or {}
     for n, row in enumerate(rows, start=2):  # row 1 is the header
         source_id = (row.get("id") or "").strip()
         internal = source_id or f"{kind}-{n}"
@@ -526,11 +569,15 @@ def _store_rows(run: str, kind: str, file: str, sha: str, rows: list[dict]) -> l
             internal = f"{internal}~{n}"
             warnings.append(f"{file} row {n}: duplicate id {source_id!r} kept as {internal}")
         used.add(internal)
-        store.put(run, kind, internal, {
+        body = {
             **row, "id": internal, "source_id": source_id,
             "generated_id": not bool(source_id), "duplicate_id": duplicate,
             "kind": kind, "source_file": file, "source_row": n,
-            "file_sha256": sha})
+            "file_sha256": sha}
+        if kind == "observation":
+            body["coordinate_ingestion"] = _coordinate_ingestion(
+                file, n, row, column_sources)
+        store.put(run, kind, internal, body)
     return warnings
 
 
@@ -578,6 +625,8 @@ def ingest(run: str, name: str) -> dict:
         sha = _sha256(p)
         files[rel] = {"sha256": sha, "bytes": p.stat().st_size,
                       "type": p.suffix.lower() or mimetypes.guess_type(rel)[0] or "file"}
+    manifest_sha = hashlib.sha256(json.dumps(
+        files, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
     # Report -> page/block evidence
     report = _pick_report(d, meta)
@@ -595,8 +644,9 @@ def ingest(run: str, name: str) -> dict:
     for kind, file, cols in (("observation", "observations.csv", OBS_REQUIRED),
                              ("survey", "surveys.csv", SURVEY_REQUIRED)):
         sha = files[file]["sha256"]
-        warnings += _store_rows(run, kind, file, sha,
-                                read_table(d / file, cols, kind))
+        rows, column_sources = _read_table(d / file, cols, kind)
+        warnings += _store_rows(run, kind, file, sha, rows,
+                                column_sources=column_sources)
 
     # Optional weather evidence (weather.csv, survey_weather.csv, ...). Rows
     # are stored as citable WX records, then joined onto the survey visits.
@@ -655,12 +705,18 @@ def ingest(run: str, name: str) -> dict:
                             if p.is_file() and not p.is_symlink()) if photos_dir.is_dir() else []
 
     meta["files"] = files
+    meta["evidence_manifest_sha256"] = manifest_sha
     meta["ingest_warnings"] = warnings
     store.put(run, "meta", "project", {**meta, "folder": name.strip()})
     store.put(run, "meta", "geo", geo)
+    store.put(run, "meta", "evidence_manifest",
+              {"algorithm": "sha256", "files": files,
+               "manifest_sha256": manifest_sha,
+               "recorded_at": datetime.now(timezone.utc).isoformat()})
     store.put(run, "meta", "ingestion",
               {"files": len(files), "pages": len(pages), "warnings": warnings,
-               "report_readable": meta["report_readable"]})
+               "report_readable": meta["report_readable"],
+               "evidence_manifest_sha256": manifest_sha})
     return meta
 
 

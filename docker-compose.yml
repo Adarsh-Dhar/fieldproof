@@ -10,11 +10,18 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.backend
+      args:
+        FIELDPROOF_VERSION: ${FIELDPROOF_VERSION:-2.2.0}
+        FIELDPROOF_BUILD_SHA: ${GIT_SHA:-unknown}
+        FIELDPROOF_BUILD_TIME: ${BUILD_TIME:-}
     image: fieldproof-api
     env_file: .env
     environment:
       FIELDPROOF_PROJECTS: /data/projects
       FIELDPROOF_OUTPUT: /data/runs
+      FIELDPROOF_VERSION: ${FIELDPROOF_VERSION:-2.2.0}
+      FIELDPROOF_BUILD_SHA: ${GIT_SHA:-unknown}
+      FIELDPROOF_BUILD_TIME: ${BUILD_TIME:-}
       # Only the nginx frontend origin may call the API from a browser.
       # Set FIELDPROOF_CORS in .env to your deployment domain(s).
       FIELDPROOF_CORS: ${FIELDPROOF_CORS:-http://localhost:8080}
