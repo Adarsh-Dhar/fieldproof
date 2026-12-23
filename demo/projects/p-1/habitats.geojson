@@ -1,0 +1,141 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -1.50095,
+              52.00005
+            ],
+            [
+              -1.50055,
+              52.00005
+            ],
+            [
+              -1.50055,
+              52.00042
+            ],
+            [
+              -1.50095,
+              52.00042
+            ],
+            [
+              -1.50095,
+              52.00005
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "habitat_id": "HAB-1",
+        "habitat": "Species-poor grassland"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -1.50045,
+              52.00058
+            ],
+            [
+              -1.50005,
+              52.00058
+            ],
+            [
+              -1.50005,
+              52.00095
+            ],
+            [
+              -1.50045,
+              52.00095
+            ],
+            [
+              -1.50045,
+              52.00058
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "habitat_id": "HAB-2",
+        "habitat": "Broadleaved woodland"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -1.49995,
+              52.00008
+            ],
+            [
+              -1.4996,
+              52.00008
+            ],
+            [
+              -1.4996,
+              52.0004
+            ],
+            [
+              -1.49995,
+              52.0004
+            ],
+            [
+              -1.49995,
+              52.00008
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "habitat_id": "HAB-3",
+        "habitat": "Pond and marginal vegetation"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -1.5003,
+              52.0001
+            ],
+            [
+              -1.50005,
+              52.0001
+            ],
+            [
+              -1.50005,
+              52.00032
+            ],
+            [
+              -1.5003,
+              52.00032
+            ],
+            [
+              -1.5003,
+              52.0001
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "habitat_id": "HAB-4",
+        "habitat": "Tall ruderal vegetation"
+      }
+    }
+  ]
+}

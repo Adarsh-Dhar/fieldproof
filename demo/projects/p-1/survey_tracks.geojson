@@ -1,0 +1,30 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -1.5009,
+            52.0002
+          ],
+          [
+            -1.50068,
+            52.00043
+          ],
+          [
+            -1.5005,
+            52.00048
+          ]
+        ]
+      },
+      "properties": {
+        "track_id": "TRACK-1",
+        "survey_id": "SV-1",
+        "name": "Recorded partial track"
+      }
+    }
+  ]
+}

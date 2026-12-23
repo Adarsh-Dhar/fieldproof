@@ -1,0 +1,5 @@
+observation_id,survey_id,date,time,taxon,common_name,activity,location_name,latitude,longitude,uncertainty_m,method,evidence_reference,notes
+OBS-1,SV-1,2026-12-12,16:42,Pipistrellus pipistrellus,Common pipistrelle,commuting,North hedgerow,52.00035,-1.50025,10,Visual/acoustic field note,DOC-p1,Synthetic observation; no species identification is asserted as real.
+OBS-2,SV-1,2026-12-12,16:51,Pipistrellus pipistrellus,Common pipistrelle,foraging,Pond edge,52.0001,-1.5001,10,Detector note,DOC-p1,Synthetic observation.
+OBS-3,SV-99,2026-12-12,17:02,Plecotus auritus,Brown long-eared bat,possible pass,West woodland edge,52.00015,-1.50045,10,Acoustic record,DOC-p2,Deliberate defect: references unknown survey SV-99.
+OBS-4,SV-2,2026-12-18,17:03,Pipistrellus pipistrellus,Common pipistrelle,commuting,South boundary,52.00025,-1.5002,10,Detector note,DOC-p2,Synthetic observation.

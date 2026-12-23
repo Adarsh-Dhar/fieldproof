@@ -168,3 +168,52 @@ Regression tests added (5, in `tests/test_audit_repairs.py`):
   intentionally preserved.
 - The deployment was smoke-tested locally via Docker Compose only; no
   production host deployment has been performed.
+
+## 8. Weather-conditions repair + Willowmere (p-1) verification (2026-12-23)
+
+Follow-up to a second external review. One code bug was found: a tidy
+weather CSV column named `conditions` (e.g. `survey_id,datetime,temp_c,
+wind_beaufort,conditions`) was classified as a *note* alias, so values like
+`dry` / `light shower` never reached `weather_{phase}_conditions_desc` and
+SV-1 could still draw an incomplete-weather finding.
+
+### Fix
+
+- `fieldproof/ingest.py`: removed `conditions` from `WEATHER_NOTE_ALIASES`;
+  added a `conditions` metric to `WEATHER_METRIC_ALIASES` and
+  `_weather_metric`, a `conditions_desc` slot to `WEATHER_FIELDS`, and a
+  verbatim qualitative branch in `_classify_weather` (never coerced to a
+  number).
+- `fieldproof/checks.py`: `conditions_desc` now counts as recorded
+  rainfall/conditions evidence in `timing()` and `methodology()`.
+- Regression test `test_weather_conditions_column_is_phase_weather`
+  (tests/test_audit_repairs.py) uses the exact CSV structure from the
+  review and asserts `weather_start/end_conditions_desc` are populated,
+  `weather_notes` stays empty, and phases are inferred from timestamps.
+
+### p-1 (Willowmere Meadow) evidence pack
+
+`demo/projects/p-1/` now contains the corrected synthetic evidence:
+OBS-1..OBS-4 all lie inside `site_boundary.geojson`, every observation has
+`uncertainty_m`, and OBS-3 retains its intentional `SV-99` dangling
+reference. A fresh ingest produced zero warnings; weather rows merged onto
+the correct SV-1 start/end and SV-2 start phases.
+
+### Verification on this machine
+
+| Check | Command | Result |
+|---|---|---|
+| Full regression suite | `.venv/bin/python -m pytest tests -x -q` | **74 passed**, 0 failed (~25s; was 53) |
+| Offline audit, p-1 | `cli.audit('p-1', offline=True)` | run `683ef096`, approved; all intentional defects detected (SV-99/OBS-99 dangling refs, 26-min-early walk start, SV-2 missing end weather); **no false incomplete-weather finding on SV-1** |
+| Live Gemini audit, p-1 | `cli.audit('p-1', offline=False, model='gemini-3.1-flash-lite')` | run `10df65c5`, approved, report written. All checks ran except `remediation` (returned no output under quota pressure → `not_run`, fallback actions still assigned). 3 claims / 3 verdicts (all `contradicted`) / 24 findings. Two transient 503/429 retries were absorbed by agent retry logic; no stage failed. Correct weather behaviour confirmed live: SV-1 has no missing-weather finding; SV-2 is flagged only for the undocumented *end* phase. |
+
+### Still pending
+
+- **Ecologist rulebook verification** — `rules.yaml` still carries
+  `verification_status: unverified`; every rule id referenced by
+  `checks.py` was confirmed present in the rulebook, but sign-off requires
+  a qualified ecologist.
+- `remediation` returned no output in the live p-1 audit (free-tier
+  503/429 pressure during the run) so its status is `not_run`; every
+  finding still received a fallback `expert_review` action. The
+  closing-test verification path is covered by unit tests only.

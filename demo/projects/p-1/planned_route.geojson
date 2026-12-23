@@ -1,0 +1,37 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -1.5009,
+            52.0002
+          ],
+          [
+            -1.50065,
+            52.00045
+          ],
+          [
+            -1.50035,
+            52.00065
+          ],
+          [
+            -1.5001,
+            52.00078
+          ],
+          [
+            -1.49972,
+            52.00075
+          ]
+        ]
+      },
+      "properties": {
+        "route_id": "PLAN-1",
+        "name": "Planned dusk transect"
+      }
+    }
+  ]
+}

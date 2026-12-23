@@ -1,0 +1,3 @@
+survey_id,date,start_time,end_time,surveyor,method,equipment,temperature_c,wind_beaufort,rain,weather_start,weather_end,notes
+SV-1,2026-12-12,16:20,17:05,Alex Morgan,Dusk transect,EchoMeter Touch 2 Pro,6,2,none,dry,dry,Synthetic winter visit. Start is deliberately earlier than the configured 30-minute-after-sunset guidance.
+SV-2,2026-12-18,16:45,17:30,Jamie Reed,Static detector deployment,,5,3,light shower,,,Deliberate omissions: equipment and start/end weather conditions not documented; acoustic analysis not described.

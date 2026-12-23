@@ -1,0 +1,25 @@
+FIELDPROOF SYNTHETIC TEST PACK
+Project: p-1
+Site: Willowmere Meadow (fictional)
+Location: synthetic geometry centred near 52.0000, -1.5000 (England)
+Jurisdiction: England
+Survey type: NBW
+Timezone: Europe/London
+As of: 2026-12-31
+Required season: winter
+Data classification: synthetic (set project classification to synthetic if editable)
+
+IMPORTANT: Entire dataset is invented for software testing. It is not real ecological evidence and must not be used for planning, compliance, species decisions or professional conclusions.
+
+Story: A fictional applicant proposes a small access track and drainage improvement beside a meadow containing grassland, woodland edge, pond margin and ruderal vegetation. Two fictional winter survey visits were logged. The pack intentionally includes missing references, incomplete methodology, a timing deviation and a route coverage discrepancy so FieldProof can test deterministic checks and claim auditing.
+
+Files:
+- ecological_survey_report.pdf
+- surveys.csv
+- observations.csv
+- weather.csv
+- site_boundary.geojson
+- habitats.geojson
+- planned_route.geojson
+- survey_tracks.geojson
+- photos/ (synthetic illustrations only)

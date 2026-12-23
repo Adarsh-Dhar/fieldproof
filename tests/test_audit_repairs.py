@@ -543,6 +543,39 @@ def test_weather_unrecognised_units_reported_transparently(projects):
                    for f in checks.timing(rid))
 
 
+def test_weather_conditions_column_is_phase_weather(projects):
+    """A `conditions` column is qualitative weather evidence bound to the
+    inferred start/end record — not a free-text note. Regression: values
+    like 'dry'/'light shower' must reach weather_{phase}_conditions_desc so
+    SV-1 is not flagged for incomplete weather."""
+    weather_csv = (
+        "survey_id,datetime,temp_c,wind_beaufort,conditions\n"
+        "SV-1,2026-12-12T16:20,6,B2,dry\n"
+        "SV-1,2026-12-12T17:05,6,B2,dry\n"
+        "SV-2,2026-12-18T16:45,5,B3,light shower\n")
+    rid = ingest_dir(projects,
+                     surveys=[_no_weather_survey("SV-1"),
+                              _no_weather_survey("SV-2")],
+                     extra_files={"weather.csv": weather_csv})
+    s1 = store.get(rid, "survey", "SV-1")
+    s2 = store.get(rid, "survey", "SV-2")
+    # conditions landed on the phase inferred from each row's timestamp
+    assert s1["weather_start_conditions_desc"] == "dry"
+    assert s1["weather_end_conditions_desc"] == "dry"
+    assert s1["weather_start_wind_beaufort"] == "B2"
+    assert s1["weather_start_temp_c"] == "6"
+    # and not duplicated into general notes
+    assert s1.get("weather_notes", "") == ""
+    # SV-2 has a single unphased row -> start only -> still incomplete
+    assert s2["weather_start_conditions_desc"] == "light shower"
+    assert s2.get("weather_end_conditions_desc", "") == ""
+    recorded = {f["subject"]: f for f in checks.timing(rid)
+                if f["rule"] == "NBW-WEATHER-RECORDED"}
+    assert "SV-1" not in recorded  # fully documented at both endpoints
+    assert recorded["SV-2"]["status"] == "review_required"
+    assert "both the start and end" in recorded["SV-2"]["message"]
+
+
 def test_verdict_finding_ids_expand_to_underlying_evidence(projects):
     """A verdict may cite an F-* id; it resolves to the finding's evidence."""
     from fieldproof import workflow

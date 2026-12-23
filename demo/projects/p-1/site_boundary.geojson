@@ -1,0 +1,40 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -1.501,
+              52.0
+            ],
+            [
+              -1.5,
+              52.0
+            ],
+            [
+              -1.5,
+              52.001
+            ],
+            [
+              -1.501,
+              52.001
+            ],
+            [
+              -1.501,
+              52.0
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "feature_id": "SITE-BOUNDARY",
+        "name": "Willowmere Meadow survey boundary",
+        "source": "Synthetic test geometry"
+      }
+    }
+  ]
+}

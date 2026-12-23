@@ -1,0 +1,4 @@
+survey_id,recorded_at,temperature_c,wind_beaufort,rain,source
+SV-1,2026-12-12T16:20:00,6,2,none,Synthetic field sheet
+SV-1,2026-12-12T17:05:00,6,2,none,Synthetic field sheet
+SV-2,2026-12-18T16:45:00,5,3,light shower,Synthetic field sheet

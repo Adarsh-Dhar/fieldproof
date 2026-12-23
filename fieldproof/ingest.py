@@ -105,8 +105,7 @@ WEATHER_PHASE_ALIASES = ("phase", "period", "stage", "measurement",
 WEATHER_TIME_ALIASES = ("datetime", "timestamp", "observed_at",
                         "observation_datetime", "date_time", "recorded_at",
                         "measured_at", "recorded_on")
-WEATHER_NOTE_ALIASES = ("notes", "note", "weather_notes", "conditions",
-                        "conditions_notes")
+WEATHER_NOTE_ALIASES = ("notes", "note", "weather_notes", "conditions_notes")
 WEATHER_METRIC_ALIASES = {
     "temp_c": ("temp_c", "temperature_c", "air_temp_c", "air_temperature_c",
                "temp", "temperature"),
@@ -114,6 +113,10 @@ WEATHER_METRIC_ALIASES = {
                 "wind_speed_m_s"),
     "rain_mm": ("rain_mm", "rainfall_mm", "precipitation_mm", "precip_mm",
                 "rain", "precipitation"),
+    # General qualitative conditions ("dry", "light shower", "overcast") are
+    # weather evidence, not free-text notes: they belong to a start/end phase.
+    "conditions": ("conditions", "condition", "weather_conditions",
+                   "weather_condition"),
 }
 
 
@@ -213,7 +216,7 @@ def _col_tokens(name) -> list[str]:
 # "documented qualitatively" from "not recorded" without ever converting a
 # Beaufort force or a condition word into an invented number.
 WEATHER_FIELDS = ("temp_c", "temp_desc", "wind_ms", "wind_beaufort",
-                  "wind_desc", "rain_mm", "rain_desc")
+                  "wind_desc", "rain_mm", "rain_desc", "conditions_desc")
 
 _NUM_RE = re.compile(r"^[+-]?\d+(?:\.\d+)?$")
 _BEAUFORT_RE = re.compile(
@@ -230,6 +233,9 @@ def _weather_metric(col) -> str:
         return "wind_ms"
     if {"rain", "rainfall", "precip", "precipitation"} & set(toks):
         return "rain_mm"
+    if {"condition", "conditions"} & set(toks) \
+            and not {"note", "notes"} & set(toks):
+        return "conditions"
     return ""
 
 
@@ -282,6 +288,10 @@ def _classify_weather(metric: str, unit: str, raw, out: dict) -> None:
             out["rain_mm"] = v
         else:
             out["rain_desc"] = v
+    elif metric == "conditions":
+        # Qualitative only: a conditions column never yields a number, so it
+        # is always preserved verbatim as a description.
+        out["conditions_desc"] = v
 
 
 def _weather_phase(col) -> str:

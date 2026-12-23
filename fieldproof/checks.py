@@ -512,12 +512,14 @@ def timing(run: str) -> list[dict]:
             wind = number(e.get(p + "wind_ms"))
             rain = number(e.get(p + "rain_mm"))
             desc = {k: (e.get(p + k) or "").strip() for k in
-                    ("temp_desc", "wind_beaufort", "wind_desc", "rain_desc")}
+                    ("temp_desc", "wind_beaufort", "wind_desc", "rain_desc",
+                     "conditions_desc")}
             aspects = {
                 "temperature": temp is not None or bool(desc["temp_desc"]),
                 "wind": wind is not None or bool(desc["wind_beaufort"]
                                               or desc["wind_desc"]),
-                "rainfall/conditions": rain is not None or bool(desc["rain_desc"]),
+                "rainfall/conditions": rain is not None
+                    or bool(desc["rain_desc"] or desc["conditions_desc"]),
             }
             endpoints[phase] = {"temp": temp, "wind": wind, "rain": rain,
                                 "desc": desc, "aspects": aspects,
@@ -568,12 +570,14 @@ def timing(run: str) -> list[dict]:
                         unassessed.append(
                             f"{label} wind ({wind_desc}, qualitative — "
                             "m/s threshold not assessed)")
+                    rain_qual = ep["desc"]["rain_desc"] \
+                        or ep["desc"]["conditions_desc"]
                     if ep["rain"] is not None:
                         if ep["rain"] > w.get("review_rain_mm", 0.5):
                             breaches.append(f"{label} rain {ep['rain']:g} mm/h")
-                    elif ep["desc"]["rain_desc"]:
+                    elif rain_qual:
                         unassessed.append(
-                            f"{label} rainfall ({ep['desc']['rain_desc']}, "
+                            f"{label} rainfall/conditions ({rain_qual}, "
                             "qualitative — mm threshold not assessed)")
                 if breaches or unassessed:
                     parts = []
@@ -704,7 +708,8 @@ def methodology(run: str) -> list[dict]:
     # notes all count as recorded weather evidence.
     weather_keys = [f"weather_{p}_{m}" for p in ("start", "end")
                     for m in ("temp_c", "temp_desc", "wind_ms", "wind_beaufort",
-                              "wind_desc", "rain_mm", "rain_desc")]
+                              "wind_desc", "rain_mm", "rain_desc",
+                              "conditions_desc")]
     weather_recorded = any((e.get(k) or "").strip() for e in events
                            for k in weather_keys) \
         or any((e.get("weather_notes") or "").strip() for e in events) \
