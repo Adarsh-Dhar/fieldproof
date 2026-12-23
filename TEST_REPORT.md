@@ -204,8 +204,8 @@ the correct SV-1 start/end and SV-2 start phases.
 | Check | Command | Result |
 |---|---|---|
 | Full regression suite | `.venv/bin/python -m pytest tests -x -q` | **74 passed**, 0 failed (~25s; was 53) |
-| Offline audit, p-1 | `cli.audit('p-1', offline=True)` | run `683ef096`, approved; all intentional defects detected (SV-99/OBS-99 dangling refs, 26-min-early walk start, SV-2 missing end weather); **no false incomplete-weather finding on SV-1** |
-| Live Gemini audit, p-1 | `cli.audit('p-1', offline=False, model='gemini-3.1-flash-lite')` | run `10df65c5`, approved, report written. All checks ran except `remediation` (returned no output under quota pressure → `not_run`, fallback actions still assigned). 3 claims / 3 verdicts (all `contradicted`) / 24 findings. Two transient 503/429 retries were absorbed by agent retry logic; no stage failed. Correct weather behaviour confirmed live: SV-1 has no missing-weather finding; SV-2 is flagged only for the undocumented *end* phase. |
+| Offline audit, p-1 | `cli.audit('p-1', offline=True)` | run `1b5ce6d0`, approved; all intentional defects detected (SV-99/OBS-99 dangling refs, 26-min-early walk start, SV-2 missing end weather); **no false incomplete-weather finding on SV-1** |
+| Live Gemini audit, p-1 | `cli.audit('p-1', offline=False, model='gemini-3.1-flash-lite')` | run `83def7a8`, approved, **all stages ran including remediation** (earlier run `10df65c5` had remediation `not_run` after 429 quota exhaustion; rerun completed cleanly). Correct weather behaviour confirmed live: SV-1 has no missing-weather finding; SV-2 is flagged only for the undocumented *end* phase. |
 
 ### Still pending
 
