@@ -192,6 +192,7 @@ def build(run: str) -> str:
         approval.get("decision"), "DRAFT: awaiting human review")
     lines = [f"# FieldProof evidence audit: {project.get('name', run)}", "",
              f"**Status:** {status}", f"Run `{run}`",
+             f"**Execution mode:** {'offline — scripted placeholders, not AI judgement' if offline else 'live'}",
              f"Generated: {datetime.now(timezone.utc).isoformat(timespec='seconds')}", ""]
     if incomplete:
         lines += ["> **INCOMPLETE AUDIT** — these stages did not finish cleanly: "

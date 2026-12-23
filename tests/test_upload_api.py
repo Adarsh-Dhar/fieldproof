@@ -119,3 +119,31 @@ def test_duplicate_and_delete_flow(client):
     r = client.request("DELETE", "/projects/p1/files",
                        json={"path": "../escape.txt", "confirm": True})
     assert r.status_code in (400, 404)
+
+
+def test_update_project_metadata(client):
+    before = client.get("/projects/p1").json()
+    assert before["name"] == "p1"
+
+    body = {**before, "name": "Renamed site", "lat": 51.5, "lon": -0.1,
+            "as_of": "2026-06-30", "required_seasons": ["summer"],
+            "data_classification": "real"}
+    r = client.put("/projects/p1", json=body)
+    assert r.status_code == 200, r.text
+    after = client.get("/projects/p1").json()
+    assert after["name"] == "Renamed site"
+    assert after["lat"] == 51.5 and after["required_seasons"] == ["summer"]
+
+    # validators still apply
+    r = client.put("/projects/p1", json={**after, "jurisdiction": "Scotland"})
+    assert r.status_code == 422
+    r = client.put("/projects/p1", json={**after, "required_seasons": ["monsoon"]})
+    assert r.status_code == 422
+    # unknown project and folder-name immutability
+    assert client.put("/projects/nope", json=body).status_code == 404
+    assert client.get("/projects").json() == ["p1"]
+
+    # change is audit-trailed
+    audits = api.store.all_("fileops:p1", "file_audit")
+    upd = [v for v in audits.values() if v["action"] == "update_metadata"]
+    assert upd and upd[0]["before"]["name"] == "p1"

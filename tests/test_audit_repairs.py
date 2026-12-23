@@ -220,9 +220,17 @@ def test_timing_early_walk_and_justification(projects):
 def test_weather_missing_and_suboptimal(projects):
     rid = ingest_dir(projects, surveys=[base_survey(
         weather_start_temp_c="", weather_start_wind_ms="", weather_start_rain_mm="",
-        weather_end_temp_c="", weather_end_wind_ms="", weather_end_rain_mm="")])
+        weather_end_temp_c="", weather_end_wind_ms="", weather_end_rain_mm="",
+        weather_notes="")])
     out = {f["rule"]: f["status"] for f in checks.timing(rid)}
     assert out["NBW-WEATHER-RECORDED"] == "not_recorded"
+
+    # notes alone document weather qualitatively: a review, not "not recorded"
+    rid = ingest_dir(projects, surveys=[base_survey(
+        weather_start_temp_c="", weather_start_wind_ms="", weather_start_rain_mm="",
+        weather_end_temp_c="", weather_end_wind_ms="", weather_end_rain_mm="")])
+    out = {f["rule"]: f["status"] for f in checks.timing(rid)}
+    assert out["NBW-WEATHER-RECORDED"] == "review_required"
 
     rid = ingest_dir(projects, surveys=[base_survey(
         weather_start_temp_c="6", weather_start_wind_ms="9", weather_start_rain_mm="2")])
@@ -436,6 +444,103 @@ def test_weather_csv_joined_to_survey_visits(projects):
     assert weather["SV-2"]["status"] == "review_required"
     assert "both the start and end" in weather["SV-2"]["message"]
     assert store.lookup(rid, "WX-1")["kind"] == "weather"
+
+
+def _no_weather_survey(sid, **kw):
+    row = base_survey(id=sid, **kw)
+    for k in list(row):
+        if k.startswith("weather_"):
+            row[k] = ""
+    return row
+
+
+def test_weather_qualitative_beaufort_counts_as_documented(projects):
+    """Beaufort wind + condition words are documentation, not missing data."""
+    weather_csv = (
+        "survey_id,phase,temp_c,wind_beaufort,rain,notes\n"
+        "SV-1,start,6,B2,none,dry\n"
+        "SV-1,end,6,B2,none,dry\n"
+        "SV-2,start,5,B3,light shower,showery\n")
+    rid = ingest_dir(projects,
+                     surveys=[_no_weather_survey("SV-1"),
+                              _no_weather_survey("SV-2")],
+                     extra_files={"weather.csv": weather_csv})
+    s1 = store.get(rid, "survey", "SV-1")
+    # raw qualitative values preserved, never converted to m/s or mm
+    assert s1["weather_start_wind_beaufort"] == "B2"
+    assert s1["weather_start_wind_ms"] == ""
+    assert s1["weather_start_rain_desc"] == "none"
+    assert s1["weather_start_rain_mm"] == ""
+    recorded = {f["subject"]: f for f in checks.timing(rid)
+                if f["rule"] == "NBW-WEATHER-RECORDED"}
+    assert "SV-1" not in recorded  # no false missing-weather finding
+    # SV-2 has only a start record -> still incomplete
+    assert recorded["SV-2"]["status"] == "review_required"
+    assert "both the start and end" in recorded["SV-2"]["message"]
+    # SV-1: low temp breaches AND qualitative wind/rain can't be assessed
+    cond = [f for f in checks.timing(rid)
+            if f["rule"] == "NBW-WEATHER-CONDITIONS" and f["subject"] == "SV-1"]
+    assert cond and cond[0]["status"] == "review_required"
+    assert "temp 6 C" in cond[0]["message"]
+    assert "qualitative" in cond[0]["message"]
+
+
+def test_weather_fully_qualitative_both_endpoints(projects):
+    """Both endpoints documented only in words -> conditions review, not
+    a missing-weather finding and never an invented numeric value."""
+    weather_csv = (
+        "survey_id,phase,temp_c,wind,rain\n"
+        "SV-1,start,12,light air,dry\n"
+        "SV-1,end,12,light air,dry\n")
+    rid = ingest_dir(projects, surveys=[_no_weather_survey("SV-1")],
+                     extra_files={"weather.csv": weather_csv})
+    s1 = store.get(rid, "survey", "SV-1")
+    # a bare 'wind' column has no declared unit: kept as description, not m/s
+    assert s1["weather_start_wind_ms"] == ""
+    assert s1["weather_start_wind_desc"] == "light air"
+    assert s1["weather_start_rain_desc"] == "dry"
+    recorded = [f for f in checks.timing(rid)
+                if f["rule"] == "NBW-WEATHER-RECORDED"]
+    assert recorded == []
+    cond = [f for f in checks.timing(rid)
+            if f["rule"] == "NBW-WEATHER-CONDITIONS"]
+    assert cond and "could not be assessed" in cond[0]["message"]
+
+
+def test_weather_partially_documented_endpoints(projects):
+    """Temperature at both ends but no wind/rain -> partial, distinct gap."""
+    weather_csv = (
+        "survey_id,phase,temp_c\n"
+        "SV-1,start,12\n"
+        "SV-1,end,11\n")
+    rid = ingest_dir(projects, surveys=[_no_weather_survey("SV-1")],
+                     extra_files={"weather.csv": weather_csv})
+    rec = [f for f in checks.timing(rid) if f["rule"] == "NBW-WEATHER-RECORDED"]
+    assert len(rec) == 1 and rec[0]["status"] == "review_required"
+    assert "partially" in rec[0]["message"] or "missing" in rec[0]["message"]
+
+
+def test_weather_unrecognised_units_reported_transparently(projects):
+    """Malformed weather values are preserved verbatim and flagged, never
+    silently treated as zero or as a numeric measurement."""
+    weather_csv = (
+        "survey_id,phase,temp_c,wind_ms,rain_mm\n"
+        "SV-1,start,hot,calm,wet\n"
+        "SV-1,end,12,3,0\n")
+    rid = ingest_dir(projects, surveys=[_no_weather_survey("SV-1")],
+                     extra_files={"weather.csv": weather_csv})
+    s1 = store.get(rid, "survey", "SV-1")
+    assert s1["weather_start_temp_desc"] == "hot"
+    assert s1["weather_start_temp_c"] == ""
+    assert s1["weather_start_wind_ms"] == ""  # 'calm' is not m/s
+    assert s1["weather_start_wind_desc"] == "calm"
+    assert s1["weather_start_rain_desc"] == "wet"
+    cond = [f for f in checks.timing(rid)
+            if f["rule"] == "NBW-WEATHER-CONDITIONS"]
+    assert cond and "could not be assessed" in cond[0]["message"]
+    # the valid end record is still used: no missing-weather finding
+    assert not any(f["rule"] == "NBW-WEATHER-RECORDED"
+                   for f in checks.timing(rid))
 
 
 def test_verdict_finding_ids_expand_to_underlying_evidence(projects):
@@ -872,3 +977,58 @@ def test_closing_test_without_description_never_resolves(projects):
     diff = report_mod.compare("newN", "pc")
     assert "walk too early" in diff["requires_review"]
     assert store.get("newN", "close_test", "F-c")["result"] == "not_run"
+
+
+# --------------------------------------------------------- offline mode ----
+
+def test_offline_run_is_marked_and_report_warns(projects, tmp_path,
+                                              monkeypatch):
+    """An offline audit is labelled in run metadata and its report, and the
+    scripted OfflineModel — never Gemini — drives every agent."""
+    import threading
+    from demo import make_demo
+    from fieldproof import agents, report as report_mod
+    monkeypatch.setattr(config, "PROJECTS", tmp_path / "projects")
+    monkeypatch.setattr(config, "OUTPUT", tmp_path / "runs")
+    monkeypatch.setattr(make_demo, "ROOT", tmp_path / "projects")
+    make_demo.make("clean", False)
+    seen = {}
+    real_build = agents.build
+
+    def spy(model=None):
+        seen["model"] = model
+        return real_build(model)
+
+    monkeypatch.setattr(agents, "build", spy)
+    out = asyncio.run(cli.audit(
+        "clean", offline=True,
+        decide=lambda m: {"decision": "approve", "reviewer": "t",
+                          "acknowledge": True}))
+    rid = out["run_id"]
+    assert store.get(rid, "meta", "offline") is True
+    assert isinstance(seen["model"], OfflineModel)
+    text = Path(report_mod.build(rid)).read_text()
+    assert "OFFLINE MODE" in text
+    assert "offline — scripted placeholders" in text
+
+
+def test_api_persists_offline_mode_for_resume(projects):
+    """The job record must carry `offline` so a resumed audit keeps the
+    scripted model instead of silently switching to live Gemini."""
+    import threading
+    from fieldproof import api
+    write_project(projects)
+    job = {"project": "p", "internal": None, "done": threading.Event(),
+           "result": None, "error": None, "approval_wait": threading.Event(),
+           "reply": None, "model": None, "offline": True, "pause": None,
+           "approval_message": None}
+    api._JOBS["offtest"] = job
+    try:
+        api._persist("offtest", "starting")
+        rec = store.jobs()["offtest"]
+        assert rec["offline"] is True and rec["mode"] == "offline"
+        # run_status surfaces the mode before ingestion produces a run
+        st = api.run_status("offtest")
+        assert st["offline"] is True
+    finally:
+        api._JOBS.pop("offtest", None)

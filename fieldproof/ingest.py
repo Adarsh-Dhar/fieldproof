@@ -7,6 +7,7 @@ namespaces so a reused ID in one file cannot overwrite the other.
 """
 import hashlib
 import json
+import math
 import mimetypes
 import re
 from datetime import datetime
@@ -63,6 +64,30 @@ COLUMN_ALIASES = {
             "weather_end_rain_mm", "weather_end_rainfall_mm",
             "weather_end_precipitation_mm", "end_rain_mm",
             "end_rainfall_mm", "end_precipitation_mm"),
+        "weather_start_temp_desc": (
+            "weather_start_temp_desc", "weather_start_temp_note",
+            "start_temp_desc"),
+        "weather_start_wind_beaufort": (
+            "weather_start_wind_beaufort", "weather_start_beaufort",
+            "start_wind_beaufort", "start_beaufort"),
+        "weather_start_wind_desc": (
+            "weather_start_wind_desc", "weather_start_wind_note",
+            "start_wind_desc", "start_wind_condition"),
+        "weather_start_rain_desc": (
+            "weather_start_rain_desc", "weather_start_rain_note",
+            "start_rain_desc", "start_rain_condition"),
+        "weather_end_temp_desc": (
+            "weather_end_temp_desc", "weather_end_temp_note",
+            "end_temp_desc"),
+        "weather_end_wind_beaufort": (
+            "weather_end_wind_beaufort", "weather_end_beaufort",
+            "end_wind_beaufort", "end_beaufort"),
+        "weather_end_wind_desc": (
+            "weather_end_wind_desc", "weather_end_wind_note",
+            "end_wind_desc", "end_wind_condition"),
+        "weather_end_rain_desc": (
+            "weather_end_rain_desc", "weather_end_rain_note",
+            "end_rain_desc", "end_rain_condition"),
         "weather_notes": ("weather_notes", "weather_note", "conditions_notes"),
     },
 }
@@ -78,7 +103,8 @@ WEATHER_PHASE_ALIASES = ("phase", "period", "stage", "measurement",
                          "record_type", "timepoint", "when", "survey_phase",
                          "part")
 WEATHER_TIME_ALIASES = ("datetime", "timestamp", "observed_at",
-                        "observation_datetime", "date_time")
+                        "observation_datetime", "date_time", "recorded_at",
+                        "measured_at", "recorded_on")
 WEATHER_NOTE_ALIASES = ("notes", "note", "weather_notes", "conditions",
                         "conditions_notes")
 WEATHER_METRIC_ALIASES = {
@@ -181,6 +207,21 @@ def _col_tokens(name) -> list[str]:
     return [t for t in re.split(r"[^a-z0-9]+", str(name).lower()) if t]
 
 
+# Canonical per-phase weather value slots. Numeric measurements keep their
+# unit-specific field (temp_c, wind_ms, rain_mm); qualitative records are kept
+# verbatim in the *_desc / wind_beaufort fields so checks can distinguish
+# "documented qualitatively" from "not recorded" without ever converting a
+# Beaufort force or a condition word into an invented number.
+WEATHER_FIELDS = ("temp_c", "temp_desc", "wind_ms", "wind_beaufort",
+                  "wind_desc", "rain_mm", "rain_desc")
+
+_NUM_RE = re.compile(r"^[+-]?\d+(?:\.\d+)?$")
+_BEAUFORT_RE = re.compile(
+    r"^\s*(?:(b|beaufort|force)\s*)?0*(\d{1,2})\s*(bft|beaufort)?\s*$", re.I)
+_WIND_MS_RE = re.compile(
+    r"^([+-]?\d+(?:\.\d+)?)\s*(m/s|ms|metres?\s*/\s*s|meters?\s*/\s*s)?$", re.I)
+
+
 def _weather_metric(col) -> str:
     toks = _col_tokens(col)
     if {"temp", "temperature", "celsius"} & set(toks):
@@ -190,6 +231,57 @@ def _weather_metric(col) -> str:
     if {"rain", "rainfall", "precip", "precipitation"} & set(toks):
         return "rain_mm"
     return ""
+
+
+def _weather_unit(col) -> str:
+    """Declared unit of a weather column: 'ms', 'beaufort' or '' (unknown)."""
+    toks = set(_col_tokens(col))
+    if toks & {"beaufort", "bft", "force"}:
+        return "beaufort"
+    if toks & {"ms", "mps"} or "m/s" in str(col).lower():
+        return "ms"
+    return ""
+
+
+def _is_beaufort(value: str, unit: str) -> bool:
+    m = _BEAUFORT_RE.match(value)
+    return bool(m) and 0 <= int(m.group(2)) <= 12 and \
+        (m.group(1) or m.group(3) or unit == "beaufort")
+
+
+def _classify_weather(metric: str, unit: str, raw, out: dict) -> None:
+    """Sort one raw weather cell into its canonical slot.
+
+    Only values that are genuinely numeric in the declared unit land in the
+    numeric fields. Everything else is preserved verbatim as qualitative
+    evidence — never coerced, never treated as zero.
+    """
+    v = str(raw or "").strip()
+    if not v:
+        return
+    if metric == "temp_c":
+        try:
+            f = float(v)
+            if math.isfinite(f):
+                out["temp_c"] = v
+                return
+        except ValueError:
+            pass
+        out["temp_desc"] = v
+    elif metric == "wind_ms":
+        if _is_beaufort(v, unit):
+            out["wind_beaufort"] = v
+            return
+        m = _WIND_MS_RE.match(v)
+        if m and (m.group(2) or unit == "ms"):
+            out["wind_ms"] = m.group(1)
+        else:
+            out["wind_desc"] = v
+    elif metric == "rain_mm":
+        if _NUM_RE.match(v):
+            out["rain_mm"] = v
+        else:
+            out["rain_desc"] = v
 
 
 def _weather_phase(col) -> str:
@@ -247,49 +339,50 @@ def _read_weather_csv(path: Path) -> list[dict]:
     rows = df.to_dict("records")
     out = []
 
+    def base_rec(row: dict, n: int) -> dict:
+        return {"survey_id": (row.get(sid_col) or "").strip(), "phase": "",
+                "datetime": (row.get(time_col) or "").strip() if time_col else "",
+                "notes": (row.get(notes_col) or "").strip() if notes_col else "",
+                "source_row": n, **{k: "" for k in WEATHER_FIELDS}}
+
     wide = {}
     for ncol, orig in norm.items():
         phase, metric = _weather_phase(ncol), _weather_metric(ncol)
         if phase and metric:
-            wide[(phase, metric)] = orig
+            wide[(phase, metric)] = (orig, _weather_unit(ncol))
     if wide:
         for n, row in enumerate(rows, start=2):
             by_phase = {}
-            for (phase, metric), col in wide.items():
-                value = (row.get(col) or "").strip()
-                if value:
-                    by_phase.setdefault(phase, {})[metric] = value
+            for (phase, metric), (col, unit) in wide.items():
+                _classify_weather(metric, unit, row.get(col),
+                                  by_phase.setdefault(phase, {}))
             for phase, metrics in by_phase.items():
-                out.append({"survey_id": (row.get(sid_col) or "").strip(),
-                            "phase": phase, "temp_c": "", "wind_ms": "",
-                            "rain_mm": "", "datetime":
-                                (row.get(time_col) or "").strip() if time_col else "",
-                            "notes": (row.get(notes_col) or "").strip() if notes_col else "",
-                            "source_row": n, **metrics})
+                out.append({**base_rec(row, n), "phase": phase, **metrics})
         return out
 
     phase_col = _pick_col(norm, WEATHER_PHASE_ALIASES)
-    metric_cols = {}
+    metric_cols = []
+    seen_cols = set()
     for metric, aliases in WEATHER_METRIC_ALIASES.items():
-        col = _pick_col(norm, aliases) or next(
-            (orig for ncol, orig in norm.items()
-             if _weather_metric(ncol) == metric and not _weather_phase(ncol)), "")
-        if col:
-            metric_cols[metric] = col
+        col = _pick_col(norm, aliases)
+        if col and col not in seen_cols:
+            metric_cols.append((metric, col, _weather_unit(col)))
+            seen_cols.add(col)
+    # Additional unphased metric columns the alias list does not name
+    # (e.g. a Beaufort column sitting beside a numeric wind column).
+    for ncol, orig in norm.items():
+        metric = _weather_metric(ncol)
+        if metric and not _weather_phase(ncol) and orig not in seen_cols:
+            metric_cols.append((metric, orig, _weather_unit(ncol)))
+            seen_cols.add(orig)
     for n, row in enumerate(rows, start=2):
-        rec = {"survey_id": (row.get(sid_col) or "").strip(), "phase": "",
-               "temp_c": "", "wind_ms": "", "rain_mm": "", "datetime": "",
-               "notes": "", "source_row": n}
+        rec = base_rec(row, n)
         if phase_col:
             rec["phase"] = _phase_value(row.get(phase_col))
-        if time_col:
-            rec["datetime"] = (row.get(time_col) or "").strip()
-        if notes_col:
-            rec["notes"] = (row.get(notes_col) or "").strip()
-        for metric, col in metric_cols.items():
-            rec[metric] = (row.get(col) or "").strip()
-        if any(rec[k] for k in ("survey_id", "phase", "temp_c", "wind_ms",
-                                "rain_mm", "datetime", "notes")):
+        for metric, col, unit in metric_cols:
+            _classify_weather(metric, unit, row.get(col), rec)
+        if any(rec[k] for k in ("survey_id", "phase", "datetime", "notes")
+               + WEATHER_FIELDS):
             out.append(rec)
     return out
 
@@ -344,13 +437,13 @@ def _merge_weather(run: str, warnings: list) -> None:
         if sid is None:
             continue
         if phase not in ("start", "end"):
-            if any((w.get(m) or "").strip() for m in ("temp_c", "wind_ms", "rain_mm")):
+            if any((w.get(m) or "").strip() for m in WEATHER_FIELDS):
                 warnings.append(f"{w.get('source_file', 'weather.csv')} row "
                                 f"{w.get('source_row', '?')}: weather record {wid} "
                                 "has no start/end phase and was not merged")
             continue
         survey = surveys[sid]
-        for metric in ("temp_c", "wind_ms", "rain_mm"):
+        for metric in WEATHER_FIELDS:
             value = (w.get(metric) or "").strip()
             if not value:
                 continue

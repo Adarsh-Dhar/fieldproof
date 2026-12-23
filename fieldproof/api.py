@@ -283,7 +283,8 @@ def _persist(api_id: str, status: str, **extra) -> None:
     job = _JOBS.get(api_id) or {}
     rec = {"api_run_id": api_id, "project": job.get("project"),
            "status": status,
-           "mode": "offline" if job.get("offline") else "live"}
+           "mode": "offline" if job.get("offline") else "live",
+           "offline": bool(job.get("offline"))}
     rec.update(extra)
     store.put(api_id, "job", "job", rec)
 
@@ -310,6 +311,7 @@ def _snapshot(run: str) -> dict:
         "findings": len(store.all_(run, "finding")),
         "verdicts": {c: v["verdict"] for c, v in store.all_(run, "verdict").items()},
         "approval": store.get(run, "meta", "approval") or {"decision": "pending"},
+        "offline": bool(store.get(run, "meta", "offline")),
     }
 
 
@@ -499,6 +501,31 @@ def project_meta(project: str):
     if not meta_path.is_file():
         raise HTTPException(404, "project.json missing")
     return json.loads(meta_path.read_text())
+
+
+@app.put("/projects/{project}")
+def update_project(project: str, p: ProjectIn):
+    """Update project metadata (project.json).
+
+    The folder name is immutable — `name` here is the display name stored
+    inside project.json. Validation matches project creation, and an audit
+    record is appended so metadata changes are traceable.
+    """
+    d = _project_dir_or_404(project)
+    meta_path = d / "project.json"
+    if not meta_path.is_file():
+        raise HTTPException(404, "project.json missing")
+    before = json.loads(meta_path.read_text())
+    meta = {"name": p.name, "lat": p.lat, "lon": p.lon,
+            "jurisdiction": p.jurisdiction, "survey_type": p.survey_type,
+            "timezone": p.timezone, "as_of": p.as_of or "",
+            "required_seasons": p.required_seasons,
+            "data_classification": p.data_classification}
+    meta_path.write_text(json.dumps(meta, indent=2))
+    store.put(f"fileops:{project}", "file_audit", uuid.uuid4().hex,
+              {"action": "update_metadata", "before": before, "after": meta,
+               "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+    return meta
 
 
 @app.get("/projects/{project}/files")
@@ -764,10 +791,12 @@ def run_status(run_id: str):
         out = {"api_run_id": run_id, "project": job["project"],
                "finished": job["done"].is_set(), "error": job["error"],
                "awaiting_approval": job["approval_wait"].is_set() and job["reply"] is None,
-               "approval_message": job.get("approval_message")}
+               "approval_message": job.get("approval_message"),
+               "offline": bool(job.get("offline"))}
         if internal:
             out.update(_snapshot(internal))
             out["run_id"] = internal
+            out["offline"] = bool(job.get("offline")) or bool(out.get("offline"))
         return out
     persisted = store.jobs().get(run_id)
     if persisted:
@@ -778,10 +807,15 @@ def run_status(run_id: str):
                "job_status": status,
                "error": persisted.get("error"),
                "awaiting_approval": status == "awaiting_approval",
-               "approval_message": persisted.get("approval_message")}
+               "approval_message": persisted.get("approval_message"),
+               "offline": bool(persisted.get("offline"))
+                          or persisted.get("mode") == "offline"}
         if internal and store.get(internal, "meta", "project") is not None:
             out.update(_snapshot(internal))
             out["run_id"] = internal
+            out["offline"] = bool(persisted.get("offline")) \
+                or persisted.get("mode") == "offline" \
+                or bool(out.get("offline"))
         return out
     run = _resolve(run_id)
     return {"run_id": run, "finished": True, **_snapshot(run)}

@@ -84,6 +84,7 @@ export default function AuditExecution() {
           <p>
             finished: <strong>{String(status.finished)}</strong> ·
             awaiting approval: <strong>{String(!!status.awaiting_approval)}</strong> ·
+            mode: <strong>{status.offline ? "offline (scripted)" : "live"}</strong> ·
             claims: {status.claims ?? "—"} · findings: {status.findings ?? "—"}
           </p>
           {status.error && <p className="error">{status.error}</p>}

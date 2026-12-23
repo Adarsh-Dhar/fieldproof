@@ -101,6 +101,8 @@ export const api = {
   createProject: (p: ProjectIn) =>
     req("/projects", { method: "POST", body: JSON.stringify(p) }),
   projectMeta: (p: string) => req(`/projects/${p}`),
+  updateProject: (p: string, body: ProjectIn) =>
+    req(`/projects/${p}`, { method: "PUT", body: JSON.stringify(body) }),
   projectFiles: (p: string) => req<FileInfo[]>(`/projects/${p}/files`),
   projectRuns: (p: string) => req<RunRef[]>(`/projects/${p}/runs`),
   uploadFile: (p: string, file: File, path?: string,
@@ -171,6 +173,8 @@ export interface RunStatus {
   findings?: number;
   verdicts?: Record<string, string>;
   approval?: { decision?: string; reviewer?: string };
+  /** True when the audit ran with the scripted offline model. */
+  offline?: boolean;
 }
 
 export interface Finding {

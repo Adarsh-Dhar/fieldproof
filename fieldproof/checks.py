@@ -499,37 +499,98 @@ def timing(run: str) -> list[dict]:
                               f"{eid}: timing deviation has no documented justification",
                               ev))
 
-        # Weather: recorded at start and end; suboptimal conditions are a
-        # review indicator, never an automatic pass/fail
+        # Weather: documented at start and end; suboptimal conditions are a
+        # review indicator, never an automatic pass/fail. Qualitative records
+        # (Beaufort wind, condition descriptions) count as documentation, but
+        # numeric thresholds are only assessed on genuine numeric measurements
+        # — qualitative values are reported as unassessable, never converted.
         w = params("NBW-WEATHER-CONDITIONS")
-        start_vals = [number(e.get(k)) for k in
-                      ("weather_start_temp_c", "weather_start_wind_ms", "weather_start_rain_mm")]
-        end_vals = [number(e.get(k)) for k in
-                    ("weather_end_temp_c", "weather_end_wind_ms", "weather_end_rain_mm")]
-        if all(v is None for v in start_vals + end_vals):
-            out.append(nodoc("timing", "NBW-WEATHER-RECORDED", eid, "medium",
-                             f"{eid}: no weather conditions recorded", ev))
-        else:
-            if any(v is None for v in start_vals) or any(v is None for v in end_vals):
+        endpoints = {}
+        for phase in ("start", "end"):
+            p = f"weather_{phase}_"
+            temp = number(e.get(p + "temp_c"))
+            wind = number(e.get(p + "wind_ms"))
+            rain = number(e.get(p + "rain_mm"))
+            desc = {k: (e.get(p + k) or "").strip() for k in
+                    ("temp_desc", "wind_beaufort", "wind_desc", "rain_desc")}
+            aspects = {
+                "temperature": temp is not None or bool(desc["temp_desc"]),
+                "wind": wind is not None or bool(desc["wind_beaufort"]
+                                              or desc["wind_desc"]),
+                "rainfall/conditions": rain is not None or bool(desc["rain_desc"]),
+            }
+            endpoints[phase] = {"temp": temp, "wind": wind, "rain": rain,
+                                "desc": desc, "aspects": aspects,
+                                "documented": any(aspects.values()),
+                                "complete": all(aspects.values())}
+        wx_notes = (e.get("weather_notes") or "").strip()
+        if not endpoints["start"]["documented"] \
+                and not endpoints["end"]["documented"]:
+            if wx_notes:
                 out.append(review("timing", "NBW-WEATHER-RECORDED", eid, "medium",
-                                  f"{eid}: weather is not recorded at both the start "
-                                  "and end of the survey", ev))
-            breaches = []
-            for label, vals in (("start", start_vals), ("end", end_vals)):
-                temp, wind, rain = vals
-                if temp is not None and temp < w.get("review_temp_c", 10):
-                    breaches.append(f"{label} temp {temp:g} C")
-                if wind is not None and wind > w.get("review_wind_ms", 5):
-                    breaches.append(f"{label} wind {wind:g} m/s")
-                if rain is not None and rain > w.get("review_rain_mm", 0.5):
-                    breaches.append(f"{label} rain {rain:g} mm/h")
-            if breaches:
-                msg = ("Conditions may reduce bat activity ("
-                       + "; ".join(breaches) + "); ecologist to assess whether the "
-                       "survey remains valid")
-                if (e.get("weather_notes") or "").strip():
-                    msg += f". Notes: {e['weather_notes'].strip()}"
-                out.append(review("timing", "NBW-WEATHER-CONDITIONS", eid, "medium", msg, ev))
+                                  f"{eid}: weather is documented only in survey "
+                                  "notes; start/end measurements are not recorded "
+                                  "separately", ev))
+            else:
+                out.append(nodoc("timing", "NBW-WEATHER-RECORDED", eid, "medium",
+                                 f"{eid}: no weather conditions recorded", ev))
+        else:
+            gaps = []
+            for phase in ("start", "end"):
+                ep = endpoints[phase]
+                if not ep["documented"]:
+                    gaps.append(phase)
+                elif not ep["complete"]:
+                    missing = [a for a, ok in ep["aspects"].items() if not ok]
+                    gaps.append(f"{phase} (missing {', '.join(missing)})")
+            if gaps:
+                out.append(review(
+                    "timing", "NBW-WEATHER-RECORDED", eid, "medium",
+                    f"{eid}: weather is not fully recorded at both the start "
+                    f"and end of the survey ({'; '.join(gaps)})", ev))
+            else:
+                breaches, unassessed = [], []
+                for phase in ("start", "end"):
+                    ep = endpoints[phase]
+                    label = phase
+                    if ep["temp"] is not None:
+                        if ep["temp"] < w.get("review_temp_c", 10):
+                            breaches.append(f"{label} temp {ep['temp']:g} C")
+                    elif ep["desc"]["temp_desc"]:
+                        unassessed.append(
+                            f"{label} temperature ({ep['desc']['temp_desc']})")
+                    wind_desc = ep["desc"]["wind_beaufort"] \
+                        or ep["desc"]["wind_desc"]
+                    if ep["wind"] is not None:
+                        if ep["wind"] > w.get("review_wind_ms", 5):
+                            breaches.append(f"{label} wind {ep['wind']:g} m/s")
+                    elif wind_desc:
+                        unassessed.append(
+                            f"{label} wind ({wind_desc}, qualitative — "
+                            "m/s threshold not assessed)")
+                    if ep["rain"] is not None:
+                        if ep["rain"] > w.get("review_rain_mm", 0.5):
+                            breaches.append(f"{label} rain {ep['rain']:g} mm/h")
+                    elif ep["desc"]["rain_desc"]:
+                        unassessed.append(
+                            f"{label} rainfall ({ep['desc']['rain_desc']}, "
+                            "qualitative — mm threshold not assessed)")
+                if breaches or unassessed:
+                    parts = []
+                    if breaches:
+                        parts.append("Conditions may reduce bat activity ("
+                                     + "; ".join(breaches) + ")")
+                    if unassessed:
+                        parts.append("measurements that could not be assessed "
+                                     "against numeric thresholds: "
+                                     + "; ".join(unassessed))
+                    msg = ("; ".join(parts)
+                           + ". Ecologist to assess whether the survey "
+                           "remains valid")
+                    if wx_notes:
+                        msg += f". Notes: {wx_notes}"
+                    out.append(review("timing", "NBW-WEATHER-CONDITIONS", eid,
+                                      "medium", msg, ev))
 
     # Survey effort: seasons, spacing, declared project requirements.
     # There is no universal visit count — effort is judged against site
@@ -639,9 +700,14 @@ def methodology(run: str) -> list[dict]:
                               "The report does not appear to document: "
                               + rule_id.replace("NBW-DOC-", "").lower().replace("-", " ")
                               + " — ecologist to confirm", []))
-    # Weather documentation: CSV fields count too
-    weather_recorded = any(number(e.get(k)) is not None for e in events
-                           for k in ("weather_start_temp_c", "weather_end_temp_c")) \
+    # Weather documentation: CSV fields (numeric or qualitative) and survey
+    # notes all count as recorded weather evidence.
+    weather_keys = [f"weather_{p}_{m}" for p in ("start", "end")
+                    for m in ("temp_c", "temp_desc", "wind_ms", "wind_beaufort",
+                              "wind_desc", "rain_mm", "rain_desc")]
+    weather_recorded = any((e.get(k) or "").strip() for e in events
+                           for k in weather_keys) \
+        or any((e.get("weather_notes") or "").strip() for e in events) \
         or any(p in text for p in ("weather", "temperature", "wind", "rain"))
     if events and not weather_recorded:
         out.append(review("methodology", "NBW-WEATHER-RECORDED", "report", "medium",

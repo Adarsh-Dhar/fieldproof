@@ -122,7 +122,11 @@ rules:
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2"}
     rule_type: required_documentation
     input_fields: [weather_start_temp_c, weather_start_wind_ms, weather_start_rain_mm,
-                   weather_end_temp_c, weather_end_wind_ms, weather_end_rain_mm, weather_notes]
+                   weather_end_temp_c, weather_end_wind_ms, weather_end_rain_mm,
+                   weather_start_temp_desc, weather_start_wind_beaufort,
+                   weather_start_wind_desc, weather_start_rain_desc,
+                   weather_end_temp_desc, weather_end_wind_beaufort,
+                   weather_end_wind_desc, weather_end_rain_desc, weather_notes]
     expected_condition: start_and_end_conditions_recorded
     severity: medium
     verified_by: null
@@ -135,7 +139,11 @@ rules:
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2"}
     rule_type: good_practice
     input_fields: [weather_start_temp_c, weather_start_wind_ms, weather_start_rain_mm,
-                   weather_end_temp_c, weather_end_wind_ms, weather_end_rain_mm, weather_notes]
+                   weather_end_temp_c, weather_end_wind_ms, weather_end_rain_mm,
+                   weather_start_temp_desc, weather_start_wind_beaufort,
+                   weather_start_wind_desc, weather_start_rain_desc,
+                   weather_end_temp_desc, weather_end_wind_beaufort,
+                   weather_end_wind_desc, weather_end_rain_desc, weather_notes]
     expected_condition: conditions_suitable_or_justified
     params: {review_temp_c: 10, review_wind_ms: 5, review_rain_mm: 0.5}
     internal_heuristic: true
