@@ -405,3 +405,77 @@ creation, 409 enforcement) and `frontend/src/api/readiness.test.ts`
   API-client and pure-logic level (`auditGate.ts`, page helpers).
 - Live Gemini audits have not been re-run since the readiness gate was
   added; the gate itself is covered by API-level tests only.
+
+## 11. Interactive Evidence Map — Feature 2 verification (2026-12-24)
+
+### Implementation
+
+- Backend: `GET /runs/{run_id}/map` (`fieldproof/api.py`) assembles the
+  run's ingested snapshot via `fieldproof/mapdata.py` — `meta.geo`
+  (boundary, habitats, planned_route, survey_tracks), observation and
+  finding records, and the evidence manifest. Read-only; never reads live
+  project files, so historical runs keep their assessed evidence.
+- CRS fix: `checks.coverage` now inverse-transforms the unmatched route
+  geometry from metric UTM back to EPSG:4326 and tags findings with
+  `unmatched_geometry_crs`. Legacy findings without the tag are skipped
+  with a diagnostic warning instead of being misplotted.
+- Validation: `_geo_layer` rejects unsupported geometry types, non-finite
+  or out-of-range coordinates, empty geometries and unclosed/short
+  polygon rings; skipped features keep their source `feature_index` and
+  habitat-coverage lookups match on that index, not list position.
+- Frontend: `/map` page (`frontend/src/pages/EvidenceMap.tsx`) with
+  Leaflet + React-Leaflet 4 — six togglable layers (site boundary,
+  habitats, planned route, recorded tracks, coverage review areas,
+  observations), auto-fit bounds, legend, feature inspector with source
+  provenance (file, row, SHA-256) and related findings, unlocated
+  observations panel, data warnings, and a basemap-failure notice.
+  Tile URL configurable via `VITE_MAP_TILE_URL`.
+
+### Automated tests
+
+| Suite | Command | Result |
+|---|---|---|
+| Backend map API | `.venv/bin/python -m pytest tests/test_map_api.py -q` | **18 passed**, 0 failed |
+| Full backend suite | `.venv/bin/python -m pytest -q` | **118 passed**, 0 failed |
+| Frontend unit tests | `npm test -- --run` | **36 passed**, 0 failed (10 new `mapUtils` tests) |
+| Frontend build | `npm run build` | success (`tsc -b && vite build`) |
+
+`tests/test_map_api.py` covers: run snapshot payload, 404 on unknown
+run, layer counts (flawed/clean), lon/lat ordering and plausible
+coordinate ranges, WGS84 coverage-gap geometry, route-gap round-trip
+alignment with the planned route, feature provenance (source file +
+SHA-256 + index), finding links (incl. OBS-3 → SV-99 INT-REF),
+unlocated observations, missing/malformed GeoJSON, unsupported geometry
+types, out-of-range coordinates, empty/unclosed geometries, legacy
+untagged CRS geometry skipped with warning, per-run snapshot isolation,
+and read-only behaviour (no findings/jobs created).
+
+### Manual browser verification (fresh audit `924e5944` / internal `b55ea022`, project `p-1`)
+
+Fresh offline audit run after the CRS correction. Verified in browser:
+
+- Boundary, 4 habitat polygons, blue dashed planned route and green
+  recorded track render in distinct styles; map auto-fits the site.
+- 4 observation markers at correct positions; OBS-3 (SV-99) renders with
+  the red flagged style.
+- Coverage layer shows 2 overlays on the fresh run: a WGS84
+  `route_discrepancy` (finding `F-0c8df50e`, evidence
+  `GEO-planned_route` + `GEO-survey_tracks`) and a
+  `habitat_coverage_review` (`F-8cc28db6`).
+- Clicking OBS-3 opens the inspector with full CSV provenance and the
+  related `INT-REF` finding; clicking the route gap opens the coverage
+  finding with rule, severity, message and evidence references.
+- Layer toggles hide/show layers independently (verified on recorded
+  tracks).
+- Switching to pre-fix run `45f338d4` loads its own snapshot: 1 coverage
+  review plus a data warning that the legacy route-gap overlay is
+  unavailable — no misprojected geometry rendered.
+- Audit snapshot header shows run id, CRS EPSG:4326 and manifest hash.
+
+### Remaining limitations
+
+- Basemap tile failure was implemented (warning banner, evidence layers
+  unaffected) but not exercised against a real network outage.
+- Component-level DOM tests for the map page are not present (no
+  jsdom/testing-library dependency); interaction verification was manual
+  plus `mapUtils` unit tests.

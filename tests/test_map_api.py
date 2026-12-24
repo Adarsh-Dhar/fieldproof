@@ -207,7 +207,9 @@ def test_malformed_geojson_does_not_crash(client, env):
         {"type": "Feature", "properties": {}, "geometry": None},
         "not-a-feature",
         {"type": "Feature", "properties": {},
-         "geometry": {"type": "Polygon", "coordinates": [[[0, 0]]]}}]}
+         "geometry": {"type": "Polygon", "coordinates": [[
+             [-1.5, 52.0], [-1.4, 52.0], [-1.4, 52.1],
+             [-1.5, 52.0]]]}}]}
     store.put(rid, "meta", "geo", geo)
     r = client.get(f"/runs/{rid}/map")
     assert r.status_code == 200, r.text
@@ -215,6 +217,52 @@ def test_malformed_geojson_does_not_crash(client, env):
     # only the usable feature survives; the rest produced warnings
     assert len(body["layers"]["boundary"]["features"]) == 1
     assert body["warnings"]
+
+
+def _bad_geo_run(client, env, name, geometry):
+    rid = f"map-badgeom-{name}"
+    ingest.ingest(rid, "clean")
+    geo = store.get(rid, "meta", "geo")
+    geo["boundary"] = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"ok": True},
+         "geometry": {"type": "Polygon", "coordinates": [[
+             [-1.5, 52.0], [-1.4, 52.0], [-1.4, 52.1],
+             [-1.5, 52.0]]]}},
+        {"type": "Feature", "properties": {"bad": True},
+         "geometry": geometry}]}
+    store.put(rid, "meta", "geo", geo)
+    return client.get(f"/runs/{rid}/map").json()
+
+
+def test_unsupported_geometry_type_skipped(client, env):
+    body = _bad_geo_run(client, env, "type",
+                        {"type": "Circle", "coordinates": [0, 0], "radius": 5})
+    feats = body["layers"]["boundary"]["features"]
+    assert len(feats) == 1
+    assert feats[0]["properties"]["_fieldproof"]["feature_index"] == 0
+    assert any("unsupported geometry type" in w for w in body["warnings"])
+
+
+def test_out_of_range_coordinates_skipped(client, env):
+    body = _bad_geo_run(client, env, "range",
+                        {"type": "Point", "coordinates": [500000, 5700000]})
+    feats = body["layers"]["boundary"]["features"]
+    assert len(feats) == 1  # only the valid feature survives
+    assert any("out-of-range" in w for w in body["warnings"])
+
+
+def test_empty_and_unclosed_geometry_skipped(client, env):
+    for name, geom in (
+        ("empty", {"type": "LineString", "coordinates": []}),
+        ("unclosed", {"type": "Polygon", "coordinates": [[
+            [-1.5, 52.0], [-1.4, 52.0], [-1.4, 52.1], [-1.5, 52.05]]]}),
+        ("notgeom", "garbage"),
+    ):
+        body = _bad_geo_run(client, env, name, geom)
+        feats = body["layers"]["boundary"]["features"]
+        assert len(feats) == 1, (name, feats)
+        assert feats[0]["properties"]["_fieldproof"]["feature_index"] == 0
+        assert body["warnings"], name
 
 
 def test_legacy_utm_gap_geometry_not_rendered(client, env):

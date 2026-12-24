@@ -221,11 +221,13 @@ export default function EvidenceMap() {
   const bounds = useMemo(() => mapBounds(map), [map]);
   const counts = useMemo(() => layerCounts(map), [map]);
 
-  const onEach = (layer: MapLayerKey) => (feature: any, _lyr: L.Layer) => {
-    const f = feature as GeoJsonFeature;
-    setSelected({
-      layer, feature: f,
-      findings: findingsForFeature(f, map?.related_findings),
+  const onEach = (layer: MapLayerKey) => (feature: any, lyr: L.Layer) => {
+    lyr.on("click", () => {
+      const f = feature as GeoJsonFeature;
+      setSelected({
+        layer, feature: f,
+        findings: findingsForFeature(f, map?.related_findings),
+      });
     });
   };
 

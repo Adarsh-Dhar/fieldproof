@@ -25,11 +25,66 @@ def _provenance(run: str, layer: str) -> dict:
             "file_sha256": ev.get("file_sha256") or ""}
 
 
+def _is_num(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool) \
+        and math.isfinite(x)
+
+
+def _position_ok(p) -> bool:
+    """A GeoJSON position: [lon, lat(, alt)] with finite values in range."""
+    return isinstance(p, (list, tuple)) and len(p) >= 2 \
+        and _is_num(p[0]) and _is_num(p[1]) \
+        and -180 <= p[0] <= 180 and -90 <= p[1] <= 90
+
+
+def _line_ok(coords) -> bool:
+    return isinstance(coords, list) and len(coords) >= 2 \
+        and all(_position_ok(p) for p in coords)
+
+
+def _ring_ok(ring) -> bool:
+    return isinstance(ring, list) and len(ring) >= 4 \
+        and _position_ok(ring[0]) \
+        and all(_position_ok(p) for p in ring) \
+        and all(math.isclose(float(ring[0][k]), float(ring[-1][k]),
+                             abs_tol=1e-7) for k in (0, 1))
+
+
+def _poly_ok(coords) -> bool:
+    return isinstance(coords, list) and len(coords) >= 1 \
+        and all(_ring_ok(r) for r in coords)
+
+
+def _geom_error(geom) -> str | None:
+    """Return None when `geom` is a WGS84 GeoJSON geometry Leaflet can draw,
+    else a short reason it was rejected."""
+    if not isinstance(geom, dict):
+        return "geometry is not an object"
+    t, c = geom.get("type"), geom.get("coordinates")
+    if t == "Point":
+        ok = _position_ok(c)
+    elif t == "MultiPoint":
+        ok = isinstance(c, list) and len(c) >= 1 and all(_position_ok(p) for p in c)
+    elif t == "LineString":
+        ok = _line_ok(c)
+    elif t == "MultiLineString":
+        ok = isinstance(c, list) and len(c) >= 1 and all(_line_ok(l) for l in c)
+    elif t == "Polygon":
+        ok = _poly_ok(c)
+    elif t == "MultiPolygon":
+        ok = isinstance(c, list) and len(c) >= 1 and all(_poly_ok(p) for p in c)
+    else:
+        return f"unsupported geometry type {t!r}"
+    return None if ok else f"{t} has missing, empty or out-of-range coordinates"
+
+
 def _geo_layer(run: str, name: str, warnings: list) -> dict:
     """Copy a stored GeoJSON layer into a FeatureCollection with provenance.
 
     Malformed or missing optional layers degrade to an empty collection plus
     a warning — the map endpoint must never fail because one file is bad.
+    `feature_index` always refers to the source FeatureCollection position,
+    even when earlier features were skipped.
     """
     fc = _fc()
     prov = _provenance(run, name)
@@ -42,13 +97,17 @@ def _geo_layer(run: str, name: str, warnings: list) -> dict:
         warnings.append(f"{name}: stored GeoJSON is not a FeatureCollection")
         return fc
     for i, feat in enumerate(data["features"]):
-        if not isinstance(feat, dict) or not isinstance(feat.get("geometry"), dict):
-            warnings.append(f"{name}: feature {i} has no usable geometry; skipped")
+        geom = feat.get("geometry") if isinstance(feat, dict) else None
+        err = _geom_error(geom)
+        if err is not None:
+            warnings.append(f"{name}: feature {i} skipped ({err})")
             continue
         props = dict(feat.get("properties") or {})
+        if not isinstance(props, dict):
+            props = {}
         props["_fieldproof"] = {**prov, "feature_index": i}
         fc["features"].append({"type": "Feature",
-                               "geometry": feat["geometry"],
+                               "geometry": geom,
                                "properties": props})
     return fc
 
@@ -158,7 +217,11 @@ def map_payload(run: str) -> dict:
         geom = f.get("unmatched_geometry")
         crs = f.get("unmatched_geometry_crs")
         if isinstance(geom, dict) and geom.get("type"):
-            if crs == WGS84:
+            if crs == WGS84 and _geom_error(geom) is not None:
+                warnings.append(
+                    f"{f.get('id')}: route gap geometry failed validation "
+                    f"({_geom_error(geom)}); overlay not rendered")
+            elif crs == WGS84:
                 props = {"kind": "route_discrepancy",
                          "finding_id": f.get("id"), "rule": f.get("rule"),
                          "severity": f.get("severity"),
@@ -180,14 +243,15 @@ def map_payload(run: str) -> dict:
         idx = _habitat_index(f.get("subject"))
         rule = f.get("rule") or ""
         if idx is not None and ("HABITAT" in rule or "COVERAGE" in rule):
-            src = (geo.get("habitats") or {}).get("features") or []
-            prov_feat = (habitats_fc["features"][idx]["properties"]
-                         .get("_fieldproof") or {}) \
-                if idx < len(habitats_fc["features"]) else {}
-            if 0 <= idx < len(src) and isinstance(src[idx], dict) \
-                    and isinstance(src[idx].get("geometry"), dict):
-                feat = src[idx]
-                props = dict(feat.get("properties") or {})
+            # Match by source feature_index, not list position — earlier
+            # malformed features may have been skipped during validation.
+            emitted = next(
+                (ft for ft in habitats_fc["features"]
+                 if (ft["properties"].get("_fieldproof") or {})
+                 .get("feature_index") == idx),
+                None)
+            if emitted is not None:
+                props = dict(emitted["properties"])
                 props.update({"kind": "habitat_coverage_review",
                               "finding_id": f.get("id"), "rule": rule,
                               "severity": f.get("severity"),
@@ -195,10 +259,10 @@ def map_payload(run: str) -> dict:
                               "message": f.get("message"),
                               "subject": f.get("subject"),
                               "evidence": f.get("evidence") or [],
-                              "_fieldproof": {**prov_feat,
+                              "_fieldproof": {**(props.get("_fieldproof") or {}),
                                               "layer": "coverage_gaps"}})
                 gaps["features"].append({"type": "Feature",
-                                         "geometry": feat["geometry"],
+                                         "geometry": emitted["geometry"],
                                          "properties": props})
                 related_ids.add(f.get("id"))
             else:
