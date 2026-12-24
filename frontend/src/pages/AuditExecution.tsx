@@ -1,13 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, ApiError, type RunStatus } from "../api/client";
+import { Link } from "react-router-dom";
+import { api, ApiError, type ProjectReadiness, type RunStatus }
+  from "../api/client";
 import { useSelection } from "../api/selection";
 import AgentProgress from "../components/AgentProgress";
 import StatusBadge from "../components/StatusBadge";
+
+const READINESS_LABEL = {
+  ready: "Ready",
+  ready_with_warnings: "Ready with warnings",
+  blocked: "Blocked",
+} as const;
 
 export default function AuditExecution() {
   const { project, runId, chooseRun, Selectors } = useSelection();
   const [offline, setOffline] = useState(false);
   const [status, setStatus] = useState<RunStatus | null>(null);
+  const [readiness, setReadiness] = useState<ProjectReadiness | null>(null);
+  const [ackWarnings, setAckWarnings] = useState(false);
   const [err, setErr] = useState("");
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -37,26 +47,86 @@ export default function AuditExecution() {
     return () => { if (timer.current) clearInterval(timer.current); };
   }, [runId, poll]);
 
+  // Readiness is fetched per project and re-fetched immediately before an
+  // audit starts, so a stale manifest can never gate (or unblock) a run.
+  useEffect(() => {
+    setReadiness(null);
+    setAckWarnings(false);
+    if (!project) return;
+    api.readiness(project).then(setReadiness).catch(() => setReadiness(null));
+  }, [project]);
+
   async function start() {
     if (!project) return;
     setErr("");
+    let r: ProjectReadiness;
     try {
-      const r: any = await api.startRun(project, offline);
-      chooseRun(r.run_id);
-    } catch (e: any) { setErr(String(e.message ?? e)); }
+      r = await api.readiness(project);   // fresh check — never stale
+      setReadiness(r);
+    } catch (e: any) {
+      setErr(e instanceof ApiError ? e.message : String(e?.message ?? e));
+      return;
+    }
+    if (r.status === "blocked") {
+      setErr("Evidence has technical blockers. Fix them on the " +
+             "Evidence readiness page before starting an audit.");
+      return;
+    }
+    if (r.status === "ready_with_warnings" && !ackWarnings) {
+      setErr("Acknowledge the readiness warnings below before starting " +
+             "the audit.");
+      return;
+    }
+    try {
+      const res: any = await api.startRun(project, offline);
+      chooseRun(res.run_id);
+    } catch (e: any) {
+      if (e instanceof ApiError && e.code === "READINESS_BLOCKED") {
+        setErr("The server reports technical blockers in this project's " +
+               "evidence. Review the Evidence readiness page.");
+        api.readiness(project).then(setReadiness).catch(() => {});
+      } else {
+        setErr(String(e.message ?? e));
+      }
+    }
   }
+
+  const blocked = readiness?.status === "blocked";
+  const warnUnacked = readiness?.status === "ready_with_warnings" && !ackWarnings;
 
   return (
     <section>
       <h1>Audit execution</h1>
       <Selectors />
       <div className="card">
+        {project && readiness && (
+          <p className="hint" style={{ marginTop: 0 }}>
+            Evidence readiness:{" "}
+            <strong>{READINESS_LABEL[readiness.status]}</strong>
+            {" "}({readiness.summary.warnings} warning
+            {readiness.summary.warnings === 1 ? "" : "s"}
+            {readiness.summary.blockers
+              ? `, ${readiness.summary.blockers} blocker(s)` : ""})
+            {" — "}
+            <Link to="/readiness">review evidence readiness</Link>
+          </p>
+        )}
+        {readiness?.status === "ready_with_warnings" && (
+          <label className="inline">
+            <input type="checkbox" checked={ackWarnings}
+              onChange={(e) => setAckWarnings(e.target.checked)} />
+            I have reviewed the readiness warnings and want to proceed.
+          </label>
+        )}
         <label className="inline">
           <input type="checkbox" checked={offline}
             onChange={(e) => setOffline(e.target.checked)} />
           Offline mode (scripted model — clearly labelled, not AI judgement)
         </label>
-        <button onClick={start} disabled={!project}>Start audit</button>
+        <button onClick={start}
+                disabled={!project || blocked || warnUnacked}>
+          Start audit
+        </button>
         {err && <p className="error">{err}</p>}
       </div>
       {status && (

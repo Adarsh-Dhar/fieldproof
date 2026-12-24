@@ -104,6 +104,7 @@ export const api = {
   updateProject: (p: string, body: ProjectIn) =>
     req(`/projects/${p}`, { method: "PUT", body: JSON.stringify(body) }),
   projectFiles: (p: string) => req<FileInfo[]>(`/projects/${p}/files`),
+  readiness: (p: string) => req<ProjectReadiness>(`/projects/${p}/readiness`),
   projectRuns: (p: string) => req<RunRef[]>(`/projects/${p}/runs`),
   uploadFile: (p: string, file: File, path?: string,
                mode: "evidence" | "photos" = "evidence") => {
@@ -149,6 +150,30 @@ export interface FileInfo {
   bytes: number;
   sha256: string;
   type: string;
+}
+
+export type ReadinessStatus = "ready" | "ready_with_warnings" | "blocked";
+export type ReadinessCheckStatus = "passed" | "warning" | "blocker";
+
+export interface ReadinessCheck {
+  id: string;
+  category: string;
+  title: string;
+  status: ReadinessCheckStatus;
+  message: string;
+  file?: string | null;
+  locator?: string | null;
+  action?: string | null;
+}
+
+export interface ProjectReadiness {
+  project: string;
+  status: ReadinessStatus;
+  checked_at: string;
+  manifest_sha256: string;
+  summary: { passed: number; warnings: number; blockers: number };
+  checks: ReadinessCheck[];
+  files: FileInfo[];
 }
 
 export interface RunRef {

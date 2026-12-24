@@ -4,6 +4,7 @@ const LINKS = [
   ["/", "Projects"],
   ["/new", "New project"],
   ["/upload", "Evidence upload"],
+  ["/readiness", "Evidence readiness"],
   ["/audit", "Run audit"],
   ["/findings", "Findings"],
   ["/approval", "Approval"],

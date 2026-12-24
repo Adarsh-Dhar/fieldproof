@@ -45,6 +45,7 @@ from starlette.responses import JSONResponse
 
 from . import cli, config, store
 from .ingest import project_dir
+from .readiness import inspect_project
 
 API_KEY = config.API_KEY
 CORS_ORIGINS = [o.strip() for o in os.getenv(
@@ -505,6 +506,13 @@ def project_meta(project: str):
     return json.loads(meta_path.read_text())
 
 
+@app.get("/projects/{project}/readiness")
+def project_readiness(project: str):
+    """Pre-audit evidence readiness: read-only inspection, no audit run."""
+    _project_dir_or_404(project)
+    return inspect_project(project)
+
+
 @app.put("/projects/{project}")
 def update_project(project: str, p: ProjectIn):
     """Update project metadata (project.json).
@@ -657,7 +665,22 @@ def _finish_job(api_id: str, job: dict, project: str):
         _persist(api_id, "finished")
 
 
+def _require_auditable(project: str) -> None:
+    """Server-side readiness gate: technical blockers refuse audit start.
+
+    Warnings never block — a project with deliberate ecological defects
+    must remain auditable so the audit can find them.
+    """
+    readiness = inspect_project(project)
+    if readiness["status"] == "blocked":
+        raise HTTPException(409, detail={
+            "code": "READINESS_BLOCKED",
+            "message": "Project evidence has technical blockers.",
+            "readiness": readiness})
+
+
 def _start_audit(project: str, offline: bool, model=None) -> str:
+    _require_auditable(project)
     api_id = uuid.uuid4().hex[:8]
     job = {"project": project, "internal": None, "done": threading.Event(),
            "result": None, "error": None, "approval_wait": threading.Event(),
