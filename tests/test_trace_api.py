@@ -153,7 +153,6 @@ def test_action_remediates_finding(client, flawed_run):
 def test_run_snapshot_isolation(client, flawed_run, clean_run):
     flawed = client.get(f"/runs/{flawed_run}/trace").json()
     clean = client.get(f"/runs/{clean_run}/trace").json()
-    assert flawed["dangling"] != clean["dangling"] or True
     # flawed has the SV-99 dangling ref; clean must not
     assert any(d["ref"] == "SV-99" for d in flawed["dangling"])
     assert not any(d["ref"] == "SV-99" for d in clean["dangling"])

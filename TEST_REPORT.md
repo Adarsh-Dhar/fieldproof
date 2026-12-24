@@ -594,3 +594,146 @@ jobs created.
 - `report.compare()` persists `close_test` records as its designed
   audit trail (idempotent); the endpoint creates no jobs and does not
   call any model.
+
+## 14. Run comparison explorer — Feature 4 completion (2026-12-24)
+
+### Implementation
+
+- `fieldproof/report.py`
+  - `compare()` now returns a structured `finding_diffs` array alongside
+    the legacy string arrays. Each diff carries `finding_id`, `outcome`
+    (`resolved` | `still_open` | `new` | `requires_review` | `unverified`),
+    `rule`, `subject`, `severity`, `message`, `node`, `previous_run`,
+    `current_run`, `previous_finding`, `current_finding`, `evidence` IDs,
+    `changed_evidence_files`, action type/status, closing-test name /
+    check / status / result / basis, a human-readable `reason`, and
+    `link_run`/`link_finding` navigation targets (previous-side outcomes
+    → baseline run; `new`/`still_open` → current run).
+  - `changed_file_details` added next to `changed_files`: per-file
+    `change_type` (`added`/`modified`/`removed`), previous/current
+    SHA-256 and byte sizes from both runs' evidence manifests.
+  - `verdict_changes` entries now include cited `evidence` IDs,
+    `disputed` and `human_review_required` reviewer status.
+  - New `baseline` block exposes both runs' IDs, API-addressable IDs,
+    decisions, decision timestamps, evidence-manifest SHA-256 and
+    execution mode. `previous_run()` semantics unchanged: same project,
+    most recent approved run, current run excluded, rejected runs
+    ignored.
+  - `_closing_test_result()` hardened: a finding whose node has no
+    deterministic check (AI-only, e.g. `claim`) can no longer resolve
+    merely because a later audit completed. It resolves only via a
+    registered `CLOSING_VERIFIERS[node]` callable or an explicit human
+    disposition (`disposition` record with decision
+    resolved/accepted/closed); otherwise it returns
+    `requires_review`. `close_test` persistence remains idempotent
+    (keyed `INSERT OR REPLACE`; terminal passed/failed results reused).
+- `frontend/src/api/client.ts` — `FindingDiff`, `ChangedFileDetail`,
+  `RunDescriptor`, `ComparisonBaseline`, enriched `VerdictChange`,
+  optional `finding_diffs` / `changed_file_details` / `baseline` on
+  `RunComparison` (all additive; old fields preserved).
+- `frontend/src/api/compareUtils.ts` (new) — pure helpers: outcome
+  labels/badges, summary counters (diff-based with legacy fallback),
+  file-change classification, `findingHref()` navigation target,
+  hash/byte/verdict formatting, empty-comparison detection.
+- `frontend/src/pages/Compare.tsx` — rebuilt as a dashboard with
+  reusable components under `frontend/src/components/compare/`:
+  `AuditOverview` (A: before/after header, decisions, timestamps,
+  manifest hashes, mode, baseline note), `SummaryCounters` (B),
+  `FindingDiffList` (C: cards with severity, outcome, evidence IDs,
+  closing-test details, changed evidence, reason, deep links),
+  `FileChangeTable` (D: added/modified/removed with old/new SHA-256
+  and sizes), `VerdictChangeTable` (E: was→now, evidence, reviewer
+  status), `RemediationTable` (F), `ReviewPanel` (G: disputed claims
+  and unverified/requires-review findings). Loading, error, empty and
+  no-baseline states retained.
+- `frontend/src/pages/Findings.tsx` — honours `?run=<api_run_id>&
+  finding=<id>`: selects that exact audit run in the run selector,
+  loads its findings, scrolls to and highlights the requested finding.
+- `frontend/src/styles.css` — enterprise audit styling: before/after
+  header, outcome-coloured finding cards, hash tables, responsive
+  layout, finding highlight/flash animation.
+
+### Files changed
+
+- `fieldproof/report.py`
+- `tests/test_compare_api.py` (4 → 11 tests)
+- `tests/test_audit_repairs.py` (claim-finding test updated for the
+  AI-only requires-review rule + disposition path)
+- `frontend/src/api/client.ts`
+- `frontend/src/api/compareUtils.ts` (new)
+- `frontend/src/api/compareUtils.test.ts` (new)
+- `frontend/src/pages/Compare.tsx`
+- `frontend/src/pages/Findings.tsx`
+- `frontend/src/components/compare/{AuditOverview,SummaryCounters,
+  FindingDiffList,FileChangeTable,VerdictChangeTable,RemediationTable,
+  ReviewPanel}.tsx` (new)
+- `frontend/src/components/StatusBadge.tsx`
+- `frontend/src/styles.css`
+
+### New API response schema (`GET /runs/{id}/compare`)
+
+Unchanged envelope: `{run_id, project, has_comparison, comparison}`.
+`comparison` keeps all previous keys and adds:
+
+- `finding_diffs[]`: `{finding_id, outcome, node, rule, subject,
+  severity, message, previous_run, current_run, previous_finding,
+  current_finding, evidence[], changed_evidence_files[],
+  action_type, action_status, closing_test, closing_test_check,
+  closing_test_status, closing_test_result, closing_test_basis,
+  reason, link_run, link_finding}`
+- `changed_file_details[]`: `{filename, change_type,
+  previous_sha256, current_sha256, previous_bytes, current_bytes}`
+- `baseline`: `{previous, current}` each `{run_id, api_run_id,
+  decision, decided_at, manifest_sha256, mode}`
+- `verdict_changes[]` entries gain `evidence[]`, `disputed`,
+  `human_review_required`
+- `close_test` record `result` domain now includes
+  `requires_review` (AI-only findings without a verifier/disposition)
+
+### Test counts
+
+| Suite | Command | Result |
+|---|---|---|
+| Backend compare API | `.venv/bin/python -m pytest tests/test_compare_api.py -q` | **11 passed**, 0 failed |
+| Full backend suite | `.venv/bin/python -m pytest tests/ -q` | **143 passed**, 0 failed |
+| Frontend unit tests | `npm test -- --run` | **65 passed**, 0 failed (6 files) |
+| Frontend build | `npm run build` (`tsc -b && vite build`) | success |
+
+New backend coverage: structured `finding_diffs` fields and evidence
+IDs, baseline metadata exposure, added/modified/removed file details,
+rejected and cross-project runs excluded from baseline, AI-only
+finding → `requires_review` (+ human-disposition resolution),
+deterministic closing-test re-execution failure, `close_test`
+idempotency, plus the pre-existing 404 / first-run / classification /
+no-jobs tests.
+
+New frontend coverage (`compareUtils.test.ts`): outcome labels and
+badge mapping, summary counts (structured + legacy fallback), file
+change classification, `findingHref` navigation targets for resolved
+(previous run) and new (current run) findings, empty comparison,
+missing optional fields, verdict-change formatting.
+
+### Manual before/after verification
+
+- `python -m pytest tests/test_compare_api.py -q` — 11 passed.
+- `cd frontend && npm test -- --run` — 65 passed; `npm run build` —
+  clean `tsc` + vite production build.
+- Payload spot-check via TestClient: `/runs/cmp-new/compare` returns
+  `has_comparison: true` with `baseline.previous.run_id == "cmp-prev"`,
+  `finding_diffs` covering all five outcomes, `link_run` pointing at
+  `cmp-prev` for resolved and `cmp-new` for new/still-open findings.
+
+### Remaining limitations
+
+- `CLOSING_VERIFIERS` is an empty registry — no production node
+  registers a non-deterministic verifier yet; AI-only findings
+  therefore always land in `requires_review` until a human records a
+  `disposition` (no UI writes dispositions yet).
+- `link_run` uses API job ids where a job record exists; findings deep
+  links assume the target run belongs to the currently selected
+  project (the run selector will not display a run from another
+  project).
+- The markdown audit report (§12) still renders the legacy string
+  lists; it was left unchanged for compatibility.
+- Live re-audit browser verification against a real Gemini run was not
+  re-executed in this pass; verification is at API/unit/build level.

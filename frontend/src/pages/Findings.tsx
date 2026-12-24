@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, type ActionItem, type Finding } from "../api/client";
 import { useSelection } from "../api/selection";
 import EvidenceReference from "../components/EvidenceReference";
@@ -7,14 +8,29 @@ import StatusBadge from "../components/StatusBadge";
 const DETERMINISTIC = new Set(["coverage", "timing", "methodology", "integrity"]);
 
 export default function Findings() {
-  const { runId, Selectors } = useSelection();
+  const { runId, chooseRun, Selectors } = useSelection();
+  const [searchParams] = useSearchParams();
+  const wantedRun = searchParams.get("run") ?? "";
+  const wantedFinding = searchParams.get("finding") ?? "";
   const [findings, setFindings] = useState<Finding[]>([]);
   const [actions, setActions] = useState<ActionItem[]>([]);
   const [filter, setFilter] = useState("all");
   const [err, setErr] = useState("");
+  const [highlight, setHighlight] = useState("");
+  const runParamApplied = useRef("");
+  const findingParamApplied = useRef("");
+
+  // Deep link from the comparison explorer: ?run=<api run>&finding=<id>
+  // selects that exact audit run, then highlights and scrolls to the finding.
+  useEffect(() => {
+    if (wantedRun && runParamApplied.current !== wantedRun) {
+      runParamApplied.current = wantedRun;
+      chooseRun(wantedRun);
+    }
+  }, [wantedRun, chooseRun]);
 
   useEffect(() => {
-    setFindings([]); setActions([]); setErr("");
+    setFindings([]); setActions([]); setErr(""); setHighlight("");
     if (runId) {
       api.findings(runId).then(setFindings)
         .catch((e) => setErr(`Could not load findings: ${e.message}`));
@@ -22,6 +38,18 @@ export default function Findings() {
         .catch((e) => setErr(`Could not load actions: ${e.message}`));
     }
   }, [runId]);
+
+  useEffect(() => {
+    if (!wantedFinding || !findings.length) return;
+    if (findingParamApplied.current === `${runId}:${wantedFinding}`) return;
+    const el = document.getElementById(`finding-${wantedFinding}`);
+    if (!el) return;
+    findingParamApplied.current = `${runId}:${wantedFinding}`;
+    setHighlight(wantedFinding);
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("flash");
+    setTimeout(() => el.classList.remove("flash"), 2400);
+  }, [findings, wantedFinding, runId]);
 
   const actionFor = (fid: string) => actions.find((a) => a.finding_id === fid);
   const shown = findings.filter((f) =>
@@ -52,8 +80,10 @@ export default function Findings() {
           </p>
           {shown.map((f) => {
             const a = actionFor(f.id);
+            const isHighlight = highlight === f.id;
             return (
-              <div key={f.id} className="finding">
+              <div key={f.id} id={`finding-${f.id}`}
+                   className={`finding${isHighlight ? " highlight" : ""}`}>
                 <div className="finding-head">
                   <code>{f.id}</code> <StatusBadge value={f.severity} />{" "}
                   <StatusBadge value={f.status} />{" "}

@@ -1,65 +1,16 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  api, type ActionOutcome, type CompareData, type RunComparison,
-} from "../api/client";
+import { api, type CompareData, type RunComparison } from "../api/client";
 import { useSelection } from "../api/selection";
-import StatusBadge from "../components/StatusBadge";
-
-function MessageList({ title, items, cls }: {
-  title: string; items: string[]; cls?: string;
-}) {
-  if (!items?.length) return null;
-  return (
-    <div className="card">
-      <h2>{title} <span className="hint">({items.length})</span></h2>
-      <ul className="plain">
-        {items.map((m, i) => <li key={i} className={cls}>{m}</li>)}
-      </ul>
-    </div>
-  );
-}
-
-function OutcomeTable({ outcomes }: { outcomes: ActionOutcome[] }) {
-  if (!outcomes?.length) return null;
-  return (
-    <div className="card">
-      <h2>Per-finding outcomes <span className="hint">({outcomes.length})</span></h2>
-      <table>
-        <thead>
-          <tr><th>Finding</th><th>Outcome</th><th>Closing test</th>
-              <th>Action</th></tr>
-        </thead>
-        <tbody>
-          {outcomes.map((o) => (
-            <tr key={o.finding_id}>
-              <td>
-                <Link to="/findings"><code>{o.finding_id}</code></Link>
-                <div className="hint">{o.message}</div>
-              </td>
-              <td>
-                <StatusBadge value={o.result === "still_open" ? "failed"
-                  : o.result === "resolved" ? "passed"
-                  : o.result === "unverified" ? "unknown" : "review_required"} />
-                {o.closing_test_result && (
-                  <div className="hint">closing test: {o.closing_test_result}</div>
-                )}
-                {!!o.changed_evidence?.length && (
-                  <div className="error">
-                    changed evidence: {o.changed_evidence.join(", ")}
-                  </div>
-                )}
-              </td>
-              <td className="hint">{o.closing_test || "—"}</td>
-              <td>{o.action_type || "—"}{o.action_status
-                ? ` · ${o.action_status}` : ""}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+import {
+  hasComparison, isEmptyComparison, summarize,
+} from "../api/compareUtils";
+import AuditOverview from "../components/compare/AuditOverview";
+import SummaryCounters from "../components/compare/SummaryCounters";
+import FindingDiffList from "../components/compare/FindingDiffList";
+import FileChangeTable from "../components/compare/FileChangeTable";
+import VerdictChangeTable from "../components/compare/VerdictChangeTable";
+import RemediationTable from "../components/compare/RemediationTable";
+import ReviewPanel from "../components/compare/ReviewPanel";
 
 export default function Compare() {
   const { runId, Selectors } = useSelection();
@@ -77,8 +28,9 @@ export default function Compare() {
       .finally(() => setLoading(false));
   }, [runId]);
 
-  const cmp = (data?.has_comparison ? data.comparison : null) as
+  const cmp = (hasComparison(data) ? data!.comparison : null) as
     RunComparison | null;
+  const summary = summarize(cmp);
 
   return (
     <section>
@@ -99,77 +51,30 @@ export default function Compare() {
 
       {data && cmp && (
         <>
-          <div className="card compare-summary">
-            <strong>{data.project}</strong>
-            {" · current run "}<code>{data.run_id}</code>
-            {" vs previous "}<code>{cmp.previous_run}</code>
-            <span className="hint"> (decision: {cmp.previous_decision})</span>
-            <div className="map-counts">
-              <span className="ok"><strong>{cmp.resolved.length}</strong> resolved</span>
-              <span><strong>{cmp.still_open.length}</strong> still open</span>
-              <span className="error"><strong>{cmp.new.length}</strong> new</span>
-              <span className="error"><strong>{cmp.requires_review.length}</strong> need review</span>
-              <span><strong>{cmp.unverified.length}</strong> unverified</span>
-              <span><strong>{cmp.disputed.length}</strong> disputed</span>
-              <span><strong>{cmp.changed_files.length}</strong> files changed</span>
-            </div>
-          </div>
+          <AuditOverview baseline={cmp.baseline} project={data.project} />
+          <SummaryCounters summary={summary} />
 
-          <MessageList title="Resolved findings" cls="ok"
-                       items={cmp.resolved} />
-          <MessageList title="Findings requiring review"
-                       items={cmp.requires_review} />
-          <MessageList title="Unverified findings (check did not run)"
-                       items={cmp.unverified} />
-          <MessageList title="New findings in this run" cls="error"
-                       items={cmp.new} />
-          <MessageList title="Still open" items={cmp.still_open} />
-
-          {!!cmp.verdict_changes?.length && (
+          {isEmptyComparison(cmp) ? (
             <div className="card">
-              <h2>Verdict changes ({cmp.verdict_changes.length})</h2>
-              <table>
-                <thead><tr><th>Claim</th><th>Was</th><th>Now</th></tr></thead>
-                <tbody>
-                  {cmp.verdict_changes.map((v) => (
-                    <tr key={v.claim}>
-                      <td><code>{v.claim}</code></td>
-                      <td><StatusBadge value={v.was} /></td>
-                      <td><StatusBadge value={v.now} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <h2>No differences</h2>
+              <p className="hint">The current audit produced no findings,
+                verdict changes or evidence changes relative to the baseline
+                approved run.</p>
             </div>
+          ) : (
+            <>
+              <FindingDiffList diffs={cmp.finding_diffs ?? []} />
+              <FileChangeTable
+                files={cmp.changed_file_details ?? cmp.changed_files.map(
+                  (f) => ({ filename: f, change_type: "modified",
+                            previous_sha256: null, current_sha256: null,
+                            previous_bytes: null, current_bytes: null }))} />
+              <VerdictChangeTable changes={cmp.verdict_changes ?? []} />
+              <RemediationTable outcomes={cmp.action_outcomes ?? []}
+                                diffs={cmp.finding_diffs} />
+              <ReviewPanel cmp={cmp} />
+            </>
           )}
-
-          {!!cmp.changed_files?.length && (
-            <div className="card">
-              <h2>Changed evidence files ({cmp.changed_files.length})</h2>
-              <p className="hint">These files differ between the two audit
-                snapshots — findings touching them cannot auto-resolve.</p>
-              <ul className="plain">
-                {cmp.changed_files.map((f) => (
-                  <li key={f}><code>{f}</code></li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {!!cmp.disputed?.length && (
-            <div className="card">
-              <h2>Disputed claims ({cmp.disputed.length})</h2>
-              <p className="hint">Claims the reviewer challenged or that
-                require human review.</p>
-              <ul className="plain">
-                {cmp.disputed.map((c) => (
-                  <li key={c}><code>{c}</code></li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <OutcomeTable outcomes={cmp.action_outcomes ?? []} />
         </>
       )}
 

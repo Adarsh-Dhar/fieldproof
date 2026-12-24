@@ -44,18 +44,38 @@ def _status_key(node: str) -> str:
     return _NODE_STATUS_KEY.get(node, f"{node}_check")
 
 
+# Registered closing verifiers for non-deterministic findings, keyed by
+# finding node. A verifier is a callable (run, finding) -> bool that can
+# positively confirm a finding is closed; without one, an AI-only finding
+# that disappears is never auto-resolved — it requires human review.
+CLOSING_VERIFIERS: dict = {}
+
+# Human dispositions that count as an explicit resolution decision. Stored
+# as kind 'disposition', id = finding id, e.g. {"decision": "resolved",
+# "reviewer": "...", "note": "..."}.
+_DISPOSITION_RESOLVED = {"resolved", "accepted", "closed"}
+
+
+def _api_run_id(internal: str) -> str:
+    """Best API-addressable id for an internal run (job id when one exists)."""
+    for aid, rec in store.jobs().items():
+        if rec.get("run_id") == internal or aid == internal:
+            return aid
+    return internal
+
+
 def _closing_test_result(run: str, finding: dict, action: dict,
                          check_cache: dict) -> dict:
     """Structured outcome of a finding's closing test on `run`.
 
-    A closing test passes only when the check that produced the finding ran
-    to completion in this run AND re-executing that check no longer emits
-    the finding (same rule and subject). The finding's absence alone is not
-    enough, and neither is the mere presence of a closing-test description.
-    The result is persisted under kind 'close_test' so the audit trail
-    records exactly what was executed; a previously recorded result for the
-    same closing test is reused. Callers evaluate only findings that
-    disappeared from the new run.
+    A deterministic finding may resolve only when the check that produced it
+    ran to completion in this run, was re-executed, and no longer emits the
+    finding (same rule and subject). A finding whose node has no deterministic
+    check is AI-only: it resolves only via a registered closing verifier or
+    an explicit human disposition — a completed audit alone proves nothing.
+    The result is persisted under kind 'close_test' (idempotent: a recorded
+    result for the same closing test is reused) so the audit trail records
+    exactly what was executed.
     """
     fid = finding["id"]
     closing = (action.get("closing_test") or "").strip()
@@ -90,12 +110,88 @@ def _closing_test_result(run: str, finding: dict, action: dict,
                 f.get("rule") == finding.get("rule")
                 and f.get("subject") == finding.get("subject")
                 for f in emitted) else "passed"
+    elif node in CLOSING_VERIFIERS:
+        # A registered verifier can positively confirm closure for a node
+        # without a deterministic check.
+        try:
+            rec["result"] = "passed" if CLOSING_VERIFIERS[node](run, finding) \
+                else "failed"
+            rec["verifier"] = node
+        except Exception as e:
+            rec["result"] = "failed"
+            rec["error"] = f"closing verifier failed: {e}"
     else:
-        # No deterministic check backs this node; the completed audit run
-        # is itself the closing test.
-        rec["result"] = "passed"
+        # AI-only finding: no deterministic check can verify closure. Only an
+        # explicit human disposition resolves it; otherwise a human must
+        # review the disappearance.
+        disposition = store.get(run, "disposition", fid) or {}
+        if str(disposition.get("decision", "")).lower() in _DISPOSITION_RESOLVED:
+            rec["result"] = "passed"
+            rec["basis"] = "human_disposition"
+            rec["disposition"] = disposition
+        else:
+            rec["result"] = "requires_review"
+            rec["reason"] = ("no deterministic check or registered closing "
+                             "verifier backs this finding; an AI-only "
+                             "disappearance is not self-resolving")
     store.put(run, "close_test", fid, rec)
     return rec
+
+
+def _verdict_evidence(verdict: dict) -> list:
+    """Evidence IDs cited by a verdict record."""
+    ids = []
+    for key in ("evidence_for", "evidence_against", "missing", "evidence"):
+        ids += verdict.get(key) or []
+    return sorted(set(ids))
+
+
+def _run_descriptor(run_id: str) -> dict:
+    """Baseline metadata for one side of the comparison."""
+    project = store.get(run_id, "meta", "project") or {}
+    approval = store.get(run_id, "meta", "approval") or {}
+    done = store.get(run_id, "done", "done") or {}
+    offline = bool(store.get(run_id, "meta", "offline"))
+    return {"run_id": run_id,
+            "api_run_id": _api_run_id(run_id),
+            "decision": done.get("decision") or approval.get("decision")
+                        or "pending",
+            "decided_at": approval.get("timestamp"),
+            "manifest_sha256": project.get("evidence_manifest_sha256"),
+            "mode": "offline" if offline else "live"}
+
+
+def _diff_reason(outcome: str, f: dict, closing: dict | None,
+                 touched: list, node_check: str) -> str:
+    """Human-readable explanation for a finding-diff outcome."""
+    if outcome == "still_open":
+        return ("The finding is still present in the current run; it has "
+                "not been resolved.")
+    if outcome == "new":
+        return ("This finding first appears in the current run and has no "
+                "counterpart in the baseline audit.")
+    if outcome == "unverified":
+        return (f"The check that produced this finding "
+                f"({node_check}) did not run in the current audit, so its "
+                "absence cannot be verified.")
+    if outcome == "resolved":
+        check = (closing or {}).get("check") or node_check
+        return (f"Check '{check}' ran successfully in the current audit, "
+                "its closing test passed, and the finding was not "
+                "re-emitted; the underlying evidence is unchanged.")
+    # requires_review
+    if touched:
+        return ("The finding disappeared, but the evidence behind it "
+                f"changed ({', '.join(touched)}); a human must confirm the "
+                "change actually addresses the finding.")
+    if (closing or {}).get("result") == "requires_review":
+        return ("This is an AI-only finding with no deterministic closing "
+                "test; its disappearance cannot be verified automatically "
+                "and requires human review.")
+    result = (closing or {}).get("result") or "not_run"
+    return (f"The finding disappeared, but its closing test did not pass "
+            f"(result: {result}); human review is required before it can "
+            "be considered resolved.")
 
 
 def compare(run: str, project: str) -> dict:
@@ -104,16 +200,15 @@ def compare(run: str, project: str) -> dict:
     A finding that disappears is NOT automatically resolved: it is resolved
     only when its check ran in the new run, its remediation action's closing
     test actually passes, and the underlying evidence files are unchanged.
-    Changed/removed evidence or a failed/missing closing test means the
-    disappearance needs human review.
+    Changed/removed evidence, a failed/missing closing test, or an AI-only
+    finding with no verifiable closing test means the disappearance needs
+    human review.
     """
     prev = store.previous_run(project, run)
     if not prev:
         return {}
     old, new = store.all_(prev, "finding"), store.all_(run, "finding")
-    old_status = store.all_(prev, "check_status")
     new_status = store.all_(run, "check_status")
-    gone = [f for i, f in old.items() if i not in new]
     old_verdicts = store.all_(prev, "verdict")
     new_verdicts = store.all_(run, "verdict")
     old_files = ((store.get(prev, "meta", "project") or {}).get("files") or {})
@@ -121,53 +216,135 @@ def compare(run: str, project: str) -> dict:
     changed = sorted(n for n in set(old_files) | set(new_files)
                      if old_files.get(n, {}).get("sha256") != new_files.get(n, {}).get("sha256"))
     changed_set = set(changed)
+    changed_file_details = []
+    for n in changed:
+        o, nw = old_files.get(n) or {}, new_files.get(n) or {}
+        changed_file_details.append({
+            "filename": n,
+            "change_type": ("added" if n not in old_files
+                            else "removed" if n not in new_files
+                            else "modified"),
+            "previous_sha256": o.get("sha256"),
+            "current_sha256": nw.get("sha256"),
+            "previous_bytes": o.get("bytes"),
+            "current_bytes": nw.get("bytes")})
     old_actions = store.all_(prev, "action")
-    verdict_changes = [{"claim": cid, "was": v["verdict"], "now": new_verdicts[cid]["verdict"]}
+    new_actions = store.all_(run, "action")
+    verdict_changes = [{"claim": cid, "was": v["verdict"],
+                        "now": new_verdicts[cid]["verdict"],
+                        "evidence": sorted(set(_verdict_evidence(v)) |
+                                           set(_verdict_evidence(new_verdicts[cid]))),
+                        "disputed": bool(new_verdicts[cid].get("disputed")),
+                        "human_review_required":
+                            bool(new_verdicts[cid].get("human_review_required"))}
                        for cid, v in old_verdicts.items()
                        if cid in new_verdicts and new_verdicts[cid]["verdict"] != v["verdict"]]
     done = store.get(prev, "done", "done") or {}
 
     resolved, still_open, new_items, unverified, requires_review = [], [], [], [], []
-    action_outcomes = []
+    action_outcomes, finding_diffs = [], []
     check_cache = {}
     for fid, f in old.items():
-        action = old_actions.get(fid) or {}
-        outcome = {"finding_id": fid, "message": f["message"],
-                   "action_type": action.get("type", ""),
-                   "action_status": action.get("status", ""),
-                   "closing_test": action.get("closing_test", "")}
-        if fid in new:
+        cur = new.get(fid)
+        action = new_actions.get(fid) or old_actions.get(fid) or {}
+        node_check = _status_key(f.get("node", ""))
+        base = {"finding_id": fid, "node": f.get("node", ""),
+                "rule": f.get("rule", ""), "subject": f.get("subject", ""),
+                "severity": f.get("severity", ""), "message": f["message"],
+                "previous_run": prev, "current_run": run if cur else None,
+                "previous_finding": f, "current_finding": cur,
+                "action_type": action.get("type", ""),
+                "action_status": action.get("status", ""),
+                "closing_test": action.get("closing_test", "")}
+        # Evidence files behind this finding across both runs.
+        ev_files = set()
+        for ev in f.get("evidence", []):
+            ev_files |= _evidence_files(prev, ev)
+        if cur is not None:
+            for ev in cur.get("evidence", []):
+                ev_files |= _evidence_files(run, ev)
+        touched_all = sorted(ev_files & changed_set)
+        if cur is not None:
             still_open.append(f["message"])
-            outcome["result"] = "still_open"
+            outcome = {**base, "outcome": "still_open",
+                       "evidence": sorted(set(f.get("evidence", [])) |
+                                          set(cur.get("evidence", []))),
+                       "changed_evidence_files": touched_all,
+                       "reason": _diff_reason("still_open", f, None,
+                                              touched_all, node_check)}
+            finding_diffs.append(outcome)
+            action_outcomes.append({"finding_id": fid, "message": f["message"],
+                                    "action_type": action.get("type", ""),
+                                    "action_status": action.get("status", ""),
+                                    "closing_test": action.get("closing_test", ""),
+                                    "result": "still_open"})
+            continue
+        # The finding disappeared — did its check actually run, and is the
+        # evidence behind it unchanged?
+        if new_status.get(node_check) != "ran":
+            unverified.append(f["message"])
+            result, closing = "unverified", None
         else:
-            # The finding disappeared — did its check actually run, and is the
-            # evidence behind it unchanged?
-            if new_status.get(_status_key(f["node"])) != "ran":
-                unverified.append(f["message"])
-                outcome["result"] = "unverified"
+            # Resolution requires the closing test to actually pass —
+            # a recorded closing-test description alone proves nothing.
+            closing = _closing_test_result(run, f, action, check_cache)
+            if touched_all:
+                result = "requires_review"
+            elif closing["result"] != "passed":
+                result = "requires_review"
             else:
-                ev_files = set()
-                for ev in f.get("evidence", []):
-                    ev_files |= _evidence_files(prev, ev)
-                touched = bool(ev_files & changed_set)
-                # Resolution requires the closing test to actually pass —
-                # a recorded closing-test description alone proves nothing.
-                closing = _closing_test_result(run, f, action, check_cache)
-                outcome["closing_test_result"] = closing["result"]
-                if touched:
-                    requires_review.append(f["message"])
-                    outcome["result"] = "requires_review"
-                    outcome["changed_evidence"] = sorted(ev_files & changed_set)
-                elif closing["result"] != "passed":
-                    requires_review.append(f["message"])
-                    outcome["result"] = "requires_review"
-                else:
-                    resolved.append(f["message"])
-                    outcome["result"] = "resolved"
-        action_outcomes.append(outcome)
+                result = "resolved"
+        touched = touched_all
+        {"resolved": resolved, "still_open": still_open,
+         "new": new_items, "unverified": unverified,
+         "requires_review": requires_review}[result].append(f["message"])
+        finding_diffs.append({**base, "outcome": result,
+                              "evidence": sorted(f.get("evidence", [])),
+                              "changed_evidence_files": touched,
+                              "closing_test_check": node_check,
+                              "closing_test_status":
+                                  (closing or {}).get("check_status"),
+                              "closing_test_result":
+                                  (closing or {}).get("result"),
+                              "closing_test_basis":
+                                  (closing or {}).get("basis"),
+                              "reason": _diff_reason(result, f, closing,
+                                                     touched, node_check)})
+        action_outcomes.append({"finding_id": fid, "message": f["message"],
+                                "action_type": action.get("type", ""),
+                                "action_status": action.get("status", ""),
+                                "closing_test": action.get("closing_test", ""),
+                                "result": result,
+                                "closing_test_result":
+                                    (closing or {}).get("result"),
+                                **({"changed_evidence": touched} if touched else {})})
     for i, f in new.items():
         if i not in old:
             new_items.append(f["message"])
+            action = new_actions.get(i) or {}
+            new_ev_files = set()
+            for ev in f.get("evidence", []):
+                new_ev_files |= _evidence_files(run, ev)
+            new_touched = sorted(new_ev_files & changed_set)
+            finding_diffs.append({
+                "finding_id": i, "node": f.get("node", ""),
+                "rule": f.get("rule", ""), "subject": f.get("subject", ""),
+                "severity": f.get("severity", ""), "message": f["message"],
+                "outcome": "new", "previous_run": None, "current_run": run,
+                "previous_finding": None, "current_finding": f,
+                "evidence": sorted(f.get("evidence", [])),
+                "changed_evidence_files": new_touched,
+                "action_type": action.get("type", ""),
+                "action_status": action.get("status", ""),
+                "closing_test": action.get("closing_test", ""),
+                "reason": _diff_reason("new", f, None, [], "")})
+    # Navigation target for each diff: previous-side outcomes open the
+    # baseline run's finding; new/still-open outcomes open the current run.
+    api_prev, api_cur = _api_run_id(prev), _api_run_id(run)
+    for d in finding_diffs:
+        target = api_cur if d["outcome"] in ("new", "still_open") else api_prev
+        d["link_run"] = target
+        d["link_finding"] = d["finding_id"]
     disputed = [cid for cid, v in new_verdicts.items() if v.get("disputed")]
     # Reviewer challenges carried over unresolved also count as disputed.
     disputed += [cid for cid, v in new_verdicts.items()
@@ -181,8 +358,12 @@ def compare(run: str, project: str) -> dict:
             "requires_review": requires_review,
             "disputed": disputed,
             "changed_files": changed,
+            "changed_file_details": changed_file_details,
             "verdict_changes": verdict_changes,
-            "action_outcomes": action_outcomes}
+            "action_outcomes": action_outcomes,
+            "finding_diffs": finding_diffs,
+            "baseline": {"previous": _run_descriptor(prev),
+                         "current": _run_descriptor(run)}}
 
 
 def build(run: str) -> str:

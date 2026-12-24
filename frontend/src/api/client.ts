@@ -314,6 +314,61 @@ export interface VerdictChange {
   claim: string;
   was: string;
   now: string;
+  evidence?: string[];
+  disputed?: boolean;
+  human_review_required?: boolean;
+}
+
+export type FindingOutcome =
+  "resolved" | "still_open" | "new" | "requires_review" | "unverified";
+
+export interface FindingDiff {
+  finding_id: string;
+  outcome: FindingOutcome | string;
+  node: string;
+  rule: string;
+  subject: string;
+  severity: string;
+  message: string;
+  previous_run: string | null;
+  current_run: string | null;
+  previous_finding: Finding | null;
+  current_finding: Finding | null;
+  evidence: string[];
+  changed_evidence_files: string[];
+  action_type: string;
+  action_status: string;
+  closing_test: string;
+  closing_test_check?: string;
+  closing_test_status?: string;
+  closing_test_result?: string;
+  closing_test_basis?: string;
+  reason: string;
+  link_run?: string;
+  link_finding?: string;
+}
+
+export interface ChangedFileDetail {
+  filename: string;
+  change_type: "added" | "modified" | "removed" | string;
+  previous_sha256: string | null;
+  current_sha256: string | null;
+  previous_bytes: number | null;
+  current_bytes: number | null;
+}
+
+export interface RunDescriptor {
+  run_id: string;
+  api_run_id: string;
+  decision: string;
+  decided_at: string | null;
+  manifest_sha256: string | null;
+  mode: string;
+}
+
+export interface ComparisonBaseline {
+  previous: RunDescriptor;
+  current: RunDescriptor;
 }
 
 export interface RunComparison {
@@ -326,8 +381,11 @@ export interface RunComparison {
   requires_review: string[];
   disputed: string[];
   changed_files: string[];
+  changed_file_details?: ChangedFileDetail[];
   verdict_changes: VerdictChange[];
   action_outcomes: ActionOutcome[];
+  finding_diffs?: FindingDiff[];
+  baseline?: ComparisonBaseline;
 }
 
 export interface CompareData {

@@ -1043,7 +1043,8 @@ def test_closing_test_fails_when_check_still_fires(projects, monkeypatch):
 
 def test_claim_finding_uses_claim_audit_status(projects):
     """Claim-node findings are produced by claim_audit, not a 'claim_check';
-    a disappeared claim finding must not be stuck at 'unverified'."""
+    a disappeared claim finding must not be stuck at 'unverified'. Being
+    AI-only it cannot auto-resolve either — it requires human review."""
     from fieldproof import report as report_mod
     store.put("prevCl", "meta", "project", {"folder": "pcl", "files": {}})
     store.put("prevCl", "done", "done", {"project": "pcl", "decision": "approve"})
@@ -1058,8 +1059,14 @@ def test_claim_finding_uses_claim_audit_status(projects):
     store.put("newCl", "meta", "project", {"folder": "pcl", "files": {}})
     store.put("newCl", "check_status", "claim_audit", "ran")
     diff = report_mod.compare("newCl", "pcl")
-    assert "Claim C01 is contradicted" in diff["resolved"]
+    assert "Claim C01 is contradicted" in diff["requires_review"]
     assert diff["unverified"] == []
+    assert diff["resolved"] == []
+    # an explicit human disposition resolves the AI-only finding
+    store.put("newCl", "disposition", "F-cl",
+              {"decision": "resolved", "reviewer": "ecologist"})
+    diff = report_mod.compare("newCl", "pcl")
+    assert "Claim C01 is contradicted" in diff["resolved"]
 
 
 def test_closing_test_without_description_never_resolves(projects):
