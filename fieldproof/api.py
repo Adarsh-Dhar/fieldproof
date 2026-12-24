@@ -1003,6 +1003,24 @@ def reaudit(run_id: str, offline: bool = False,
                                    acknowledge_warnings=acknowledge_warnings)}
 
 
+@app.get("/runs/{run_id}/compare")
+def run_compare(run_id: str):
+    """Re-audit comparison: this run vs the previous decided run.
+
+    Returns report.compare() output — resolved / still-open / new /
+     requires-review / unverified findings, verdict changes, changed
+    evidence files, disputed claims and per-finding action outcomes.
+    compare() may persist 'close_test' records (its designed audit trail);
+    it is otherwise read-only and creates no jobs.
+    """
+    run = _resolve(run_id)
+    project = (store.get(run, "meta", "project") or {}).get("folder") or ""
+    from . import report as report_mod
+    diff = report_mod.compare(run, project)
+    return {"run_id": run, "project": project,
+            "has_comparison": bool(diff), "comparison": diff}
+
+
 @app.get("/runs/{run_id}/report", response_class=PlainTextResponse)
 def run_report(run_id: str):
     job = _JOBS.get(run_id)

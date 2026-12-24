@@ -126,6 +126,7 @@ export const api = {
   findings: (id: string) => req<Finding[]>(`/runs/${id}/findings`),
   mapData: (id: string) => req<MapData>(`/runs/${id}/map`),
   trace: (id: string) => req<TraceData>(`/runs/${id}/trace`),
+  compare: (id: string) => req<CompareData>(`/runs/${id}/compare`),
   claims: (id: string) => req<ClaimVerdictPair[]>(`/runs/${id}/claims`),
   actions: (id: string) => req<ActionItem[]>(`/runs/${id}/actions`),
   challenges: (id: string) => req<Challenges>(`/runs/${id}/challenges`),
@@ -294,6 +295,46 @@ export interface TraceData {
   links: TraceLink[];
   dangling: DanglingRef[];
   stats: Record<string, number>;
+}
+
+/* ---- Re-audit comparison (/runs/{id}/compare) --------------------------- */
+
+export interface ActionOutcome {
+  finding_id: string;
+  message: string;
+  action_type: string;
+  action_status: string;
+  closing_test: string;
+  result: string;               // still_open | resolved | unverified | requires_review
+  closing_test_result?: string; // passed | failed | not_run
+  changed_evidence?: string[];
+}
+
+export interface VerdictChange {
+  claim: string;
+  was: string;
+  now: string;
+}
+
+export interface RunComparison {
+  previous_run: string;
+  previous_decision: string;
+  resolved: string[];
+  still_open: string[];
+  new: string[];
+  unverified: string[];
+  requires_review: string[];
+  disputed: string[];
+  changed_files: string[];
+  verdict_changes: VerdictChange[];
+  action_outcomes: ActionOutcome[];
+}
+
+export interface CompareData {
+  run_id: string;
+  project: string;
+  has_comparison: boolean;
+  comparison: RunComparison | Record<string, never>;
 }
 
 export interface Finding {

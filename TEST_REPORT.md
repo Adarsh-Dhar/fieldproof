@@ -549,3 +549,48 @@ and filters by source-node existence after all nodes are built.
   not parsed into graph edges — only structured evidence IDs are.
 - No graph visualisation (node-link diagram); the explorer is
   list/detail-based.
+
+## 13. Run comparison explorer — Feature 4 (2026-12-24)
+
+### Implementation
+
+- Backend: `GET /runs/{run_id}/compare` exposes the existing
+  `report.compare()` diff (previous decided run vs current) as JSON:
+  resolved / still-open / new / requires-review / unverified findings,
+  verdict changes, changed evidence files, disputed claims and
+  per-finding action outcomes with closing-test results. Reuses the
+  report's conservative resolution rules — a disappeared finding only
+  counts as resolved when its check ran and its closing test passed.
+- Frontend: `/compare` page (`frontend/src/pages/Compare.tsx`) with a
+  summary strip, sectioned finding lists, verdict-change and
+  changed-file tables, disputed claims, and a per-finding outcomes
+  table linking to the Findings page. Sidebar entry "Run comparison"
+  after Re-audit.
+
+### Automated tests
+
+| Suite | Command | Result |
+|---|---|---|
+| Backend compare API | `.venv/bin/python -m pytest tests/test_compare_api.py -q` | **4 passed**, 0 failed |
+| Frontend build | `npm run build` | success |
+| Frontend unit tests | `npm test -- --run` | **45 passed**, 0 failed |
+
+`tests/test_compare_api.py` covers: 404 on unknown run, first-run
+empty state, resolved/requires-review/unverified/still-open/new
+classification, changed-file detection via manifest hashes, verdict
+changes, disputed claims, per-finding action outcomes, and no audit
+jobs created.
+
+### Manual browser verification (p-1 run `b55ea022` vs approved `45f338d4`)
+
+- Summary strip: 0 resolved · 40 still open · 0 new · 0 need review ·
+  0 unverified · 0 disputed · 0 files changed — correct, since the
+  re-audit ran on identical evidence.
+- Still-open list and per-finding outcomes table render; finding ids
+  link to the Findings page.
+
+### Notes
+
+- `report.compare()` persists `close_test` records as its designed
+  audit trail (idempotent); the endpoint creates no jobs and does not
+  call any model.

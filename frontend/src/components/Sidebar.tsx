@@ -12,6 +12,7 @@ const LINKS = [
   ["/approval", "Approval"],
   ["/claims", "Claim review"],
   ["/reaudit", "Re-audit"],
+  ["/compare", "Run comparison"],
   ["/report", "Report"],
 ] as const;
 
