@@ -44,7 +44,7 @@ FC_LINE = {"type": "FeatureCollection", "features": [
 
 
 def make_project(root: Path, name="p", meta=None, report="# Report\n\nText.\n",
-                 surveys=SURVEYS, obs=OBS, files=None, skip=()):
+                 surveys=SURVEYS, obs=OBS, files=None, skip=(), photos=True):
     d = root / name
     d.mkdir(parents=True, exist_ok=True)
     (d / "project.json").write_text(json.dumps(meta or META))
@@ -67,9 +67,10 @@ def make_project(root: Path, name="p", meta=None, report="# Report\n\nText.\n",
             (d / fname).write_text(content)
         else:
             (d / fname).write_bytes(content)
-    # a real PNG so the photographs check passes
-    (d / "photos").mkdir(exist_ok=True)
-    (d / "photos" / "p1.png").write_bytes(PNG)
+    if photos:
+        # a real PNG so the photographs check passes when wanted
+        (d / "photos").mkdir(exist_ok=True)
+        (d / "photos" / "p1.png").write_bytes(PNG)
     for fname in skip:
         (d / fname).unlink(missing_ok=True)
     return d
@@ -172,10 +173,65 @@ def test_malformed_geojson_is_warning_not_blocker(projects):
     assert check(r, "geo_boundary")["status"] == "warning"
 
 
+def test_inline_weather_complete_start_and_end(projects):
+    make_project(projects)  # helper surveys.csv has both phases filled
+    r = readiness.inspect_project("p")
+    assert check(r, "weather_records")["status"] == "passed"
+
+
+def test_inline_weather_start_only_warns(projects):
+    surveys = ("id,survey_date,walk_start,walk_end,method,equipment,surveyor,"
+               "weather_start_temp_c,weather_start_wind_ms\n"
+               "SV-1,2026-06-24,22:00,23:30,nbw,detector,ecologist,12,2\n")
+    make_project(projects, surveys=surveys)
+    r = readiness.inspect_project("p")
+    assert r["status"] == "ready_with_warnings"
+    c = check(r, "weather_records")
+    assert c["status"] == "warning" and "end" in c["message"]
+
+
+def test_inline_weather_end_only_warns(projects):
+    surveys = ("id,survey_date,walk_start,walk_end,method,equipment,surveyor,"
+               "weather_end_temp_c,weather_end_rain_mm\n"
+               "SV-1,2026-06-24,22:00,23:30,nbw,detector,ecologist,11,0\n")
+    make_project(projects, surveys=surveys)
+    r = readiness.inspect_project("p")
+    assert check(r, "weather_records")["status"] == "warning"
+    assert "start" in check(r, "weather_records")["message"]
+
+
+def test_inline_weather_qualitative_values_count(projects):
+    # Beaufort force and a rain description are qualitative weather
+    # evidence — they document the endpoint without being numbers.
+    surveys = ("id,survey_date,walk_start,walk_end,method,equipment,surveyor,"
+               "weather_start_wind_beaufort,weather_start_rain_desc,"
+               "weather_end_wind_desc,weather_end_rain_desc\n"
+               "SV-1,2026-06-24,22:00,23:30,nbw,detector,ecologist,"
+               "3,none,light wind,none\n")
+    make_project(projects, surveys=surveys)
+    r = readiness.inspect_project("p")
+    assert check(r, "weather_records")["status"] == "passed"
+
+
+def test_inline_weather_single_field_warns(projects):
+    # The reviewer's example: one numeric field is not endpoint coverage.
+    surveys = ("id,survey_date,walk_start,walk_end,method,equipment,surveyor,"
+               "weather_start_temp_c\n"
+               "SV-1,2026-06-24,22:00,23:30,nbw,detector,ecologist,6\n")
+    make_project(projects, surveys=surveys)
+    r = readiness.inspect_project("p")
+    assert check(r, "weather_records")["status"] == "warning"
+
+
 def test_missing_weather_endpoint_warns(projects):
+    # Survey has no inline weather; the weather CSV covers only one
+    # endpoint, so the missing phase must surface as a warning.
+    surveys = ("id,survey_date,walk_start,walk_end,method,equipment,surveyor\n"
+               "SV-1,2026-06-24,22:00,23:30,nbw,detector,ecologist\n")
     weather = ("survey_id,recorded_at,temperature_c\n"
                "SV-1,2026-06-24T22:00,12\n")
-    make_project(projects, files={"weather.csv": weather})
+    make_project(projects, surveys=surveys,
+                 files={"weather.csv": weather})
     r = readiness.inspect_project("p")
     assert r["status"] == "ready_with_warnings"
     assert check(r, "weather_records")["status"] == "warning"
@@ -189,6 +245,13 @@ def test_missing_coordinate_precision_warns(projects):
     r = readiness.inspect_project("p")
     assert r["status"] == "ready_with_warnings"
     assert check(r, "coordinate_completeness")["status"] == "warning"
+
+
+def test_missing_photographs_is_informational(projects):
+    make_project(projects, photos=False)
+    r = readiness.inspect_project("p")
+    assert r["status"] == "ready"
+    assert check(r, "photographs")["status"] == "passed"
 
 
 def test_manifest_hash_changes_when_file_changes(projects):
@@ -244,10 +307,26 @@ def test_blocked_start_run_returns_409_and_no_job(projects, client):
     assert not api._JOBS
 
 
+def test_ready_project_starts_without_acknowledgement(projects, client):
+    make_project(projects, name="ready-p")
+    r = client.post("/projects/ready-p/runs", params={"offline": True})
+    assert r.status_code == 200, r.text
+    assert r.json()["run_id"]
+
+
 def test_warning_level_project_can_start_audit(projects, client):
     obs = OBS + "OBS-2,SV-99,Plecotus auritus,2026-06-24T23:10," \
                 "52.001,-1.498,10\n"
-    make_project(projects, obs=obs)
-    r = client.post("/projects/p/runs", params={"offline": True})
+    make_project(projects, name="warned-p", obs=obs)
+    # warnings require explicit acknowledgement
+    r = client.post("/projects/warned-p/runs", params={"offline": True})
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "READINESS_ACK_REQUIRED"
+    # acknowledged warnings allow the audit
+    r = client.post("/projects/warned-p/runs",
+                    params={"offline": True, "acknowledge_warnings": True})
     assert r.status_code == 200, r.text
     assert r.json()["run_id"]
+    job = next(j for j in api._JOBS.values()
+               if j.get("acknowledge_warnings"))
+    assert job["readiness"]["status"] == "ready_with_warnings"

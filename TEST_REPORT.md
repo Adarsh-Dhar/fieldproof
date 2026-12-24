@@ -337,3 +337,71 @@ confirmed ecologist review; `rules.yaml` meta now reads
 `verified_at` cleared. Per-rule `verified_by`/`verified_at` fields also
 remain null. The product must not imply professional ecological
 certification until a qualified ecologist completes that review.
+
+## 11. Evidence Readiness dashboard (2026-12-24)
+
+New pre-audit feature: a read-only `inspect_project()`
+(`fieldproof/readiness.py`) reusing the ingest parsers, exposed at
+`GET /projects/{project}/readiness`, plus a `/readiness` frontend page and
+audit-start gating.
+
+### Behaviour
+
+- Three check outcomes (`passed` / `warning` / `blocker`) rolled up to
+  `ready` / `ready_with_warnings` / `blocked` — no percentage score.
+- Technical blockers only: missing/invalid `project.json`, unsupported
+  scope, missing/ambiguous/unreadable report, missing required CSVs,
+  missing canonical columns, unreadable or empty required CSVs, oversized
+  required files.
+- Everything else warns: unknown survey references (e.g. p-1's `SV-99`),
+  duplicate/missing ids, bad dates, missing coordinates or
+  `uncertainty_m`, incomplete weather endpoints, missing/invalid GeoJSON
+  layers, absent photographs (informational pass when none supplied).
+- `POST /projects/{p}/runs` and `/runs/{id}/reaudit` return **409
+  `READINESS_BLOCKED`** on blockers and **409 `READINESS_ACK_REQUIRED`**
+  on warnings without `acknowledge_warnings=true`. The readiness status,
+  manifest SHA-256 and acknowledgement flag are persisted on the job and
+  into the run's `meta/readiness` record — separate from human approval.
+- Audit Execution re-fetches readiness immediately before starting, so a
+  changed manifest can never ride on a stale check.
+
+### Post-review fixes (same day)
+
+- Inline `surveys.csv` weather is now validated by phase and metric
+  (`_inline_weather_phases`), merged with external weather-CSV phases —
+  a start-only or end-only record warns instead of passing silently.
+- Absent `photos/` content is informational (`passed`), not a warning;
+  present-but-broken image files still warn.
+- Warning acknowledgement is enforced server-side and recorded.
+
+### Demo project results
+
+| Project | Status | Warnings |
+|---|---|---|
+| `clean` | **ready** (19 passed, 0 warnings) | — |
+| `flawed` | ready_with_warnings | `SV-99` reference; SV-2 missing end weather |
+| `p-1` (Willowmere) | ready_with_warnings | `SV-99` reference; SV-2 missing end weather |
+
+### Verification on this machine
+
+| Check | Command | Result |
+|---|---|---|
+| Backend suite | `.venv/bin/python -m pytest -q` | **103 passed**, 0 failed (~26s; includes all 25 readiness tests) |
+| Frontend suite | `npm test` (`vitest run`) | **26 passed**, 0 failed (includes 11 readiness/gating tests) |
+| Frontend build | `npm run build` (`tsc -b && vite build`) | success |
+| Readiness endpoint | `inspect_project('p-1')` | `ready_with_warnings`, manifest `ea84d418…`, 13 files inventoried |
+| Blocked audit start | `POST /projects/{p}/runs` on project missing `observations.csv` | HTTP 409 `READINESS_BLOCKED`, no job created |
+| Warning audit start | same endpoint without `acknowledge_warnings` | HTTP 409 `READINESS_ACK_REQUIRED`; with it → 200 + run id |
+
+New tests: `tests/test_readiness.py` (25 tests — clean/flawed/blocked
+scenarios, inline weather phases, manifest-hash freshness, no-audit
+creation, 409 enforcement) and `frontend/src/api/readiness.test.ts`
+(11 tests — API client, status helpers, audit-gating rules).
+
+### Still pending
+
+- Component-level DOM tests for the readiness page: the repo has no
+  jsdom/testing-library dependency, so frontend coverage is at the
+  API-client and pure-logic level (`auditGate.ts`, page helpers).
+- Live Gemini audits have not been re-run since the readiness gate was
+  added; the gate itself is covered by API-level tests only.

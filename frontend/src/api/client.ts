@@ -118,8 +118,10 @@ export const api = {
       method: "DELETE",
       body: JSON.stringify({ path, confirm: true }),
     }),
-  startRun: (p: string, offline: boolean) =>
-    req(`/projects/${p}/runs?offline=${offline}`, { method: "POST" }),
+  startRun: (p: string, offline: boolean,
+             acknowledgeWarnings = false) =>
+    req(`/projects/${p}/runs?offline=${offline}` +
+        `&acknowledge_warnings=${acknowledgeWarnings}`, { method: "POST" }),
   runStatus: (id: string) => req<RunStatus>(`/runs/${id}`),
   findings: (id: string) => req<Finding[]>(`/runs/${id}/findings`),
   claims: (id: string) => req<ClaimVerdictPair[]>(`/runs/${id}/claims`),
@@ -128,8 +130,11 @@ export const api = {
   evidence: (id: string, eid: string) => req(`/runs/${id}/evidence/${eid}`),
   submitApproval: (id: string, body: ApprovalBody) =>
     req(`/runs/${id}/approval`, { method: "POST", body: JSON.stringify(body) }),
-  reaudit: (id: string, offline: boolean) =>
-    req(`/runs/${id}/reaudit?offline=${offline}`, { method: "POST" }),
+  reaudit: (id: string, offline: boolean,
+            acknowledgeWarnings = false) =>
+    req(`/runs/${id}/reaudit?offline=${offline}` +
+        `&acknowledge_warnings=${acknowledgeWarnings}`,
+        { method: "POST" }),
   report: (id: string) => req<string>(`/runs/${id}/report`),
 };
 

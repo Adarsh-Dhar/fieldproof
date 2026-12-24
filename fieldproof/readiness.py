@@ -33,8 +33,8 @@ from .ingest import (GEO_SUFFIX, OBS_REQUIRED, REPORT_SUFFIXES,
                      SURVEY_REQUIRED, _col_tokens, _finite_float,
                      _geo_logical_name, _norm_col, _pick_report,
                      _read_table, _read_weather_csv, _sha256,
-                     _validate_project, _weather_sort_key, project_dir,
-                     read_pages)
+                     _validate_project, _weather_phase, _weather_sort_key,
+                     project_dir, read_pages)
 
 SEASONS = {"spring", "summer", "autumn", "winter"}
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".heic", ".heif", ".tif", ".tiff"}
@@ -371,15 +371,34 @@ def _weather_dated_files(d: Path, files: dict):
     return out
 
 
-def _row_has_weather(row: dict) -> bool:
-    return any(_WEATHER_COL.search(_norm_col(k)) and str(v or "").strip()
-               for k, v in row.items())
+def _inline_weather_phases(row: dict) -> tuple[bool, set]:
+    """Weather evidence inside one surveys.csv row, split by phase.
+
+    Returns (has_any_weather, {"start"|"end"}). Phase comes from the same
+    _weather_phase() token rule the weather-CSV parser uses, so canonical
+    weather_start_*/weather_end_* columns and project-specific names like
+    weather_start / weather_end are treated identically. Unphased values
+    (temperature_c, weather_notes, ...) prove weather was recorded but do
+    not by themselves document either endpoint.
+    """
+    has_any, phases = False, set()
+    for k, v in row.items():
+        if not str(v or "").strip():
+            continue
+        nk = _norm_col(k)
+        if not _WEATHER_COL.search(nk):
+            continue
+        has_any = True
+        phase = _weather_phase(nk)
+        if phase:
+            phases.add(phase)
+    return has_any, phases
 
 
 def _check_weather(d: Path, files: dict, survey_rows, survey_ids: set,
                    checks: list[dict]) -> None:
     problems = []
-    records = []  # (survey_id, phase) pairs from weather CSVs
+    by_survey: dict[str, list] = {}
     for rel, p in _weather_dated_files(d, files):
         try:
             parsed = _read_weather_csv(p)
@@ -388,47 +407,56 @@ def _check_weather(d: Path, files: dict, survey_rows, survey_ids: set,
             continue
         for rec in parsed:
             sid = str(rec.get("survey_id") or "").strip()
-            records.append((sid, rec))
+            if sid:
+                by_survey.setdefault(sid, []).append(rec)
             if sid and sid not in survey_ids:
                 problems.append(
                     f"{rel} row {rec.get('source_row', '?')}: weather record "
                     f"references unknown survey {sid!r}")
 
-    # Endpoint completeness: a survey backed by weather CSV rows should have
-    # both a start and an end phase (explicit, or inferred by timestamp
-    # order exactly as _merge_weather does).
-    by_survey: dict[str, list] = {}
-    for sid, rec in records:
-        if sid:
-            by_survey.setdefault(sid, []).append(rec)
-    for sid, recs in sorted(by_survey.items()):
-        explicit = {r.get("phase") for r in recs
-                    if r.get("phase") in ("start", "end")}
-        missing = [ph for ph in ("start", "end") if ph not in explicit]
-        unphased = sorted((r for r in recs
+    # Endpoint completeness for external weather CSVs: explicit phases win;
+    # unphased rows fill the missing endpoints in timestamp order, exactly
+    # as ingest._merge_weather infers them.
+    csv_phases: dict[str, set] = {}
+    for sid, recs in by_survey.items():
+        phases = {r.get("phase") for r in recs
+                  if r.get("phase") in ("start", "end")}
+        missing = [ph for ph in ("start", "end") if ph not in phases]
+        for rec in sorted((r for r in recs
                            if r.get("phase") not in ("start", "end")),
-                          key=_weather_sort_key)
-        for rec in unphased:
+                          key=_weather_sort_key):
             if not missing:
                 break
-            rec = dict(rec, phase=missing.pop(0))
-        if missing:
-            problems.append(
-                f"survey {sid}: weather records cover only one endpoint "
-                f"(missing {', '.join(missing)} phase)")
+            phases.add(missing.pop(0))
+        csv_phases[sid] = phases
 
-    # Surveys with no weather evidence at all — inline columns or CSV rows.
-    csv_sids = set(by_survey)
-    undocumented = []
+    # Inline weather inside surveys.csv, validated by phase and metric the
+    # same way: a start-only or end-only record is an incomplete endpoint.
+    inline: dict[str, tuple[bool, set]] = {}
     for r in (survey_rows or []):
         sid = _row_id(r)
-        if sid and sid not in csv_sids and not _row_has_weather(r):
+        if sid:
+            inline[sid] = _inline_weather_phases(r)
+
+    # Merge both evidence paths per survey, then verify each survey has
+    # weather documentation for both endpoints (or none at all, which is
+    # reported separately as undocumented).
+    undocumented, gaps = [], []
+    for sid in sorted(set(inline) | set(csv_phases)):
+        has_inline, iph = inline.get(sid, (False, set()))
+        phases = iph | csv_phases.get(sid, set())
+        if not has_inline and sid not in csv_phases:
             undocumented.append(sid)
-    if survey_rows is not None and not records and \
-            all(not _row_has_weather(r) for r in survey_rows):
-        problems.append("No weather evidence found: surveys.csv has no "
-                        "weather columns and no weather CSV was supplied.")
-    elif undocumented:
+            continue
+        missing = [ph for ph in ("start", "end") if ph not in phases]
+        if missing:
+            gaps.append(
+                f"survey {sid}: weather evidence covers only "
+                f"{'/'.join(sorted(phases)) or 'no'} endpoint(s) — missing "
+                f"{', '.join(missing)}")
+    if gaps:
+        problems.append("Incomplete weather endpoints — " + "; ".join(gaps))
+    if undocumented:
         problems.append("Surveys without weather documentation: "
                         + ", ".join(undocumented[:8])
                         + (f" (+{len(undocumented) - 8} more)"
@@ -528,28 +556,41 @@ def _check_photos(d: Path, files: dict, checks: list[dict]) -> None:
     problems = []
     bad_sigs = []
     if not photos:
-        problems.append("No photographs found under photos/.")
-    else:
-        try:
-            from .api import _has_image_signature  # avoid import cycle
-            for rel in photos:
-                suffix = Path(rel).suffix.lower()
-                data = (d / rel).read_bytes()
-                if not _has_image_signature(suffix, data):
-                    bad_sigs.append(rel)
-        except Exception:
-            pass  # signature check is best-effort; never block on it
-        if bad_sigs:
-            problems.append("Files that do not look like images: "
-                            + ", ".join(bad_sigs[:5]))
+        # Photographs are optional evidence: absence is informational,
+        # not a defect — only present-but-broken files warn.
+        checks.append(_check(
+            "photographs", "Required evidence", "Photographs", "passed",
+            "No photographs supplied (optional evidence).", file="photos/",
+            action="Upload JPG, PNG, HEIC or TIFF photographs if the "
+                   "audit should cite them."))
+        if others:
+            checks.append(_check(
+                "photographs_files", "Required evidence", "Photograph files",
+                "warning",
+                "Unrecognised files in photos/: " + ", ".join(others[:5]),
+                file="photos/",
+                action="Remove non-image files or rename them with an "
+                       "image extension."))
+        return
+    try:
+        from .api import _has_image_signature  # avoid import cycle
+        for rel in photos:
+            suffix = Path(rel).suffix.lower()
+            data = (d / rel).read_bytes()
+            if not _has_image_signature(suffix, data):
+                bad_sigs.append(rel)
+    except Exception:
+        pass  # signature check is best-effort; never block on it
+    if bad_sigs:
+        problems.append("Files that do not look like images: "
+                        + ", ".join(bad_sigs[:5]))
     if others:
         problems.append("Unrecognised files in photos/: "
                         + ", ".join(others[:5]))
     _merge_check(checks, "photographs", "Required evidence", "Photographs",
                  problems, f"{len(photos)} photograph(s) found.",
                  file="photos/",
-                 action="Upload JPG, PNG, HEIC or TIFF photographs if the "
-                        "audit should cite them.")
+                 action="Replace files that fail image validation.")
 
 
 def _check_file_health(skipped: list, checks: list[dict]) -> None:

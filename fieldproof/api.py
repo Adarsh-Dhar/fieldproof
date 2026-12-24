@@ -652,6 +652,22 @@ def _make_on_pause(api_id: str, job: dict, project: str, offline: bool):
     return on_pause
 
 
+def _record_readiness(job: dict) -> None:
+    """Persist which evidence manifest the audit was started against, and
+    whether readiness warnings were acknowledged — kept separate from the
+    human approval decision."""
+    r = job.get("readiness")
+    internal = job.get("internal")
+    if not r or not internal:
+        return
+    store.put(internal, "meta", "readiness",
+              {"status": r["status"],
+               "manifest_sha256": r["manifest_sha256"],
+               "summary": r["summary"],
+               "warnings_acknowledged": bool(job.get("acknowledge_warnings")),
+               "checked_at": r["checked_at"]})
+
+
 def _finish_job(api_id: str, job: dict, project: str):
     """Record the terminal state of a finished/failed audit worker."""
     internal = job.get("internal")
@@ -665,11 +681,14 @@ def _finish_job(api_id: str, job: dict, project: str):
         _persist(api_id, "finished")
 
 
-def _require_auditable(project: str) -> None:
-    """Server-side readiness gate: technical blockers refuse audit start.
+def _require_auditable(project: str,
+                       acknowledge_warnings: bool = False) -> dict:
+    """Server-side readiness gate.
 
-    Warnings never block — a project with deliberate ecological defects
-    must remain auditable so the audit can find them.
+    Technical blockers always refuse audit start. A project with warnings
+    additionally requires explicit acknowledgement so the decision is
+    auditable, not just a UI checkbox. Returns the readiness payload so the
+    caller can record the manifest hash it approved.
     """
     readiness = inspect_project(project)
     if readiness["status"] == "blocked":
@@ -677,18 +696,31 @@ def _require_auditable(project: str) -> None:
             "code": "READINESS_BLOCKED",
             "message": "Project evidence has technical blockers.",
             "readiness": readiness})
+    if readiness["status"] == "ready_with_warnings" \
+            and not acknowledge_warnings:
+        raise HTTPException(409, detail={
+            "code": "READINESS_ACK_REQUIRED",
+            "message": "Project evidence has readiness warnings that must "
+                       "be acknowledged before starting an audit.",
+            "readiness": readiness})
+    return readiness
 
 
-def _start_audit(project: str, offline: bool, model=None) -> str:
-    _require_auditable(project)
+def _start_audit(project: str, offline: bool, model=None,
+                 acknowledge_warnings: bool = False) -> str:
+    readiness = _require_auditable(project, acknowledge_warnings)
     api_id = uuid.uuid4().hex[:8]
     job = {"project": project, "internal": None, "done": threading.Event(),
            "result": None, "error": None, "approval_wait": threading.Event(),
            "reply": None, "model": model, "offline": offline, "pause": None,
-           "approval_message": None}
+           "approval_message": None, "readiness": readiness,
+           "acknowledge_warnings": acknowledge_warnings}
     with _JOBS_LOCK:
         _JOBS[api_id] = job
-    _persist(api_id, "starting")
+    _persist(api_id, "starting",
+             readiness_status=readiness["status"],
+             readiness_manifest_sha256=readiness["manifest_sha256"],
+             warnings_acknowledged=acknowledge_warnings)
 
     def work():
         try:
@@ -703,6 +735,7 @@ def _start_audit(project: str, offline: bool, model=None) -> str:
                 runs = store.runs_for_project(project)
                 job["internal"] = runs[-1] if runs else None
             if job["internal"]:
+                _record_readiness(job)
                 store.put(job["internal"], "job", api_id,
                           {"api_run_id": api_id, "project": project,
                            "status": "finished",
@@ -795,7 +828,8 @@ def _recover_jobs() -> None:
 
 
 @app.post("/projects/{project}/runs")
-def start_run(project: str, offline: bool = False):
+def start_run(project: str, offline: bool = False,
+              acknowledge_warnings: bool = False):
     _project_dir_or_404(project)
     with _JOBS_LOCK:
         for j in _JOBS.values():
@@ -805,7 +839,8 @@ def start_run(project: str, offline: bool = False):
                     "message": f"An audit for {project!r} is already running "
                                "or awaiting approval. Wait for it to finish "
                                "instead of starting another."})
-    return {"run_id": _start_audit(project, offline)}
+    return {"run_id": _start_audit(project, offline,
+                                   acknowledge_warnings=acknowledge_warnings)}
 
 
 @app.get("/runs/{run_id}")
@@ -926,7 +961,8 @@ def submit_approval(run_id: str, body: ApprovalIn):
 
 
 @app.post("/runs/{run_id}/reaudit")
-def reaudit(run_id: str, offline: bool = False):
+def reaudit(run_id: str, offline: bool = False,
+            acknowledge_warnings: bool = False):
     job = _JOBS.get(run_id)
     if job:
         project = job["project"]
@@ -939,7 +975,8 @@ def reaudit(run_id: str, offline: bool = False):
                        or {}).get("folder")
     if not project:
         raise HTTPException(404, "project not found")
-    return {"run_id": _start_audit(project, offline)}
+    return {"run_id": _start_audit(project, offline,
+                                   acknowledge_warnings=acknowledge_warnings)}
 
 
 @app.get("/runs/{run_id}/report", response_class=PlainTextResponse)

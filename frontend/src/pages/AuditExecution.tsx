@@ -5,6 +5,8 @@ import { api, ApiError, type ProjectReadiness, type RunStatus }
 import { useSelection } from "../api/selection";
 import AgentProgress from "../components/AgentProgress";
 import StatusBadge from "../components/StatusBadge";
+import { auditBlocked, startDisabled, startErrorMessage,
+         warningsNeedAck } from "./auditGate";
 
 const READINESS_LABEL = {
   ready: "Ready",
@@ -67,32 +69,27 @@ export default function AuditExecution() {
       setErr(e instanceof ApiError ? e.message : String(e?.message ?? e));
       return;
     }
-    if (r.status === "blocked") {
-      setErr("Evidence has technical blockers. Fix them on the " +
-             "Evidence readiness page before starting an audit.");
+    if (auditBlocked(r)) {
+      setErr(startErrorMessage(undefined, r));
       return;
     }
-    if (r.status === "ready_with_warnings" && !ackWarnings) {
-      setErr("Acknowledge the readiness warnings below before starting " +
-             "the audit.");
+    if (warningsNeedAck(r) && !ackWarnings) {
+      setErr(startErrorMessage(undefined, r));
       return;
     }
     try {
-      const res: any = await api.startRun(project, offline);
+      const res: any = await api.startRun(project, offline, ackWarnings);
       chooseRun(res.run_id);
     } catch (e: any) {
-      if (e instanceof ApiError && e.code === "READINESS_BLOCKED") {
-        setErr("The server reports technical blockers in this project's " +
-               "evidence. Review the Evidence readiness page.");
+      if (e instanceof ApiError &&
+          (e.code === "READINESS_BLOCKED" || e.code === "READINESS_ACK_REQUIRED")) {
+        setErr(startErrorMessage(e.code, r));
         api.readiness(project).then(setReadiness).catch(() => {});
       } else {
         setErr(String(e.message ?? e));
       }
     }
   }
-
-  const blocked = readiness?.status === "blocked";
-  const warnUnacked = readiness?.status === "ready_with_warnings" && !ackWarnings;
 
   return (
     <section>
@@ -124,7 +121,7 @@ export default function AuditExecution() {
           Offline mode (scripted model — clearly labelled, not AI judgement)
         </label>
         <button onClick={start}
-                disabled={!project || blocked || warnUnacked}>
+                disabled={!project || startDisabled(readiness, ackWarnings)}>
           Start audit
         </button>
         {err && <p className="error">{err}</p>}

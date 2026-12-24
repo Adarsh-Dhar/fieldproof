@@ -3,6 +3,8 @@ import { api, ApiError, type ProjectReadiness, type ReadinessCheck }
   from "./client";
 import { STATUS_LABEL, groupChecksByCategory, corrections }
   from "../pages/EvidenceReadiness";
+import { auditBlocked, startDisabled, startErrorMessage,
+         warningsNeedAck } from "../pages/auditGate";
 
 // Minimal localStorage stub — vitest runs in node, not a browser.
 const store = new Map<string, string>();
@@ -83,5 +85,45 @@ describe("readiness view helpers", () => {
   it("empty checks yield no corrections (empty-project safe)", () => {
     expect(corrections([])).toEqual([]);
     expect(groupChecksByCategory([])).toEqual([]);
+  });
+});
+
+describe("audit start gating", () => {
+  it("ready projects can start without acknowledgement", () => {
+    const r = readiness({ status: "ready" });
+    expect(auditBlocked(r)).toBe(false);
+    expect(warningsNeedAck(r)).toBe(false);
+    expect(startDisabled(r, false)).toBe(false);
+  });
+
+  it("blocked projects can never start", () => {
+    const r = readiness({ status: "blocked" });
+    expect(auditBlocked(r)).toBe(true);
+    expect(startDisabled(r, true)).toBe(true);
+    expect(startDisabled(r, false)).toBe(true);
+  });
+
+  it("warnings require acknowledgement before start", () => {
+    const r = readiness({ status: "ready_with_warnings" });
+    expect(warningsNeedAck(r)).toBe(true);
+    expect(startDisabled(r, false)).toBe(true);
+    expect(startDisabled(r, true)).toBe(false);
+  });
+
+  it("null readiness does not disable the button (fresh check on start)", () => {
+    expect(startDisabled(null, false)).toBe(false);
+  });
+
+  it("maps server readiness error codes to human messages", () => {
+    expect(startErrorMessage("READINESS_BLOCKED", null)).toContain("blockers");
+    expect(startErrorMessage("READINESS_ACK_REQUIRED", null))
+      .toContain("acknowledgement");
+    expect(startErrorMessage("OTHER", null)).toBe("");
+    // falls back to local readiness state when no code is given
+    expect(startErrorMessage(undefined,
+      readiness({ status: "blocked" }))).toContain("blockers");
+    expect(startErrorMessage(undefined,
+      readiness({ status: "ready_with_warnings" })))
+      .toContain("warnings");
   });
 });
