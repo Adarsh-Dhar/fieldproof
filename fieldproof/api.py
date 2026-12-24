@@ -881,6 +881,18 @@ def run_status(run_id: str):
     return {"run_id": run, "finished": True, **_snapshot(run)}
 
 
+@app.get("/runs/{run_id}/map")
+def run_map(run_id: str):
+    """Run-scoped geographic evidence for the Evidence Map page.
+
+    Read-only: assembles the ingested snapshot (meta.geo, observations,
+    findings) into GeoJSON FeatureCollections. Never reads live project
+    files, so historical runs keep showing the evidence they assessed.
+    """
+    from . import mapdata
+    return mapdata.map_payload(_resolve(run_id))
+
+
 @app.get("/runs/{run_id}/findings")
 def run_findings(run_id: str):
     return list(store.all_(_resolve(run_id), "finding").values())

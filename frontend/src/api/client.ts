@@ -124,6 +124,7 @@ export const api = {
         `&acknowledge_warnings=${acknowledgeWarnings}`, { method: "POST" }),
   runStatus: (id: string) => req<RunStatus>(`/runs/${id}`),
   findings: (id: string) => req<Finding[]>(`/runs/${id}/findings`),
+  mapData: (id: string) => req<MapData>(`/runs/${id}/map`),
   claims: (id: string) => req<ClaimVerdictPair[]>(`/runs/${id}/claims`),
   actions: (id: string) => req<ActionItem[]>(`/runs/${id}/actions`),
   challenges: (id: string) => req<Challenges>(`/runs/${id}/challenges`),
@@ -205,6 +206,59 @@ export interface RunStatus {
   approval?: { decision?: string; reviewer?: string };
   /** True when the audit ran with the scripted offline model. */
   offline?: boolean;
+}
+
+/* ---- Evidence Map payload (/runs/{id}/map) ------------------------------ */
+
+export interface GeoJsonFeature {
+  type: "Feature";
+  geometry: {
+    type: string;
+    coordinates: any;
+  };
+  properties: Record<string, any>;
+}
+
+export interface FeatureCollection {
+  type: "FeatureCollection";
+  features: GeoJsonFeature[];
+}
+
+export interface FieldProofProvenance {
+  layer?: string;
+  feature_index?: number;
+  source_evidence_id?: string;
+  source_file?: string;
+  file_sha256?: string;
+  source_row?: number | string;
+}
+
+export interface UnlocatedObservation {
+  id: string;
+  reason: string;
+  source_file?: string;
+  source_row?: number;
+  lat?: any;
+  lon?: any;
+  file_sha256?: string;
+}
+
+export interface MapData {
+  run_id: string;
+  project: string;
+  crs: string;
+  manifest_sha256: string;
+  layers: {
+    boundary: FeatureCollection;
+    habitats: FeatureCollection;
+    planned_route: FeatureCollection;
+    survey_tracks: FeatureCollection;
+    observations: FeatureCollection;
+    coverage_gaps: FeatureCollection;
+  };
+  unlocated_observations: UnlocatedObservation[];
+  related_findings: Finding[];
+  warnings: string[];
 }
 
 export interface Finding {

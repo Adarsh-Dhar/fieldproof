@@ -259,11 +259,14 @@ def coverage(run: str) -> list[dict]:
     frame_ll = (unary_union(parsed["boundary"]) if parsed.get("boundary")
                 else unary_union(all_geoms) if all_geoms else None)
     site_m = recorded_m = planned_m = report_m = None
-    to_m = None
+    to_m = to_ll = None
+    utm_epsg = None
     habitats_m = []
     if frame_ll is not None and not frame_ll.is_empty:
         try:
+            utm_epsg = _crs_epsg(frame_ll)
             to_m = _projector(frame_ll)
+            to_ll = Transformer.from_crs(utm_epsg, 4326, always_xy=True)
             if parsed.get("boundary"):
                 site_m = to_m(unary_union(parsed["boundary"]))
                 if site_m.area <= 0:
@@ -282,7 +285,8 @@ def coverage(run: str) -> list[dict]:
             out.append(unknown("coverage", "GEO-BOUNDARY-VALID", "projection",
                                f"Geometries could not be projected to a metric CRS: {e}"))
             site_m = recorded_m = planned_m = report_m = None
-            to_m = None
+            to_m = to_ll = None
+            utm_epsg = None
             habitats_m = []
 
     if site_m is not None and report_m is not None and site_m.area > 0:
@@ -335,9 +339,18 @@ def coverage(run: str) -> list[dict]:
                        f"recorded track within {tol:.0f} m — a potential "
                        "recording discrepancy for ecologist assessment",
                        ["GEO-planned_route", "GEO-survey_tracks"])
+            # `unmatched` is in the metric UTM CRS used for distance checks.
+            # Store a WGS84 copy for map display; the finding keeps its CRS tag
+            # so consumers never mistake projected metres for lon/lat.
             try:
                 from shapely.geometry import mapping
-                f["unmatched_geometry"] = mapping(unmatched)
+                if to_ll is not None and utm_epsg is not None:
+                    f["unmatched_geometry"] = mapping(
+                        transform(to_ll.transform, unmatched))
+                    f["unmatched_geometry_crs"] = "EPSG:4326"
+                else:
+                    f["unmatched_geometry"] = mapping(unmatched)
+                    f["unmatched_geometry_crs"] = f"EPSG:{utm_epsg}"
             except Exception:
                 pass
             out.append(f)
