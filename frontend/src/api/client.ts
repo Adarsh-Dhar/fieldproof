@@ -125,6 +125,7 @@ export const api = {
   runStatus: (id: string) => req<RunStatus>(`/runs/${id}`),
   findings: (id: string) => req<Finding[]>(`/runs/${id}/findings`),
   mapData: (id: string) => req<MapData>(`/runs/${id}/map`),
+  trace: (id: string) => req<TraceData>(`/runs/${id}/trace`),
   claims: (id: string) => req<ClaimVerdictPair[]>(`/runs/${id}/claims`),
   actions: (id: string) => req<ActionItem[]>(`/runs/${id}/actions`),
   challenges: (id: string) => req<Challenges>(`/runs/${id}/challenges`),
@@ -259,6 +260,40 @@ export interface MapData {
   unlocated_observations: UnlocatedObservation[];
   related_findings: Finding[];
   warnings: string[];
+}
+
+/* ---- Traceability graph (/runs/{id}/trace) ------------------------------ */
+
+export interface TraceNode {
+  id: string;
+  kind: string;
+  label: string;
+  [key: string]: any;
+}
+
+export interface TraceLink {
+  from: string;
+  to: string;
+  rel: string;
+  missing?: boolean;
+  [key: string]: any;
+}
+
+export interface DanglingRef {
+  from: string;
+  ref: string;
+  rel: string;
+  reason?: string;
+}
+
+export interface TraceData {
+  run_id: string;
+  project: string;
+  manifest_sha256: string;
+  nodes: TraceNode[];
+  links: TraceLink[];
+  dangling: DanglingRef[];
+  stats: Record<string, number>;
 }
 
 export interface Finding {

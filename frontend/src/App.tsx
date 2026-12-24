@@ -7,6 +7,7 @@ import NewProject from "./pages/NewProject";
 import EvidenceUpload from "./pages/EvidenceUpload";
 import EvidenceReadiness from "./pages/EvidenceReadiness";
 import EvidenceMap from "./pages/EvidenceMap";
+import Traceability from "./pages/Traceability";
 import AuditExecution from "./pages/AuditExecution";
 import Findings from "./pages/Findings";
 import ClaimReview from "./pages/ClaimReview";
@@ -71,6 +72,7 @@ export default function App() {
               <Route path="/upload" element={<EvidenceUpload />} />
               <Route path="/readiness" element={<EvidenceReadiness />} />
               <Route path="/map" element={<EvidenceMap />} />
+              <Route path="/trace" element={<Traceability />} />
               <Route path="/audit" element={<AuditExecution />} />
               <Route path="/findings" element={<Findings />} />
               <Route path="/claims" element={<ClaimReview />} />

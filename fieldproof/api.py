@@ -893,6 +893,18 @@ def run_map(run_id: str):
     return mapdata.map_payload(_resolve(run_id))
 
 
+@app.get("/runs/{run_id}/trace")
+def run_trace(run_id: str):
+    """Evidence traceability graph for the run snapshot.
+
+    Nodes are every citable artefact (files, pages, records, geo layers and
+    features, claims, findings, challenges, reviews, actions); links are the
+    citations between them. Read-only.
+    """
+    from . import trace
+    return trace.build_trace(_resolve(run_id))
+
+
 @app.get("/runs/{run_id}/findings")
 def run_findings(run_id: str):
     return list(store.all_(_resolve(run_id), "finding").values())

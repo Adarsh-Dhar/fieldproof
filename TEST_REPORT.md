@@ -479,3 +479,73 @@ Fresh offline audit run after the CRS correction. Verified in browser:
 - Component-level DOM tests for the map page are not present (no
   jsdom/testing-library dependency); interaction verification was manual
   plus `mapUtils` unit tests.
+
+## 12. Evidence Traceability Explorer — Feature 3 (2026-12-24)
+
+### Implementation
+
+- Backend: `GET /runs/{run_id}/trace` (`fieldproof/api.py`) builds a
+  node/edge graph from the run snapshot via `fieldproof/trace.py`.
+  Nodes cover every citable artefact: source files (with manifest SHA-256),
+  report pages, observations/surveys/weather records, GeoJSON layers and
+  individual geo features, claims (with embedded verdict), findings,
+  challenges, reviews and remediation actions. Links encode every
+  citation: `stored_in`, `extracted_from`, `verdict_cites_for/against`,
+  `cites`, `about` (finding subject resolution incl. `layer[idx]` →
+  geo feature), `belongs_to`, `part_of`, `reviews`, `questions`,
+  `remediates`.
+- Broken citations are first-class: links to records absent from the
+  snapshot (e.g. `OBS-3 → SV-99`) are kept and reported in `dangling`
+  rather than dropped. Each tabular record carries `hash_verified`
+  against the evidence manifest.
+- Frontend: `/trace` page (`frontend/src/pages/Traceability.tsx`) with a
+  searchable/kind-filterable node index (153 nodes on p-1 run
+  `b55ea022`), a detail panel rendering kind-specific evidence (claim
+  quote/verdict/missing-evidence, finding rule/severity, record summary,
+  page locator, geo feature properties), source provenance with SHA-256
+  manifest check, clickable trace links in both directions, and an
+  unresolved-references panel. Pure logic in `api/traceUtils.ts`.
+
+### Automated tests
+
+| Suite | Command | Result |
+|---|---|---|
+| Backend trace API | `.venv/bin/python -m pytest tests/test_trace_api.py -q` | **11 passed**, 0 failed |
+| Frontend unit tests | `npm test -- --run` | **45 passed**, 0 failed (9 new `traceUtils` tests) |
+| Frontend build | `npm run build` | success |
+
+`tests/test_trace_api.py` (full offline audits of the flawed/clean demo
+projects) covers: payload shape and stats, 404 on unknown run, file-node
+SHA-256s, claim→page extraction links, observation provenance +
+`hash_verified` + `stored_in`/`belongs_to` links, the `OBS-3 → SV-99`
+dangling reference, finding→geo-feature `about` resolution, claim
+verdict citations, action→finding `remediates` links, per-run snapshot
+isolation, and read-only behaviour.
+
+### Manual browser verification (p-1 run `b55ea022` / API id `924e5944`)
+
+- Summary bar: 153 records · 179 links · 1 unresolved reference ·
+  manifest `ea84d418…`.
+- OBS-3 detail: full record, `observations.csv` row 4, SHA-256 "matches
+  manifest", links to `file:observations.csv`, unresolved `SV-99`, and
+  inbound citations from claim C18 and finding `F-c551e46d`.
+- Finding `F-c551e46d` (INT-REF): cites/about OBS-3, remediated by
+  `action:F-c551e46d`.
+- Claim C09: quote, `not_supported` verdict, reasoning, missing-evidence
+  list, `extracted_from`/`verdict_cites_for` → DOC-p1, inbound finding
+  and reviewer links.
+- Search + kind filters work; link clicks navigate between nodes.
+
+### Bug found during verification
+
+Claim→finding `about` links were silently dropped because they were
+emitted before finding nodes existed; `link()` now records all links
+and filters by source-node existence after all nodes are built.
+
+### Remaining limitations
+
+- Verdict `missing`/`reasoning` text is shown verbatim; free-text
+  citations inside model prose (e.g. "Report page 2 cites SV-99") are
+  not parsed into graph edges — only structured evidence IDs are.
+- No graph visualisation (node-link diagram); the explorer is
+  list/detail-based.

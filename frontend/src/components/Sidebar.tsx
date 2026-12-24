@@ -8,6 +8,7 @@ const LINKS = [
   ["/map", "Evidence Map"],
   ["/audit", "Run audit"],
   ["/findings", "Findings"],
+  ["/trace", "Traceability"],
   ["/approval", "Approval"],
   ["/claims", "Claim review"],
   ["/reaudit", "Re-audit"],
