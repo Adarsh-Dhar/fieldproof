@@ -81,7 +81,9 @@ export default function EvidenceRequestList({ runId, requests, runs,
             <div className="evidence">
               <span className="ev-label">supplied evidence: </span>
               {r.evidence_ids.map((e) => (
-                <EvidenceReference key={e} runId={runId} id={e} />
+                <EvidenceReference key={e}
+                  runId={r.submission_api_run_id
+                         || r.submission_run_id || runId} id={e} />
               ))}
             </div>
           )}

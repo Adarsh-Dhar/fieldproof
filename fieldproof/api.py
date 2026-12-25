@@ -1262,6 +1262,15 @@ def submit_finding_review(run_id: str, body: FindingReviewIn):
                 400, f"evidence IDs do not resolve in this audit snapshot: "
                      f"{', '.join(bad)}")
 
+    # Record which run each cited evidence ID actually resolves in, so
+    # traceability can represent cross-run citations explicitly.
+    evidence_sources = {}
+    for eid in body.evidence_ids:
+        if store.lookup(run, eid) is not None:
+            evidence_sources[eid] = run
+        elif prev and store.lookup(prev, eid) is not None:
+            evidence_sources[eid] = prev
+
     now = _utcnow()
     event = {
         "event_id": uuid.uuid4().hex,
@@ -1272,6 +1281,7 @@ def submit_finding_review(run_id: str, body: FindingReviewIn):
         "decision": decision,
         "rationale": rationale,
         "evidence_ids": list(body.evidence_ids),
+        "evidence_sources": evidence_sources,
         "timestamp": now,
         "evidence_manifest_sha256": _manifest_sha(run),
     }

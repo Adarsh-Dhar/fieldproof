@@ -248,25 +248,10 @@ def build_trace(run: str) -> dict:
         if a.get("finding_id") in findings:
             link(nid, a["finding_id"], "remediates")
 
-    # ---- human finding reviews + evidence requests -------------------------
-    for eid, e in human_reviews.items():
-        nid = f"hre:{eid}"
-        add(_node(nid, "human_review_event",
-                  f"{e.get('decision', '?')} by {e.get('reviewer') or '?'}",
-                  event_id=eid, finding_id=e.get("finding_id"),
-                  run_id=e.get("run_id"), reviewer=e.get("reviewer"),
-                  declared_role=e.get("declared_role"),
-                  decision=e.get("decision"), rationale=e.get("rationale"),
-                  evidence_ids=e.get("evidence_ids") or [],
-                  timestamp=e.get("timestamp"),
-                  evidence_manifest_sha256=e.get("evidence_manifest_sha256")))
-        if e.get("finding_id"):
-            link(nid, e["finding_id"], "reviews_finding")
-        for evid in e.get("evidence_ids") or []:
-            link(nid, evid, "cites")
-    # Evidence fulfilled from a LATER run of the same project is not part of
-    # this run's snapshot. Represent it as an explicit external reference —
-    # verified against the submission run — instead of a dangling citation.
+    # Evidence belonging to a LATER/PREVIOUS run of the same project is not
+    # part of this run's snapshot. Represent it as an explicit external
+    # reference — verified against the source run — instead of a dangling
+    # citation.
     def external_ref(sub: str, evid: str, submitted_at: str = "") -> str:
         xid = f"external:{sub}:{evid}"
         if xid in nodes:
@@ -282,6 +267,25 @@ def build_trace(run: str) -> dict:
                   submitted_at=submitted_at))
         return xid
 
+    # ---- human finding reviews + evidence requests -------------------------
+    for eid, e in human_reviews.items():
+        nid = f"hre:{eid}"
+        add(_node(nid, "human_review_event",
+                  f"{e.get('decision', '?')} by {e.get('reviewer') or '?'}",
+                  event_id=eid, finding_id=e.get("finding_id"),
+                  run_id=e.get("run_id"), reviewer=e.get("reviewer"),
+                  declared_role=e.get("declared_role"),
+                  decision=e.get("decision"), rationale=e.get("rationale"),
+                  evidence_ids=e.get("evidence_ids") or [],
+                  timestamp=e.get("timestamp"),
+                  evidence_manifest_sha256=e.get("evidence_manifest_sha256")))
+        if e.get("finding_id"):
+            link(nid, e["finding_id"], "reviews_finding")
+        sources = e.get("evidence_sources") or {}
+        for evid in e.get("evidence_ids") or []:
+            src = sources.get(evid)
+            link(nid, external_ref(src, evid, e.get("timestamp") or "")
+                 if src and src != run else evid, "cites")
     for rid_, r in evidence_requests.items():
         nid = f"evreq:{rid_}"
         sub = r.get("submission_run_id") or ""

@@ -462,6 +462,33 @@ def test_trace_includes_human_review(client):
                    for n in t["nodes"])
 
 
+def test_trace_human_review_cross_run_citation(client):
+    """A reviewer citing evidence that only exists in the approved baseline
+    run produces a verified external_evidence_reference, not a dangling ref."""
+    from fieldproof import trace
+    seed_pair()
+    store.put("rw-prev", "evidence", "EV-OLD",
+              {"kind": "evidence", "source_file": "baseline-survey.csv",
+               "file_sha256": "ef" * 32})
+    r = client.post("/runs/rw-new/finding-reviews",
+                    json=review_body(evidence_ids=["EV-OLD"]))
+    assert r.status_code == 200, r.text
+    ev = r.json()["event"]
+    assert ev["evidence_sources"] == {"EV-OLD": "rw-prev"}
+    t = trace.build_trace("rw-new")
+    ext = next((n for n in t["nodes"]
+                if n["kind"] == "external_evidence_reference"), None)
+    assert ext is not None
+    assert ext["id"] == "external:rw-prev:EV-OLD"
+    assert ext["source_run"] == "rw-prev"
+    assert ext["evidence_id"] == "EV-OLD"
+    assert ext["source_file"] == "baseline-survey.csv"
+    assert ext["verified"] is True
+    assert any(l["to"] == ext["id"] and l["rel"] == "cites"
+               for l in t["links"])
+    assert not any(d["ref"] == "EV-OLD" for d in t["dangling"])
+
+
 def test_trace_external_evidence_reference(client):
     """Fulfilled cross-run evidence appears as a verified
     external_evidence_reference node, not a dangling citation."""
