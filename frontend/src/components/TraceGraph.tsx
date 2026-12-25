@@ -104,8 +104,9 @@ export default function TraceGraph({ trace, selectedId, setSelectedId }: {
 
   return (
     <div className="card trace-graph">
-      <svg viewBox={`0 0 ${width} ${height}`}
-           style={{ width: "100%", height: "auto", display: "block" }}
+      <div className="trace-graph-scroll">
+      <svg width={width} height={height}
+           style={{ display: "block", minWidth: "100%" }}
            role="img" aria-label="Evidence traceability graph">
         {edges.map((e, i) => (
           <line key={i}
@@ -119,7 +120,14 @@ export default function TraceGraph({ trace, selectedId, setSelectedId }: {
             <g key={n.id}
                className={`trace-node${selected ? " active" : ""}${n.ghost ? " ghost" : ""}`}
                onClick={() => !n.ghost && setSelectedId(n.id)}
+               onKeyDown={(event) => {
+                 if (!n.ghost && (event.key === "Enter" || event.key === " ")) {
+                   event.preventDefault();
+                   setSelectedId(n.id);
+                 }
+               }}
                role={n.ghost ? undefined : "button"}
+               tabIndex={n.ghost ? undefined : 0}
                aria-label={n.ghost ? undefined : `${n.kind}: ${n.label}`}
                style={{ cursor: n.ghost ? "default" : "pointer" }}>
               <rect x={n.x} y={n.y} width={NODE_W} height={NODE_H}
@@ -138,6 +146,7 @@ export default function TraceGraph({ trace, selectedId, setSelectedId }: {
           );
         })}
       </svg>
+      </div>
       {hasGhosts && (
         <p className="hint">Dashed links lead to unresolved references —
           citations pointing at records not present in this audit

@@ -9,9 +9,12 @@ import hashlib
 import json
 import math
 import mimetypes
+import os
 import re
+import shutil
+import tempfile
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -551,6 +554,66 @@ def _coordinate_ingestion(file: str, row_no: int, row: dict,
     }
 
 
+SNAPSHOT_MANIFEST_NAME = "FIELDPROOF_EVIDENCE_MANIFEST.json"
+
+
+def _snapshot_evidence(run: str, d: Path, files: dict,
+                       manifest_sha: str) -> dict:
+    """Freeze the ingested project files into an immutable per-run archive.
+
+    Only paths present in the ingestion manifest are copied. Each copy is
+    re-hashed and must match the manifest digest; any mismatch, unsafe path
+    or escaping symlink aborts ingestion and discards the partial snapshot.
+    The completed snapshot is moved into place atomically.
+    """
+    if not run or Path(run).name != run:
+        raise ValueError(f"unsafe run id for evidence snapshot: {run!r}")
+    base = config.OUTPUT / "evidence_snapshots"
+    base.mkdir(parents=True, exist_ok=True)
+    final = base / run
+    tmp = Path(tempfile.mkdtemp(prefix=f".snap-{run}-", dir=base))
+    try:
+        entries = []
+        for rel in sorted(files):
+            pure = PurePosixPath(rel)
+            if pure.is_absolute() or any(
+                    part in ("", ".", "..") for part in pure.parts):
+                raise ValueError(f"unsafe manifest path {rel!r}")
+            src = d / rel
+            resolved = src.resolve()
+            if d not in resolved.parents or src.is_symlink() \
+                    or not resolved.is_file():
+                raise ValueError(
+                    f"manifest path escapes the project folder: {rel!r}")
+            dest = tmp / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dest)
+            digest = _sha256(dest)
+            if digest != files[rel]["sha256"]:
+                raise ValueError(
+                    f"snapshot hash mismatch for {rel}: evidence changed "
+                    "during ingestion")
+            entries.append({"path": rel, "sha256": digest,
+                            "bytes": dest.stat().st_size})
+        body = {
+            "run_id": run,
+            "manifest_sha256": manifest_sha,
+            "recorded_at": datetime.now(timezone.utc).isoformat(),
+            "files": entries,
+        }
+        (tmp / SNAPSHOT_MANIFEST_NAME).write_text(
+            json.dumps(body, indent=2))
+        if final.exists():
+            shutil.rmtree(final)
+        os.rename(tmp, final)
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    return {"relative_dir": f"evidence_snapshots/{run}",
+            "manifest_sha256": manifest_sha,
+            "recorded_at": body["recorded_at"]}
+
+
 def _store_rows(run: str, kind: str, file: str, sha: str, rows: list[dict],
                 column_sources: dict | None = None) -> list[str]:
     """Store each CSV row under its own namespace; preserve and flag duplicate IDs.
@@ -627,6 +690,10 @@ def ingest(run: str, name: str) -> dict:
                       "type": p.suffix.lower() or mimetypes.guess_type(rel)[0] or "file"}
     manifest_sha = hashlib.sha256(json.dumps(
         files, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+    # Freeze the original evidence files before any parsing — later project
+    # edits must never change what this run audited.
+    snapshot = _snapshot_evidence(run, d, files, manifest_sha)
 
     # Report -> page/block evidence
     report = _pick_report(d, meta)
@@ -713,6 +780,7 @@ def ingest(run: str, name: str) -> dict:
               {"algorithm": "sha256", "files": files,
                "manifest_sha256": manifest_sha,
                "recorded_at": datetime.now(timezone.utc).isoformat()})
+    store.put(run, "meta", "evidence_snapshot", snapshot)
     store.put(run, "meta", "ingestion",
               {"files": len(files), "pages": len(pages), "warnings": warnings,
                "report_readable": meta["report_readable"],

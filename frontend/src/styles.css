@@ -255,6 +255,10 @@ button.dashboard-click { font: inherit; color: inherit; text-align: inherit; }
 .metric-card.dashboard-click { width: 100%; }
 
 /* Traceability graph view */
+.trace-graph-scroll { overflow-x: auto; }
+.trace-node { outline: none; }
+.trace-node:focus .trace-node-rect { stroke: var(--accent);
+  stroke-width: 2; stroke-dasharray: 4 2; }
 .trace-edge { stroke: #9aa7b4; stroke-width: 1; }
 .trace-edge.missing { stroke: #b71c1c; }
 .trace-node-rect { fill: #fff; stroke: #c4ced8; stroke-width: 1; }

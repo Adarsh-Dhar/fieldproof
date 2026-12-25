@@ -70,6 +70,7 @@ export function metricCards(data?: DashboardData | null): MetricCardModel[] {
   if (!s) return [];
   return [
     { key: "projects", label: "Projects", value: s.projects },
+    { key: "total_audits", label: "Total audit runs", value: s.total_audits },
     { key: "completed_audits", label: "Completed audits", value: s.completed_audits },
     { key: "awaiting_approval", label: "Awaiting approval", value: s.awaiting_approval },
     { key: "latest_findings", label: "Findings", value: s.latest_findings },

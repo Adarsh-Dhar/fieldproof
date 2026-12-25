@@ -114,10 +114,10 @@ describe("dashboard data", () => {
     expect(isEmptyDashboard(data())).toBe(false);
   });
 
-  it("builds the seven metric cards in order", () => {
+  it("builds the eight metric cards in order", () => {
     const cards = metricCards(data());
     expect(cards.map((c) => c.key)).toEqual([
-      "projects", "completed_audits", "awaiting_approval",
+      "projects", "total_audits", "completed_audits", "awaiting_approval",
       "latest_findings", "pending_reviews", "open_evidence_requests",
       "pending_reaudits",
     ]);

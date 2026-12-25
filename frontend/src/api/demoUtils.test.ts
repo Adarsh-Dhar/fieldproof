@@ -108,9 +108,26 @@ describe("step completion", () => {
     expect(isStepComplete("explore", sess, baseCtx)).toBe(false);
     sess = markStepComplete(sess, "explore");
     expect(isStepComplete("explore", sess, baseCtx)).toBe(true);
+    expect(isStepComplete("trace", sess, baseCtx)).toBe(false);
+    sess = markStepComplete(sess, "trace");
+    expect(isStepComplete("trace", sess, baseCtx)).toBe(true);
+  });
+
+  it("claims completes when the claims page was viewed", () => {
+    let sess = s();
+    expect(isStepComplete("claims", sess, baseCtx)).toBe(false);
+    sess = markStepComplete(sess, "claims");
+    expect(isStepComplete("claims", sess, baseCtx)).toBe(true);
+  });
+
+  it("report requires a verifiably non-empty final report", () => {
+    let sess = markStepComplete(s(), "report");
+    // Visiting the page alone never completes the step.
     expect(isStepComplete("report", sess, baseCtx)).toBe(false);
-    sess = markStepComplete(sess, "report");
-    expect(isStepComplete("report", sess, baseCtx)).toBe(true);
+    expect(isStepComplete("report", sess,
+      { ...baseCtx, hasFinalReport: false })).toBe(false);
+    expect(isStepComplete("report", sess,
+      { ...baseCtx, hasFinalReport: true })).toBe(true);
   });
 
   it("review does not complete by visiting the page", () => {
@@ -172,15 +189,27 @@ describe("step completion", () => {
     expect(isStepComplete("reaudit", flawed, {
       ...correctedCtx, hasPostCorrectionRun: true,
     })).toBe(true);
+    // Baseline approval gates the comparison step.
+    expect(isStepComplete("approve_baseline", flawed, correctedCtx))
+      .toBe(false);
+    expect(isStepComplete("approve_baseline", flawed, {
+      ...correctedCtx, hasApprovedBaseline: true,
+    })).toBe(true);
     expect(isStepComplete("compare", flawed, correctedCtx)).toBe(false);
     expect(isStepComplete("compare", flawed, {
-      ...correctedCtx, hasComparison: true,
+      ...correctedCtx, hasApprovedBaseline: true, hasComparison: true,
     })).toBe(true);
+    // A comparison without an approved baseline is not a valid walkthrough
+    // completion even when comparison data exists.
+    expect(isStepComplete("compare", flawed, {
+      ...correctedCtx, hasComparison: true,
+    })).toBe(false);
     // Non-flawed scenarios have no correction workflow to perform.
     expect(isStepComplete("correct", clean, baseCtx)).toBe(true);
     expect(isStepComplete("corrected_readiness", clean, baseCtx))
       .toBe(true);
     expect(isStepComplete("reaudit", clean, baseCtx)).toBe(true);
+    expect(isStepComplete("approve_baseline", clean, baseCtx)).toBe(true);
     expect(isStepComplete("compare", clean, baseCtx)).toBe(true);
   });
 
@@ -193,12 +222,12 @@ describe("step completion", () => {
 });
 
 describe("walkthrough definition", () => {
-  it("defines twelve ordered steps with real routes", () => {
-    expect(DEMO_STEPS).toHaveLength(12);
+  it("defines fourteen ordered steps with real routes", () => {
+    expect(DEMO_STEPS).toHaveLength(14);
     expect(DEMO_STEPS.map((s) => s.id)).toEqual([
-      "create", "readiness", "audit", "results", "explore", "trace",
-      "review", "correct", "corrected_readiness", "reaudit", "compare",
-      "report",
+      "create", "readiness", "audit", "results", "claims", "explore",
+      "trace", "review", "approve_baseline", "correct",
+      "corrected_readiness", "reaudit", "compare", "report",
     ]);
     const routes = DEMO_STEPS.filter((s) => s.route).map((s) => s.route);
     for (const r of routes) expect(r.startsWith("/")).toBe(true);

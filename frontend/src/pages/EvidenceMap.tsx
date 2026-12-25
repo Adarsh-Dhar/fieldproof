@@ -37,17 +37,51 @@ function habitatStyle(feature: GeoJsonFeature): L.PathOptions {
   return { color: c, weight: 2, fillColor: c, fillOpacity: 0.25 };
 }
 
+type ObsShape = "circle" | "diamond" | "square" | "triangle";
+
+/** Map the recorded activity term to a distinct symbol. Terminology follows
+ *  the evidence data itself — no biological event is inferred from a
+ *  species name. */
+function observationShape(activity: unknown): ObsShape {
+  const a = String(activity ?? "").trim().toLowerCase();
+  if (!a || a === "unknown" || a === "n/a") return "triangle";
+  if (a.includes("feed") || a.includes("buzz") || a.includes("forag")) {
+    return "diamond";
+  }
+  if (a.includes("roost") || a.includes("emerg") || a.includes("exit")) {
+    return "square";
+  }
+  return "circle";  // bat pass and any other recorded activity
+}
+
+const SHAPE_SVG: Record<ObsShape, string> = {
+  circle: '<circle cx="12" cy="12" r="9" fill="{fill}" stroke="{stroke}" stroke-width="{w}"/>',
+  diamond: '<rect x="4.5" y="4.5" width="15" height="15" rx="2" transform="rotate(45 12 12)" fill="{fill}" stroke="{stroke}" stroke-width="{w}"/>',
+  square: '<rect x="4.5" y="4.5" width="15" height="15" rx="2" fill="{fill}" stroke="{stroke}" stroke-width="{w}"/>',
+  triangle: '<polygon points="12,3.5 20.5,20 3.5,20" fill="{fill}" stroke="{stroke}" stroke-width="{w}"/>',
+};
+
 function observationMarker(
   feature: GeoJsonFeature, latlng: L.LatLng,
   related: Finding[],
-): L.CircleMarker {
+): L.Marker {
   const flagged = observationFlagged(feature, related);
-  return L.circleMarker(latlng, {
-    radius: 7,
-    color: flagged ? "#c62828" : "#4a148c",
-    weight: flagged ? 3 : 2,
-    fillColor: flagged ? "#ff8a80" : "#7b1fa2",
-    fillOpacity: 0.85,
+  const shape = observationShape(feature.properties?.activity);
+  const fill = flagged ? "#ff8a80" : "#7b1fa2";
+  const stroke = flagged ? "#c62828" : "#4a148c";
+  const w = flagged ? 3 : 2;
+  const svg = SHAPE_SVG[shape]
+    .split("{fill}").join(fill)
+    .split("{stroke}").join(stroke)
+    .split("{w}").join(String(w));
+  return L.marker(latlng, {
+    icon: L.divIcon({
+      className: "obs-marker",
+      html: `<svg width="24" height="24" viewBox="0 0 24 24" ` +
+            `role="img" aria-label="${shape} observation marker">${svg}</svg>`,
+      iconSize: [24, 24],
+      iconAnchor: [12, 12],
+    }),
   });
 }
 
@@ -88,7 +122,9 @@ function PropsTable({ props }: { props: Record<string, any> }) {
   );
 }
 
-function FindingList({ findings }: { findings: Finding[] }) {
+function FindingList({ findings, runId }: {
+  findings: Finding[]; runId: string;
+}) {
   if (!findings.length) return null;
   return (
     <div className="map-findings">
@@ -103,13 +139,21 @@ function FindingList({ findings }: { findings: Finding[] }) {
           {!!f.evidence?.length && (
             <p className="hint">Evidence: {f.evidence.join(", ")}</p>
           )}
+          <p>
+            <Link to={`/findings?run=${encodeURIComponent(runId)}` +
+                      `&finding=${encodeURIComponent(f.id)}`}>
+              Open finding
+            </Link>
+          </p>
         </div>
       ))}
     </div>
   );
 }
 
-function Inspector({ sel, map }: { sel: SelectedFeature; map: MapData }) {
+function Inspector({ sel, map, runId }: {
+  sel: SelectedFeature; map: MapData; runId: string;
+}) {
   const { feature, layer, findings } = sel;
   const p = feature.properties ?? {};
   const prov = p._fieldproof ?? {};
@@ -179,7 +223,7 @@ function Inspector({ sel, map }: { sel: SelectedFeature; map: MapData }) {
       </dl>
 
       <PropsTable props={p} />
-      <FindingList findings={findings} />
+      <FindingList findings={findings} runId={runId} />
       <p>
         <Link to="/findings">Open findings for this run</Link>
       </p>
@@ -385,7 +429,7 @@ export default function EvidenceMap() {
             {/* Right: inspector */}
             <aside className="map-side map-inspector-side">
               {selected ? (
-                <Inspector sel={selected} map={map} />
+                <Inspector sel={selected} map={map} runId={runId} />
               ) : (
                 <div className="card">
                   <h2>Selected feature</h2>

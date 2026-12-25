@@ -51,10 +51,13 @@ export default function Report() {
   const [raw, setRaw] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfErr, setPdfErr] = useState("");
+  const [zipBusy, setZipBusy] = useState(false);
+  const [zipErr, setZipErr] = useState("");
   const [preciseLoc, setPreciseLoc] = useState(false);
 
   useEffect(() => {
     setMdText(""); setErr(""); setPdfErr(""); setPdfBusy(false);
+    setZipErr(""); setZipBusy(false);
     setPreciseLoc(false);
     if (runId) api.report(runId).then(setMdText)
       .catch((e) => setErr(e?.message ?? String(e)));
@@ -84,6 +87,26 @@ export default function Report() {
     }
   };
 
+  const downloadEvidenceZip = async () => {
+    if (!runId || zipBusy) return;
+    setZipBusy(true); setZipErr("");
+    try {
+      const blob = await api.evidenceZip(runId);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `fieldproof-evidence-${runId}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e: any) {
+      setZipErr(e?.message ?? String(e));
+    } finally {
+      setZipBusy(false);
+    }
+  };
+
   return (
     <section>
       <h1>Audit report</h1>
@@ -98,6 +121,9 @@ export default function Report() {
           <div className="row">
             <button onClick={downloadPdf} disabled={pdfBusy}>
               {pdfBusy ? "Generating PDF…" : "Download professional PDF"}
+            </button>
+            <button onClick={downloadEvidenceZip} disabled={zipBusy}>
+              {zipBusy ? "Preparing archive…" : "Download evidence appendix (.zip)"}
             </button>
             <button onClick={() => {
               const blob = new Blob([mdText], { type: "text/markdown" });
@@ -124,6 +150,13 @@ export default function Report() {
             </span>
           </div>
           {pdfErr && <p className="error">{pdfErr}</p>}
+          {zipErr && <p className="error">{zipErr}</p>}
+          <p className="hint">
+            The evidence appendix is a ZIP of the original files exactly as
+            they were ingested for this audit — it can contain precise
+            ecological locations or personal information. Handle it with the
+            same care as the source evidence.
+          </p>
           {err && <p className="error">{err}</p>}
           {mdText && (raw
             ? <pre className="report">{mdText}</pre>

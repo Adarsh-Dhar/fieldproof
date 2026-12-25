@@ -351,3 +351,86 @@ def test_stale_manifest_ack_is_rejected(projects, client):
     assert r.status_code == 409
     assert r.json()["detail"]["code"] == "READINESS_ACK_REQUIRED"
     assert r.json()["detail"]["reason"] == "manifest_changed"
+
+
+# ---- deeper diagnostics: field types, versions, spatial preview --------
+
+def test_field_type_diagnostics_warn_per_row(projects):
+    surveys = SURVEYS.replace("22:00", "8pm").replace(
+        "12,2,0,11,2,0", "cool,2,0,11,2,0")
+    obs = OBS + ("OBS-2,SV-1,Plecotus auritus,yesterday,"
+                 "52.001,-1.498,far\n")
+    make_project(projects, surveys=surveys, obs=obs)
+    r = readiness.inspect_project("p")
+    assert r["status"] == "ready_with_warnings"
+    c = check(r, "field_types")
+    assert c["status"] == "warning"
+    fields = {(d["file"], d["row"], d["field"]) for d in r["diagnostics"]}
+    assert ("surveys.csv", 2, "walk_start") in fields
+    assert ("surveys.csv", 2, "weather_start_temp_c") in fields
+    assert ("observations.csv", 3, "datetime") in fields
+    assert ("observations.csv", 3, "uncertainty_m") in fields
+    for d in r["diagnostics"]:
+        assert d["status"] == "warning"
+        assert d["message"] and d["correction"]
+
+
+def test_qualitative_weather_values_are_not_numeric_errors(projects):
+    # "overcast" in a conditions column must not be flagged as a bad number.
+    surveys = SURVEYS.replace(
+        "weather_notes", "weather_start_conditions,weather_end_conditions,"
+                         "weather_notes").replace(
+        "dry\n", "overcast,dry\n")
+    make_project(projects, surveys=surveys)
+    r = readiness.inspect_project("p")
+    assert check(r, "field_types")["status"] == "passed"
+
+
+def test_spatial_preview_lists_unplottable_rows(projects):
+    obs = OBS + ("OBS-2,SV-1,Pipistrellus pygmaeus,2026-06-24T23:05,"
+                 "999,-1.498,10\n"
+                 "OBS-3,SV-1,Pipistrellus pygmaeus,2026-06-24T23:06,"
+                 ",-1.497,10\n")
+    make_project(projects, obs=obs)
+    r = readiness.inspect_project("p")
+    sp = r["spatial_preview"]
+    assert sp["point_count"] == 1
+    assert [p["id"] for p in sp["points"]] == ["OBS-1"]
+    assert {u["id"] for u in sp["unplottable"]} == {"OBS-2", "OBS-3"}
+    for u in sp["unplottable"]:
+        assert u["row"] and u["correction"]
+    assert sp["boundary"]["type"] == "Polygon"
+    assert sp["boundary_file"] == "boundary.geojson"
+
+
+def test_file_version_history_and_manifest_drift(projects):
+    make_project(projects)
+    # Two recorded uploads of the same path with different content.
+    store.put("fileops:p", "file_audit", "e1",
+              {"action": "upload", "path": "observations.csv",
+               "sha256": "a" * 64, "bytes": 10, "at": "t1"})
+    store.put("fileops:p", "file_audit", "e2",
+              {"action": "upload", "path": "observations.csv",
+               "sha256": "b" * 64, "bytes": 11, "at": "t2"})
+    # An approved earlier run whose manifest differs from the live files.
+    store.put("run-old", "meta", "project", {"folder": "p"})
+    store.put("run-old", "meta", "approval", {"decision": "approve"})
+    store.put("run-old", "meta", "evidence_manifest",
+              {"files": {"observations.csv": {"sha256": "c" * 64},
+                         "old-evidence.csv": {"sha256": "d" * 64}},
+               "manifest_sha256": "x"})
+    r = readiness.inspect_project("p")
+    c = check(r, "file_history")
+    assert c["status"] == "warning"
+    assert "observations.csv" in c["message"]
+    assert "run-old" in c["message"]
+    fields = {(d.get("file"), d.get("field")) for d in r["diagnostics"]}
+    assert ("observations.csv", "sha256") in fields
+    assert (None, "manifest") in fields
+
+
+def test_no_history_is_silent(projects):
+    make_project(projects)
+    r = readiness.inspect_project("p")
+    assert check(r, "file_history")["status"] == "passed"
+    assert r["diagnostics"] == []

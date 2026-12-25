@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, type ClaimVerdictPair, type Challenges } from "../api/client";
 import { useSelection } from "../api/selection";
 import EvidenceReference from "../components/EvidenceReference";
@@ -7,6 +7,8 @@ import StatusBadge from "../components/StatusBadge";
 
 export default function ClaimReview() {
   const { runId, Selectors } = useSelection();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const verdictFilter = searchParams.get("verdict");
   const [pairs, setPairs] = useState<ClaimVerdictPair[]>([]);
   const [ch, setCh] = useState<Challenges | null>(null);
   const [err, setErr] = useState("");
@@ -21,6 +23,10 @@ export default function ClaimReview() {
     }
   }, [runId]);
 
+  const visiblePairs = verdictFilter
+    ? pairs.filter(({ verdict }) => verdict.verdict === verdictFilter)
+    : pairs;
+
   return (
     <section>
       <h1>Claim review</h1>
@@ -29,7 +35,19 @@ export default function ClaimReview() {
       {runId && (
         <div className="card">
           {err && <p className="error">{err}</p>}
-          {pairs.map(({ claim: c, verdict: v }) => (
+          {verdictFilter && (
+            <p className="hint">
+              Filtered to verdict <StatusBadge value={verdictFilter} />{" "}
+              ({visiblePairs.length} of {pairs.length} claims){" "}
+              <button type="button" className="link"
+                onClick={() => {
+                  const next = new URLSearchParams(searchParams);
+                  next.delete("verdict");
+                  setSearchParams(next);
+                }}>Clear filter</button>
+            </p>
+          )}
+          {visiblePairs.map(({ claim: c, verdict: v }) => (
             <div key={c.claim_id} className="claim">
               <div className="finding-head">
                 <strong>{c.claim_id}</strong> <StatusBadge value={v.verdict} />{" "}
@@ -56,7 +74,10 @@ export default function ClaimReview() {
               )}
             </div>
           ))}
-          {!pairs.length && <p>No claims extracted — the audit is incomplete, not a pass.</p>}
+          {!visiblePairs.length && (
+            <p>{verdictFilter
+              ? "No claims with this verdict in the selected run."
+              : "No claims extracted — the audit is incomplete, not a pass."}</p>)}
         </div>
       )}
       {ch && (ch.challenges.length > 0 || Object.keys(ch.review_status).length > 0) && (

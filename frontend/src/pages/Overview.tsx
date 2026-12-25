@@ -53,10 +53,20 @@ export default function Overview() {
     return (data?.recent_runs ?? []).find(pred) ?? null;
   }
 
+  /** Latest *completed* run of each project — the runs the aggregate
+   *  metrics (findings, verdicts, severity, remediation) actually
+   *  describe. A failed/running/awaiting run must not be opened for them. */
+  function completedRuns(): DashboardRun[] {
+    return (data?.projects ?? [])
+      .map((p) => p.latest_completed_run)
+      .filter((r): r is DashboardRun => !!r);
+  }
+
   function metricClick(key: string) {
     if (!data) return;
     switch (key) {
       case "projects":
+      case "total_audits":
       case "completed_audits":
         navigate("/projects");
         return;
@@ -67,19 +77,20 @@ export default function Overview() {
         return;
       }
       case "latest_findings": {
-        const r = findRun((x) => (x.findings ?? 0) > 0);
+        const r = completedRuns().find((x) => (x.findings ?? 0) > 0);
         if (r?.project) openRun(r.project, r.api_run_id, "/findings");
         else navigate("/findings");
         return;
       }
       case "pending_reviews": {
-        const r = findRun((x) => (x.pending_reviews ?? 0) > 0);
+        const r = completedRuns().find((x) => (x.pending_reviews ?? 0) > 0);
         if (r?.project) openRun(r.project, r.api_run_id, "/workbench");
         else navigate("/workbench");
         return;
       }
       case "open_evidence_requests": {
-        const r = findRun((x) => (x.open_evidence_requests ?? 0) > 0);
+        const r = completedRuns()
+          .find((x) => (x.open_evidence_requests ?? 0) > 0);
         if (r?.project) openRun(r.project, r.api_run_id, "/workbench");
         else navigate("/workbench");
         return;
@@ -96,11 +107,11 @@ export default function Overview() {
   }
 
   function openSeverity(severity: string) {
-    // Open the most relevant project's findings filtered by severity.
-    const p = data?.projects.find((x) =>
-      (x.latest_run?.severity_counts?.[severity] ?? 0) > 0);
-    if (p?.latest_run) {
-      openRun(p.id, p.latest_run.api_run_id,
+    // Open the run whose completed audit actually produced the count.
+    const r = completedRuns().find((x) =>
+      (x.severity_counts?.[severity] ?? 0) > 0);
+    if (r?.project) {
+      openRun(r.project, r.api_run_id,
               `/findings?severity=${encodeURIComponent(severity)}`);
     } else {
       navigate(`/findings?severity=${encodeURIComponent(severity)}`);
@@ -108,27 +119,36 @@ export default function Overview() {
   }
 
   function openVerdict(verdict: ClaimVerdictType) {
-    const p = data?.projects.find((x) =>
-      (x.latest_run?.verdict_counts?.[verdict] ?? 0) > 0);
-    if (p?.latest_run) {
-      openRun(p.id, p.latest_run.api_run_id, "/claims");
+    const r = completedRuns().find((x) =>
+      (x.verdict_counts?.[verdict] ?? 0) > 0);
+    const route = `/claims?verdict=${encodeURIComponent(verdict)}`;
+    if (r?.project) {
+      openRun(r.project, r.api_run_id, route);
     } else {
-      navigate("/claims");
+      navigate(route);
     }
   }
 
-  function openRemediation() {
-    const p = data?.projects.find((x) =>
-      (x.latest_run?.action_counts?.total ?? 0) > 0);
-    if (p?.latest_run) {
-      openRun(p.id, p.latest_run.api_run_id, "/compare");
+  function openRemediation(status?: string) {
+    const r = completedRuns().find((x) =>
+      (x.action_counts?.total ?? 0) > 0);
+    const route = status
+      ? `/findings?tracking=${encodeURIComponent(status)}`
+      : "/compare";
+    if (r?.project) {
+      openRun(r.project, r.api_run_id, route);
     } else {
-      navigate("/compare");
+      navigate(route);
     }
   }
 
   const remediation = data?.summary.remediation_counts;
   const approved = data?.latest_approved_report ?? null;
+  const remediationRows: [string, number][] = remediation ? [
+    ["proposed", remediation.proposed],
+    ["in_progress", remediation.in_progress],
+    ["awaiting_reaudit", remediation.awaiting_reaudit],
+  ] : [];
   const pendingReaudits = data?.pending_reaudit_projects ?? [];
 
   return (
@@ -168,24 +188,29 @@ export default function Overview() {
             counts={data.summary.claim_verdict_counts}
             onSelect={openVerdict} />
           {remediation && remediation.total > 0 && (
-            <div className="card dashboard-click"
-                 role="button" tabIndex={0}
-                 onClick={openRemediation}
-                 onKeyDown={(e) => {
-                   if (e.key === "Enter" || e.key === " ") {
-                     e.preventDefault(); openRemediation();
-                   }
-                 }}
-                 aria-label={`Open remediation tracking: ${remediation.total}`}>
+            <div className="card">
               <h2>Remediation tracking</h2>
               <p className="hint">Human-recorded progress on suggested
                 actions — not verified outcomes. Re-audit comparisons
                 determine whether findings actually resolved.</p>
               <p>
                 {remediation.total} action(s):{" "}
-                {remediation.proposed} proposed,{" "}
-                {remediation.in_progress} in progress,{" "}
-                {remediation.awaiting_reaudit} awaiting re-audit
+                {remediationRows.map(([status, count]) => (
+                  <span key={status}>
+                    {" "}
+                    <button type="button" className="link"
+                            onClick={() => openRemediation(status)}
+                            aria-label={`Open ${count} ${status.replace(/_/g, " ")} remediation records`}>
+                      {count} {status.replace(/_/g, " ")}
+                    </button>
+                  </span>
+                ))}
+                {" · "}
+                <button type="button" className="link"
+                        onClick={() => openRemediation()}
+                        aria-label="Open remediation comparison">
+                  comparison
+                </button>
               </p>
             </div>
           )}
@@ -235,6 +260,12 @@ export default function Overview() {
                                  if (r.project) {
                                    openRun(r.project, r.api_run_id,
                                            "/report");
+                                 }
+                               }}
+                               onOpenFindings={(r) => {
+                                 if (r.project) {
+                                   openRun(r.project, r.api_run_id,
+                                           "/findings");
                                  }
                                }} />
         </>

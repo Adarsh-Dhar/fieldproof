@@ -4,12 +4,16 @@ import { formatDateTime, sortRecentRuns }
   from "../../api/dashboardUtils";
 
 /** Recent audit activity across all projects, newest first. Rows are
- *  keyboard-accessible buttons that open the run's report. */
-export default function RecentAuditActivity({ runs, onOpen }: {
+ *  keyboard-accessible buttons that open the run's report; the findings
+ *  count drills into that run's findings list. */
+export default function RecentAuditActivity({ runs, onOpen,
+                                               onOpenFindings }: {
   runs: DashboardRun[];
   onOpen?: (run: DashboardRun) => void;
+  onOpenFindings?: (run: DashboardRun) => void;
 }) {
   const sorted = sortRecentRuns(runs);
+  const openFindings = onOpenFindings ?? onOpen;
   return (
     <div className="card">
       <h2>Recent audit activity</h2>
@@ -38,7 +42,13 @@ export default function RecentAuditActivity({ runs, onOpen }: {
                 <td>{r.decision
                   ? <StatusBadge value={r.decision} /> : "—"}</td>
                 <td>{formatDateTime(r.started_at ?? r.created_at)}</td>
-                <td>{r.findings}</td>
+                <td>
+                  <button type="button" className="link"
+                          onClick={() => openFindings?.(r)}
+                          aria-label={`Open ${r.findings} findings for ${r.project ?? "run"}`}>
+                    {r.findings}
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>

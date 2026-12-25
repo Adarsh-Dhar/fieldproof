@@ -170,6 +170,18 @@ export const api = {
   compare: (id: string) => req<CompareData>(`/runs/${id}/compare`),
   claims: (id: string) => req<ClaimVerdictPair[]>(`/runs/${id}/claims`),
   actions: (id: string) => req<ActionItem[]>(`/runs/${id}/actions`),
+  updateActionStatus: (
+    runId: string,
+    findingId: string,
+    body: ActionStatusBody,
+  ) =>
+    req(
+      `/runs/${encodeURIComponent(runId)}/actions/${encodeURIComponent(findingId)}/status`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    ),
   challenges: (id: string) => req<Challenges>(`/runs/${id}/challenges`),
   evidence: (id: string, eid: string) => req(`/runs/${id}/evidence/${eid}`),
   submitApproval: (id: string, body: ApprovalBody) =>
@@ -191,6 +203,8 @@ export const api = {
   reportPdf: (id: string, includePreciseLocations = false) =>
     reqBlob(`/runs/${encodeURIComponent(id)}/report.pdf` +
       `?include_precise_observation_locations=${includePreciseLocations}`),
+  evidenceZip: (id: string) =>
+    reqBlob(`/runs/${encodeURIComponent(id)}/evidence.zip`),
   reviewWorkbench: (id: string) =>
     req<ReviewWorkbenchData>(`/runs/${id}/review-workbench`),
   submitFindingReview: (id: string, body: FindingReviewIn) =>
@@ -256,6 +270,35 @@ export interface ReadinessCheck {
   action?: string | null;
 }
 
+export interface ReadinessDiagnostic {
+  file?: string | null;
+  row?: number | null;
+  field?: string | null;
+  status: string;
+  message: string;
+  correction?: string | null;
+}
+
+export interface SpatialPreviewPoint {
+  id: string;
+  row: number;
+  lat: number;
+  lon: number;
+  species?: string;
+  datetime?: string;
+}
+
+export interface SpatialPreview {
+  points: SpatialPreviewPoint[];
+  unplottable: {
+    row: number; id: string; lat: string; lon: string;
+    message: string; correction?: string;
+  }[];
+  point_count: number;
+  boundary?: any | null;
+  boundary_file?: string | null;
+}
+
 export interface ProjectReadiness {
   project: string;
   status: ReadinessStatus;
@@ -263,6 +306,8 @@ export interface ProjectReadiness {
   manifest_sha256: string;
   summary: { passed: number; warnings: number; blockers: number };
   checks: ReadinessCheck[];
+  diagnostics?: ReadinessDiagnostic[];
+  spatial_preview?: SpatialPreview;
   files: FileInfo[];
 }
 
@@ -528,6 +573,16 @@ export interface ActionItem {
   tracking_status?: string;
   tracking_reviewer?: string | null;
   tracking_note?: string | null;
+  tracking_timestamp?: string | null;
+  tracking_evidence_ids?: string[];
+}
+
+export interface ActionStatusBody {
+  status: "in_progress" | "awaiting_reaudit";
+  reviewer: string;
+  note: string;
+  evidence_ids: string[];
+  acknowledge: boolean;
 }
 
 export interface Challenges {
@@ -697,6 +752,8 @@ export interface DashboardProject {
   demo_scenario?: string;
   run_count: number;
   latest_run: DashboardRun | null;
+  /** Latest finished/decided run — the one aggregate metrics describe. */
+  latest_completed_run?: DashboardRun | null;
   latest_approved_run?: DashboardRun | null;
 }
 

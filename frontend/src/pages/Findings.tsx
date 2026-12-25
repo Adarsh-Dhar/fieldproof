@@ -9,10 +9,11 @@ const DETERMINISTIC = new Set(["coverage", "timing", "methodology", "integrity"]
 
 export default function Findings() {
   const { runId, chooseRun, Selectors } = useSelection();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const wantedRun = searchParams.get("run") ?? "";
   const wantedFinding = searchParams.get("finding") ?? "";
   const wantedSeverity = searchParams.get("severity") ?? "";
+  const wantedTracking = searchParams.get("tracking") ?? "";
   const [findings, setFindings] = useState<Finding[]>([]);
   const [actions, setActions] = useState<ActionItem[]>([]);
   const [filter, setFilter] = useState("all");
@@ -62,6 +63,10 @@ export default function Findings() {
   const actionFor = (fid: string) => actions.find((a) => a.finding_id === fid);
   const shown = findings.filter((f) => {
     if (severity && f.severity !== severity) return false;
+    if (wantedTracking) {
+      const t = actionFor(f.id)?.tracking_status ?? "proposed";
+      if (t !== wantedTracking) return false;
+    }
     return filter === "all" ? true
       : filter === "deterministic" ? DETERMINISTIC.has(f.node)
       : !DETERMINISTIC.has(f.node);
@@ -99,6 +104,22 @@ export default function Findings() {
             Deterministic findings come from code checks and cannot be changed
             by any model. Agent findings/explanations are model output.
           </p>
+          {(wantedSeverity || wantedTracking) && (
+            <p className="hint">
+              Active filters:{" "}
+              {wantedSeverity && <>severity <code>{wantedSeverity}</code>{" "}</>}
+              {wantedTracking && <>remediation tracking{" "}
+                <code>{wantedTracking.replace(/_/g, " ")}</code></>}
+              {" "}
+              <button type="button" className="link"
+                onClick={() => {
+                  const next = new URLSearchParams(searchParams);
+                  next.delete("severity");
+                  next.delete("tracking");
+                  setSearchParams(next);
+                }}>Clear filter</button>
+            </p>
+          )}
           {shown.map((f) => {
             const a = actionFor(f.id);
             const isHighlight = highlight === f.id;
@@ -122,6 +143,11 @@ export default function Findings() {
                 {a && (
                   <p className="action">
                     → {a.type} <StatusBadge value={a.status ?? "proposed"} />
+                    {" · tracking "}
+                    <StatusBadge
+                      value={a.tracking_status ?? "proposed"} />
+                    {a.tracking_reviewer
+                      ? ` by ${a.tracking_reviewer}` : ""}
                     {a.closing_test ? ` · closes when: ${a.closing_test}` : ""}
                   </p>
                 )}

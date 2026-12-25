@@ -83,18 +83,41 @@ export default function DemoMode() {
     next.hasPostCorrectionRun = afterCorrection.some(
       (run) => run.status === "finished" ||
                run.status === "awaiting_approval");
-    if (latest?.api_run_id) {
+    // The guided review happens on the FIRST audit, before any re-audit —
+    // checking the latest run would lose that progress once a second run
+    // exists. The baseline approval check uses the same first run.
+    const firstRun = runs[0];
+    let firstWorkbench: any = null;
+    if (firstRun?.api_run_id) {
       try {
-        const wb = await api.reviewWorkbench(latest.api_run_id);
+        firstWorkbench = await api.reviewWorkbench(firstRun.api_run_id);
+        const wb = firstWorkbench;
         const hasFindingReview = wb.review_events.length > 0;
-        const hasRequestActivity = wb.evidence_requests.some((request) =>
-          (request.events ?? []).some((event: any) =>
-            ["created", "fulfilled"].includes(String(event.event))));
+        const hasRequestActivity = wb.evidence_requests.some(
+          (request: any) =>
+            (request.events ?? []).some((event: any) =>
+              ["created", "fulfilled"].includes(String(event.event))));
         const hasFinalDecision = ["approve", "reject"].includes(
           String(wb.approval?.decision ?? ""));
         next.hasReviewActivity =
           hasFindingReview || hasRequestActivity || hasFinalDecision;
+        next.hasApprovedBaseline =
+          wb.approval?.decision === "approve";
       } catch { /* run may have no review data yet */ }
+    }
+    if (latest?.api_run_id &&
+        ["finished", "awaiting_approval"].includes(latest.status)) {
+      // The report step completes only when the final run verifiably
+      // produced a non-empty report — opening the page is not enough.
+      try {
+        const report = await api.report(latest.api_run_id);
+        next.hasFinalReport =
+          typeof report === "string" && report.trim().length > 0;
+      } catch {
+        next.hasFinalReport = false;
+      }
+    }
+    if (latest?.api_run_id) {
       try {
         const comparison = await api.compare(latest.api_run_id);
         next.hasComparison = !!comparison.has_comparison;

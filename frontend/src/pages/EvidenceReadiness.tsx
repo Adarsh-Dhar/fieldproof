@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
+import {
+  CircleMarker, GeoJSON, MapContainer, TileLayer,
+} from "react-leaflet";
 import { api, ApiError, type ProjectReadiness, type ReadinessCheck,
          type ReadinessStatus } from "../api/client";
 import { useSelection } from "../api/selection";
+
+const TILE_URL = (import.meta as any).env?.VITE_MAP_TILE_URL
+  ?? "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const TILE_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 export const STATUS_LABEL: Record<ReadinessStatus, string> = {
   ready: "Ready",
@@ -60,6 +68,73 @@ function CheckRow({ c }: { c: ReadinessCheck }) {
         {c.action && <div className="check-action">→ {c.action}</div>}
       </div>
     </li>
+  );
+}
+
+function SpatialPreviewCard({ preview }: {
+  preview: NonNullable<ProjectReadiness["spatial_preview"]>;
+}) {
+  const points = preview.points ?? [];
+  const bad = preview.unplottable ?? [];
+  const hasBoundary = !!preview.boundary;
+  return (
+    <div className="card">
+      <h2>Coordinate preview</h2>
+      <p className="hint">
+        {preview.point_count} observation(s) can be plotted
+        {hasBoundary ? ` within ${preview.boundary_file}` : ""}.
+        This is a pre-audit check — points that cannot be placed are
+        listed below, never silently dropped.
+      </p>
+      {points.length > 0 && (
+        <MapContainer
+          center={[
+            (Math.min(...points.map((p) => p.lat)) +
+             Math.max(...points.map((p) => p.lat))) / 2,
+            (Math.min(...points.map((p) => p.lon)) +
+             Math.max(...points.map((p) => p.lon))) / 2,
+          ]}
+          zoom={12}
+          style={{ height: 280, borderRadius: 6 }}
+        >
+          <TileLayer attribution={TILE_ATTRIBUTION} url={TILE_URL} />
+          {hasBoundary && (
+            <GeoJSON data={preview.boundary}
+                     style={() => ({ color: "#ef6c00", weight: 2,
+                                      fillOpacity: 0.05 })} />
+          )}
+          {points.map((p) => (
+            <CircleMarker key={p.id}
+                          center={[p.lat, p.lon]}
+                          radius={6}
+                          pathOptions={{
+                            color: "#4a148c", weight: 2,
+                            fillColor: "#7b1fa2", fillOpacity: 0.8,
+                          }}>
+              <title>{`${p.id}${p.species ? ` — ${p.species}` : ""}`}</title>
+            </CircleMarker>
+          ))}
+        </MapContainer>
+      )}
+      {bad.length > 0 && (
+        <>
+          <h3>Unplottable observations</h3>
+          <ul className="plain">
+            {bad.map((u) => (
+              <li key={`${u.row}-${u.id}`}>
+                <code>{u.id || `row ${u.row}`}</code>{" "}
+                <span className="hint">row {u.row} · lat={u.lat || "—"} ·
+                  lon={u.lon || "—"} — {u.message}</span>
+                {u.correction &&
+                  <div className="hint">→ {u.correction}</div>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {points.length === 0 && bad.length === 0 && (
+        <p className="hint">No observation coordinates were supplied.</p>)}
+    </div>
   );
 }
 
@@ -151,6 +226,28 @@ export default function EvidenceReadiness() {
               </ul>
             </div>
           ))}
+
+          {data.spatial_preview && (
+            <SpatialPreviewCard preview={data.spatial_preview} />
+          )}
+
+          {!!data.diagnostics?.length && (
+            <div className="card">
+              <h2>Data diagnostics</h2>
+              <ul className="plain">
+                {data.diagnostics.map((dg, i) => (
+                  <li key={i}>
+                    {dg.file && <code>{dg.file}</code>}
+                    {dg.row != null && <> row {dg.row}</>}
+                    {dg.field && <> · <code>{dg.field}</code></>}
+                    {" — "}{dg.message}
+                    {dg.correction &&
+                      <div className="hint">→ {dg.correction}</div>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="card">
             <h2>File inventory</h2>

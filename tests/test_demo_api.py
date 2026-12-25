@@ -219,3 +219,43 @@ def test_correction_never_touches_packaged_fixtures(client):
         "/demo/projects", json={"scenario": "flawed"}).json()["project"]
     client.post(f"/demo/projects/{project}/correct")
     assert tree_hashes(PACKAGED / "flawed") == before
+
+
+def test_correction_incomplete_fixture_leaves_files_unchanged(
+        client, monkeypatch):
+    """A corrected fixture missing any expected file must abort BEFORE a
+    single project file is modified."""
+    project = client.post(
+        "/demo/projects", json={"scenario": "flawed"}).json()["project"]
+    folder = config.PROJECTS / project
+    targets = [rel for rel in provision.CORRECTION_FILES
+               if (folder / rel).is_file()]
+    before = {rel: (folder / rel).read_bytes() for rel in targets}
+    monkeypatch.setattr(
+        provision, "CORRECTION_FILES",
+        provision.CORRECTION_FILES + ("missing_fixture.csv",))
+    with pytest.raises(RuntimeError, match="incomplete"):
+        provision.apply_correction_pack(project)
+    after = {rel: (folder / rel).read_bytes() for rel in targets}
+    assert after == before
+    meta = json.loads((folder / "project.json").read_text())
+    assert meta["demo_scenario"] == "flawed"
+    assert meta.get("demo_correction_applied") is not True
+
+
+def test_correction_records_audit_event(client):
+    project = client.post(
+        "/demo/projects", json={"scenario": "flawed"}).json()["project"]
+    assert client.post(
+        f"/demo/projects/{project}/correct").status_code == 200
+    events = store.all_(f"fileops:{project}", "file_audit")
+    corr = [e for e in events.values()
+            if e.get("action") == "demo_correction"]
+    assert len(corr) == 1
+    ev = corr[0]
+    assert ev["synthetic_project"] == project
+    assert set(ev["files_replaced"]) == set(provision.CORRECTION_FILES)
+    assert ev["original_manifest_sha256"]
+    assert ev["corrected_manifest_sha256"]
+    assert ev["corrected_manifest_sha256"] != ev["original_manifest_sha256"]
+    assert ev["at"]

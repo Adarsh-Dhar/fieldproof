@@ -29,9 +29,11 @@ import hashlib
 import hmac
 import json
 import os
+import tempfile
 import threading
 import time
 import uuid
+import zipfile
 from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -42,6 +44,7 @@ from fastapi import (Depends, FastAPI, File, Form, Header, HTTPException,
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field, field_validator
+from starlette.background import BackgroundTask
 from starlette.responses import JSONResponse
 
 from . import cli, config, store
@@ -464,6 +467,11 @@ async def upload_file(project: str, file: UploadFile = File(...),
     _validate_upload(rel.as_posix(), data, upload_mode)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(data)
+    store.put(f"fileops:{project}", "file_audit", uuid.uuid4().hex,
+              {"action": "upload", "path": rel.as_posix(),
+               "bytes": len(data),
+               "sha256": hashlib.sha256(data).hexdigest(),
+               "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
     return {"stored": rel.as_posix(), "bytes": len(data),
             "mode": upload_mode}
 
@@ -1071,6 +1079,12 @@ def run_actions(run_id: str):
             "tracking_note": (
                 tracking.get(finding_id) or {}
             ).get("note"),
+            "tracking_timestamp": (
+                tracking.get(finding_id) or {}
+            ).get("timestamp"),
+            "tracking_evidence_ids": (
+                tracking.get(finding_id) or {}
+            ).get("evidence_ids") or [],
         }
         for finding_id, action in actions.items()
     ]
@@ -1264,6 +1278,74 @@ def run_report_pdf(run_id: str,
                         filename=f"fieldproof-{run_id}.pdf")
 
 
+@app.get("/runs/{run_id}/evidence.zip")
+def run_evidence_zip(run_id: str):
+    """Download the immutable evidence snapshot captured at ingestion.
+
+    The archive contains the original project files exactly as they were
+    when the audit ran — later edits to the live project folder are never
+    included. Every file is re-hashed against the run's evidence manifest
+    before packaging; a corrupted or missing snapshot fails closed.
+    """
+    run = _resolve(run_id)
+    snap = store.get(run, "meta", "evidence_snapshot")
+    if not snap:
+        raise HTTPException(
+            404, "no evidence snapshot recorded for this run "
+                 "(it may predate snapshot support)")
+    rel_dir = str(snap.get("relative_dir") or "")
+    root = (config.OUTPUT / rel_dir).resolve() if rel_dir else None
+    out_root = config.OUTPUT.resolve()
+    if root is None or out_root not in root.parents or not root.is_dir():
+        raise HTTPException(404, "evidence snapshot not found")
+    man = store.get(run, "meta", "evidence_manifest") or {}
+    expected = man.get("files") or {}
+
+    seen = {}
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.is_symlink():
+            continue
+        rel = path.relative_to(root).as_posix()
+        if rel == "FIELDPROOF_EVIDENCE_MANIFEST.json":
+            continue
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        want = (expected.get(rel) or {}).get("sha256")
+        if want is None or digest != want:
+            raise HTTPException(
+                409, f"evidence snapshot failed integrity verification "
+                     f"for {rel!r}")
+        seen[rel] = {"path": rel, "sha256": digest,
+                     "bytes": path.stat().st_size}
+    missing = sorted(set(expected) - set(seen))
+    if missing:
+        raise HTTPException(
+            409, "evidence snapshot is incomplete; missing: "
+                 + ", ".join(missing[:10]))
+
+    manifest_body = {
+        "run_id": run,
+        "manifest_sha256": snap.get("manifest_sha256")
+                           or man.get("manifest_sha256") or "",
+        "files": [seen[rel] for rel in sorted(seen)],
+    }
+    fd, tmp_name = tempfile.mkstemp(prefix="fieldproof-evidence-",
+                                    suffix=".zip")
+    os.close(fd)
+    try:
+        with zipfile.ZipFile(tmp_name, "w", zipfile.ZIP_DEFLATED) as zf:
+            for rel in sorted(seen):
+                zf.write(root / rel, rel)
+            zf.writestr("FIELDPROOF_EVIDENCE_MANIFEST.json",
+                        json.dumps(manifest_body, indent=2))
+    except BaseException:
+        os.unlink(tmp_name)
+        raise
+    return FileResponse(
+        tmp_name, media_type="application/zip",
+        filename=f"fieldproof-evidence-{run_id}.zip",
+        background=BackgroundTask(os.unlink, tmp_name))
+
+
 # ------------------------------------------------- review workbench (human) ----
 # Human finding review, evidence requests and dispositions. These records are
 # append-only and never modify the original finding; they are also separate
@@ -1344,6 +1426,7 @@ def review_workbench(run_id: str):
     project = _project_folder(run)
     findings = store.all_(run, "finding")
     actions = store.all_(run, "action")
+    action_tracking = store.all_(run, "action_status_latest")
     claims = store.all_(run, "claim")
     verdicts = store.all_(run, "verdict")
     latest = store.all_(run, "human_review_latest")
@@ -1374,7 +1457,27 @@ def review_workbench(run_id: str):
         "locked": _review_locked(run),
         "approval": store.get(run, "meta", "approval") or {"decision": "pending"},
         "findings": list(findings.values()),
-        "actions": list(actions.values()),
+        "actions": [
+            {
+                **action,
+                "tracking_status": (
+                    action_tracking.get(fid) or {}
+                ).get("status", "proposed"),
+                "tracking_reviewer": (
+                    action_tracking.get(fid) or {}
+                ).get("reviewer"),
+                "tracking_note": (
+                    action_tracking.get(fid) or {}
+                ).get("note"),
+                "tracking_timestamp": (
+                    action_tracking.get(fid) or {}
+                ).get("timestamp"),
+                "tracking_evidence_ids": (
+                    action_tracking.get(fid) or {}
+                ).get("evidence_ids") or [],
+            }
+            for fid, action in actions.items()
+        ],
         "claims": [{"claim": c, "verdict": verdicts.get(cid, {})}
                    for cid, c in claims.items()],
         "latest_reviews": latest,

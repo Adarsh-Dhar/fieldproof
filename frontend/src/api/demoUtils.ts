@@ -60,6 +60,13 @@ export const DEMO_STEPS: DemoStep[] = [
     route: "/findings", viewMarksComplete: false,
   },
   {
+    id: "claims",
+    title: "Inspect extracted claims",
+    description:
+      "Open a contradicted claim and follow its supporting and opposing evidence.",
+    route: "/claims", viewMarksComplete: true,
+  },
+  {
     id: "explore",
     title: "Explore geographic evidence",
     description: "Review map layers, tracks and observations.",
@@ -76,6 +83,13 @@ export const DEMO_STEPS: DemoStep[] = [
     title: "Perform human review",
     description: "Record a genuine finding review or audit decision.",
     route: "/workbench", viewMarksComplete: false,
+  },
+  {
+    id: "approve_baseline",
+    title: "Approve the baseline audit",
+    description:
+      "Record the initial reviewer decision before comparing the re-audit.",
+    route: "/approval", viewMarksComplete: false,
   },
   {
     id: "correct",
@@ -182,6 +196,10 @@ export interface DemoProgressContext {
   hasPostCorrectionRun?: boolean;
   /** The latest run has a structured re-audit comparison. */
   hasComparison?: boolean;
+  /** The final run actually returned a non-empty report. */
+  hasFinalReport?: boolean;
+  /** The first (baseline) run carries an approve decision. */
+  hasApprovedBaseline?: boolean;
 }
 
 function hasStep(session: DemoSession, id: string): boolean {
@@ -210,12 +228,17 @@ export function isStepComplete(stepId: string, session: DemoSession | null,
         ctx.latestRunStatus === "awaiting_approval";
     case "explore":
     case "trace":
-    case "report":
       return hasStep(session, stepId);
+    case "report":
+      // Visiting the report page is not enough — the step completes only
+      // once the final run verifiably produced a non-empty report.
+      return !!ctx.hasFinalReport;
     case "review":
       // Only genuine backend review activity completes this step —
       // opening the workbench page must not.
       return !!ctx.hasReviewActivity;
+    case "approve_baseline":
+      return session.scenario !== "flawed" || !!ctx.hasApprovedBaseline;
     case "correct":
       // Non-flawed scenarios have no correction step to perform.
       return session.scenario !== "flawed" || !!ctx.correctionApplied;
@@ -229,7 +252,10 @@ export function isStepComplete(stepId: string, session: DemoSession | null,
     case "reaudit":
       return session.scenario !== "flawed" || !!ctx.hasPostCorrectionRun;
     case "compare":
-      return session.scenario !== "flawed" || !!ctx.hasComparison;
+      // A valid baseline comparison requires the first audit to have been
+      // reviewer-approved — otherwise the diff has no accepted baseline.
+      return session.scenario !== "flawed" ||
+        (!!ctx.hasApprovedBaseline && !!ctx.hasComparison);
     default:
       return hasStep(session, stepId);
   }

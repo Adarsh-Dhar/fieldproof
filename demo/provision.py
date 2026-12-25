@@ -13,7 +13,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fieldproof import config
+from fieldproof import config, store
 
 from . import make_demo, make_scenarios
 
@@ -189,18 +189,56 @@ def apply_correction_pack(project: str) -> dict:
     if meta.get("demo_correction_applied") is True:
         raise ValueError("correction pack was already applied to this demo")
 
+    try:
+        original_manifest_sha256 = readiness.inspect_project(project)[
+            "manifest_sha256"]
+    except Exception:
+        original_manifest_sha256 = ""
+
     with tempfile.TemporaryDirectory(prefix="fieldproof-correct-") as tmp:
         staging = Path(tmp)
         src = _generate("corrected", staging)
-        replaced = []
+        # The fixture must be complete BEFORE any project file is touched —
+        # a partial pack must never leave the demo half-corrected.
+        missing = [rel for rel in CORRECTION_FILES
+                   if not (src / rel).is_file()]
+        if missing:
+            raise RuntimeError(
+                f"corrected fixture is incomplete: {missing}")
+        # Stage every replacement, then swap them in; on any failure the
+        # original targets are restored so the project is never partial.
+        pack = staging / "pack"
+        pack.mkdir()
         for rel in CORRECTION_FILES:
-            sfile = src / rel
-            if not sfile.is_file():
-                continue
+            shutil.copyfile(src / rel, pack / rel)
+        backup = staging / "backup"
+        existed = {}
+        for rel in CORRECTION_FILES:
             target = dest / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(sfile, target)
-            replaced.append(rel)
+            existed[rel] = target.exists()
+            if existed[rel]:
+                b = backup / rel
+                b.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(target, b)
+        attempted = []
+        try:
+            for rel in CORRECTION_FILES:
+                attempted.append(rel)
+                target = dest / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(pack / rel, target)
+        except BaseException:
+            for rel in reversed(attempted):
+                target = dest / rel
+                try:
+                    if existed.get(rel):
+                        shutil.copyfile(backup / rel, target)
+                    elif target.exists():
+                        target.unlink()
+                except OSError:
+                    pass
+            raise
+        replaced = list(CORRECTION_FILES)
 
     corrected_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     meta.update({
@@ -219,6 +257,15 @@ def apply_correction_pack(project: str) -> dict:
             "manifest_sha256"]
     except Exception:
         pass
+    store.put(f"fileops:{project}", "file_audit", uuid.uuid4().hex, {
+        "action": "demo_correction",
+        "path": "demo correction pack",
+        "files_replaced": list(replaced),
+        "original_manifest_sha256": original_manifest_sha256,
+        "corrected_manifest_sha256": manifest_sha256,
+        "synthetic_project": project,
+        "at": corrected_at,
+    })
     return {
         "project": project,
         "scenario": "corrected",

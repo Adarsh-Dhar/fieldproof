@@ -505,6 +505,16 @@ Fresh offline audit run after the CRS correction. Verified in browser:
   page locator, geo feature properties), source provenance with SHA-256
   manifest check, clickable trace links in both directions, and an
   unresolved-references panel. Pure logic in `api/traceUtils.ts`.
+- Graph view: `components/TraceGraph.tsx` renders the same node/edge
+  data as a deterministic node-link diagram — nodes grouped into
+  kind-ordered columns, edges for every link, dashed styling for
+  unresolved `dangling` references. The SVG uses its intrinsic width
+  inside a horizontally scrollable container so wide graphs stay
+  readable, and nodes are keyboard-operable (`role="button"`,
+  `tabIndex`, Enter/Space selection, visible focus ring). Structured
+  citations (`cites`, `verdict_cites_*`, `stored_in`, …) remain visually
+  and semantically distinct from `reasoning_mentions`, which are labelled
+  "mentioned in model reasoning — not a structured citation".
 
 ### Automated tests
 

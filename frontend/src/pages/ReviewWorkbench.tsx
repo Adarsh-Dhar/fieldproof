@@ -15,6 +15,7 @@ import EvidenceReference from "../components/EvidenceReference";
 import StatusBadge from "../components/StatusBadge";
 import EvidenceRequestForm from "../components/review/EvidenceRequestForm";
 import EvidenceRequestList from "../components/review/EvidenceRequestList";
+import RemediationProgressForm from "../components/review/RemediationProgressForm";
 
 function findingOf(item: QueueItem | null): Finding | null {
   if (!item) return null;
@@ -451,6 +452,13 @@ export default function ReviewWorkbench() {
                     onCreated={load} />
                 )}
               </div>
+
+              {/* H. Remediation progress — human tracking of the proposed
+                  action; never a manual resolution. */}
+              {selAction && (
+                <RemediationProgressForm runId={runId!} action={selAction}
+                  onSaved={load} />
+              )}
             </>
           )}
 

@@ -531,3 +531,86 @@ def test_report_includes_human_review(client):
     assert "Sam Ecologist" in text
     assert "supply_documentation" in text
     assert "Findings without a human review decision" in text
+
+
+# ------------------------------------------------- remediation progress -----
+
+def _status_body(**kw):
+    body = {"status": "in_progress", "reviewer": "Sam Ecologist",
+            "note": "Site team fitted the replacement bat detector bracket "
+                    "and booked the follow-up survey.",
+            "evidence_ids": [], "acknowledge": True}
+    body.update(kw)
+    return body
+
+
+def _seed_action():
+    store.put("rw-new", "action", "F-cur", {
+        "finding_id": "F-cur", "type": "additional_survey",
+        "priority": "high", "description": "Run a follow-up survey.",
+        "closing_test": "timing check passes", "status": "proposed"})
+
+
+def test_remediation_progress_recorded(client):
+    seed_pair()
+    _seed_action()
+    before = dict(store.get("rw-new", "action", "F-cur"))
+    r = client.post("/runs/rw-new/actions/F-cur/status", json=_status_body())
+    assert r.status_code == 200, r.text
+    ev = r.json()["event"]
+    assert ev["status"] == "in_progress"
+    assert ev["finding_id"] == "F-cur"
+    # append-only event + latest projection
+    assert store.get("rw-new", "action_status_latest", "F-cur")[
+        "event_id"] == ev["event_id"]
+    # the original AI action record is never modified
+    assert store.get("rw-new", "action", "F-cur") == before
+
+
+def test_remediation_progress_visible_in_actions(client):
+    seed_pair()
+    _seed_action()
+    client.post("/runs/rw-new/actions/F-cur/status",
+                json=_status_body(status="awaiting_reaudit",
+                                  evidence_ids=["EV-1"]))
+    actions = client.get("/runs/rw-new/actions").json()
+    item = next(a for a in actions if a["finding_id"] == "F-cur")
+    assert item["status"] == "proposed"          # AI proposal unchanged
+    assert item["tracking_status"] == "awaiting_reaudit"
+    assert item["tracking_reviewer"] == "Sam Ecologist"
+    assert item["tracking_evidence_ids"] == ["EV-1"]
+    assert item["tracking_timestamp"]
+    # also surfaced through the review workbench payload
+    wb = client.get("/runs/rw-new/review-workbench").json()
+    wb_item = next(a for a in wb["actions"]
+                   if a["finding_id"] == "F-cur")
+    assert wb_item["tracking_status"] == "awaiting_reaudit"
+
+
+def test_remediation_progress_validation(client):
+    seed_pair()
+    _seed_action()
+    assert client.post("/runs/rw-new/actions/F-cur/status",
+                       json=_status_body(acknowledge=False)).status_code == 400
+    assert client.post("/runs/rw-new/actions/F-cur/status",
+                       json=_status_body(note="short")).status_code == 422
+    assert client.post("/runs/rw-new/actions/F-cur/status",
+                       json=_status_body(status="verified")).status_code == 422
+    assert client.post("/runs/rw-new/actions/F-missing/status",
+                       json=_status_body()).status_code == 404
+    assert client.post("/runs/rw-new/actions/F-cur/status",
+                       json=_status_body(evidence_ids=["NOPE"])).status_code == 400
+
+
+def test_remediation_progress_does_not_resolve_finding(client):
+    """Recording progress — even 'awaiting_reaudit' — never resolves the
+    finding; only a passing re-audit closing test can do that."""
+    seed_pair()
+    client.post("/runs/rw-new/actions/F-cur/status",
+                json=_status_body(status="awaiting_reaudit"))
+    c = client.get("/runs/rw-new/compare").json()["comparison"]
+    # F-cur is a disappeared baseline AI finding: still requires review,
+    # not resolved by the human progress note.
+    assert "ai-only disappeared finding" in c["requires_review"]
+    assert "ai-only disappeared finding" not in c["resolved"]
+    assert store.get("rw-new", "disposition", "F-cur") is None

@@ -19,6 +19,7 @@ not an ecological compliance score.
 """
 import hashlib
 import json
+import math
 import mimetypes
 import re
 from datetime import date, datetime, timezone
@@ -27,7 +28,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from shapely.geometry import shape
 
-from . import config
+from . import config, store
 from .checks import SUPPORTED_GEOM_TYPES
 from .ingest import (GEO_SUFFIX, OBS_REQUIRED, REPORT_SUFFIXES,
                      SURVEY_REQUIRED, _col_tokens, _finite_float,
@@ -47,6 +48,77 @@ GEO_LAYERS = {"boundary": "site boundary", "planned_route": "planned route",
 _WEATHER_COL = re.compile(r"weather|temp|wind|rain|beaufort|condition")
 
 STATUS_RANK = {"passed": 0, "warning": 1, "blocker": 2}
+
+# Per-field value checks for columns with a defined type. Only non-empty
+# values are validated — a blank optional cell is not a type error, and
+# qualitative weather descriptions ("overcast", "light rain") live in the
+# *_desc columns which are deliberately absent here.
+_TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})(?::(\d{2}))?$")
+_FIELD_RULES = {
+    "observation": {
+        "datetime": ("datetime", "Invalid observation timestamp",
+                     "Use an ISO 8601 timestamp with a valid date and time."),
+        "lat": ("number", "Invalid latitude",
+                "Use a decimal latitude between -90 and 90."),
+        "lon": ("number", "Invalid longitude",
+                "Use a decimal longitude between -180 and 180."),
+        "uncertainty_m": ("number", "Invalid location uncertainty",
+                          "Use a non-negative distance in metres."),
+    },
+    "survey": {
+        "walk_start": ("time", "Invalid walk start time",
+                       "Use a 24-hour HH:MM or HH:MM:SS time."),
+        "walk_end": ("time", "Invalid walk end time",
+                     "Use a 24-hour HH:MM or HH:MM:SS time."),
+        "weather_start_temp_c": ("number", "Invalid start temperature",
+                                 "Use a numeric temperature in degrees Celsius."),
+        "weather_start_wind_ms": ("number", "Invalid start wind speed",
+                                  "Use a numeric wind speed in m/s."),
+        "weather_start_rain_mm": ("number", "Invalid start rainfall",
+                                  "Use a numeric rainfall total in mm."),
+        "weather_end_temp_c": ("number", "Invalid end temperature",
+                               "Use a numeric temperature in degrees Celsius."),
+        "weather_end_wind_ms": ("number", "Invalid end wind speed",
+                                "Use a numeric wind speed in m/s."),
+        "weather_end_rain_mm": ("number", "Invalid end rainfall",
+                                "Use a numeric rainfall total in mm."),
+    },
+}
+
+
+def _valid_datetime(v) -> bool:
+    try:
+        datetime.fromisoformat(str(v).strip().replace("Z", "+00:00"))
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
+def _valid_date(v) -> bool:
+    try:
+        date.fromisoformat(str(v).strip()[:10])
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
+def _valid_time(v) -> bool:
+    m = _TIME_RE.match(str(v).strip())
+    if not m:
+        return False
+    h, mi, s = int(m.group(1)), int(m.group(2)), int(m.group(3) or 0)
+    return h < 24 and mi < 60 and s < 60
+
+
+def _valid_number(v) -> bool:
+    try:
+        return math.isfinite(float(str(v).strip()))
+    except (TypeError, ValueError):
+        return False
+
+
+_FIELD_VALIDATORS = {"datetime": _valid_datetime, "date": _valid_date,
+                     "time": _valid_time, "number": _valid_number}
 
 
 def _check(cid, category, title, status, message,
@@ -356,6 +428,183 @@ def _check_coordinates(obs_rows, checks):
                         "the flagged rows.")
 
 
+def _check_field_types(survey_rows, obs_rows, checks, diagnostics):
+    """Warn on values that cannot be parsed as their declared type.
+
+    Every problem is also appended to ``diagnostics`` in the row/field
+    shape the UI needs for per-cell correction guidance. These are
+    warnings only — a mistyped value does not make the file unprocessable.
+    """
+    problems = []
+    tables = (("surveys.csv", survey_rows, "survey"),
+              ("observations.csv", obs_rows, "observation"))
+    for fname, rows, kind in tables:
+        if not rows:
+            continue
+        rules = dict(_FIELD_RULES.get(kind, {}))
+        if kind == "survey":
+            # survey_date has its own aggregate check; still emit the
+            # row-level diagnostic so the UI can point at the cell.
+            rules.setdefault("survey_date", (
+                "date", "Invalid survey date",
+                "Use an ISO 8601 date (YYYY-MM-DD)."))
+        for n, r in enumerate(rows, start=2):
+            for field, (vtype, msg, fix) in rules.items():
+                raw = r.get(field)
+                if raw is None or not str(raw).strip():
+                    continue
+                if not _FIELD_VALIDATORS[vtype](raw):
+                    problems.append(f"{fname} row {n} field {field!r}: {msg}")
+                    diagnostics.append({
+                        "file": fname, "row": n, "field": field,
+                        "status": "warning", "message": msg,
+                        "correction": fix})
+    _merge_check(checks, "field_types", "Data diagnostics",
+                 "Field data types", problems,
+                 "All typed fields contain parseable values.",
+                 file="surveys.csv / observations.csv", locator="per-row",
+                 action="Correct the flagged values and re-upload the "
+                        "CSV files.")
+
+
+def _latest_approved_run(project: str):
+    """Newest finished run of this project whose reviewer approved it."""
+    try:
+        for run in reversed(store.runs_for_project(project)):
+            approval = store.get(run, "meta", "approval") or {}
+            if approval.get("decision") == "approve":
+                return run
+    except Exception:
+        pass
+    return None
+
+
+def _check_file_history(project: str, files: dict, checks: list[dict],
+                        diagnostics: list[dict]) -> None:
+    """Evidence version history and drift since the last approved audit.
+
+    Upload events recorded under ``fileops:{project}`` let us show which
+    files have had multiple recorded versions, and comparing the current
+    manifest against the most recent approved run's manifest surfaces
+    added/modified/removed evidence — a warning, never a verdict.
+    """
+    problems = []
+    try:
+        events = [e for e in store.all_(f"fileops:{project}", "file_audit")
+                  .values()
+                  if e.get("action") == "upload" and e.get("path")]
+    except Exception:
+        events = []
+    versions: dict[str, list] = {}
+    for e in events:
+        versions.setdefault(str(e["path"]), []).append(e)
+    for path, evs in sorted(versions.items()):
+        hashes = sorted({e.get("sha256") for e in evs if e.get("sha256")})
+        cur = (files.get(path) or {}).get("sha256")
+        prev = [h for h in hashes if h != cur]
+        if len(hashes) < 2 and (not prev or cur in hashes):
+            continue
+        shown = ", ".join(h[:12] + "…" for h in prev[:3]) or "none recorded"
+        problems.append(
+            f"{path}: {len(hashes)} recorded version(s) — current "
+            f"{str(cur)[:12] + '…' if cur else 'unhashed'}, previous {shown}")
+        diagnostics.append({
+            "file": path, "row": None, "field": "sha256",
+            "status": "warning",
+            "message": f"{path} has {len(hashes)} recorded upload "
+                       "version(s); the current file differs from at "
+                       "least one earlier upload.",
+            "correction": "Confirm the latest upload is the intended "
+                          "evidence before starting the audit."})
+
+    approved = _latest_approved_run(project)
+    if approved:
+        try:
+            prev_man = store.get(approved, "meta", "evidence_manifest") or {}
+            prev_files = prev_man.get("files") or {}
+        except Exception:
+            prev_files = {}
+        cur_paths, prev_paths = set(files), set(prev_files)
+        added = sorted(cur_paths - prev_paths)
+        removed = sorted(prev_paths - cur_paths)
+        modified = sorted(
+            p for p in cur_paths & prev_paths
+            if files[p].get("sha256") != (prev_files.get(p) or {})
+            .get("sha256"))
+        if added or removed or modified:
+            detail = []
+            if added:
+                detail.append(f"added: {', '.join(added[:4])}")
+            if modified:
+                detail.append(f"modified: {', '.join(modified[:4])}")
+            if removed:
+                detail.append(f"removed: {', '.join(removed[:4])}")
+            problems.append(
+                f"Evidence differs from approved audit {approved} — "
+                + "; ".join(detail))
+            diagnostics.append({
+                "file": None, "row": None, "field": "manifest",
+                "status": "warning",
+                "message": "The evidence set changed since the last "
+                           "approved audit of this project.",
+                "correction": "Review the added/modified/removed files "
+                              "and re-check readiness before auditing."})
+    _merge_check(checks, "file_history", "File inventory",
+                 "Evidence versions and changes", problems,
+                 "No conflicting file versions and no drift since the "
+                 "last approved audit.",
+                 action="Review the flagged files before starting an "
+                        "audit.")
+
+
+def _spatial_preview(d: Path, files: dict, obs_rows) -> dict:
+    """Pre-audit coordinate check: plottable points, boundary, and the
+    observations that cannot be placed on a map."""
+    points, unplottable = [], []
+    for n, r in enumerate(obs_rows or [], start=2):
+        rid = _row_id(r) or f"row {n}"
+        lat_raw, lon_raw = r.get("lat"), r.get("lon")
+        lat, lon = _finite_float(lat_raw), _finite_float(lon_raw)
+        if lat is not None and lon is not None \
+                and -90 <= lat <= 90 and -180 <= lon <= 180:
+            points.append({
+                "id": rid, "row": n, "lat": lat, "lon": lon,
+                "species": str(r.get("species") or ""),
+                "datetime": str(r.get("datetime") or "")})
+        else:
+            unplottable.append({
+                "row": n, "id": rid,
+                "lat": str(lat_raw or ""), "lon": str(lon_raw or ""),
+                "message": "Missing or out-of-range latitude/longitude.",
+                "correction": "Use decimal degrees "
+                              "(latitude -90..90, longitude -180..180)."})
+    boundary, boundary_file = None, None
+    for rel in sorted(files):
+        if not rel.endswith(GEO_SUFFIX) \
+                or _geo_logical_name(Path(rel).stem) != "boundary":
+            continue
+        try:
+            data = json.loads((d / rel).read_text())
+        except Exception:
+            continue
+        for f in (data.get("features") or []):
+            geom = (f or {}).get("geometry") or {}
+            if geom.get("type") not in ("Polygon", "MultiPolygon"):
+                continue
+            try:
+                g = shape(geom)
+            except Exception:
+                continue
+            if not g.is_empty and g.is_valid:
+                boundary, boundary_file = geom, rel
+                break
+        if boundary:
+            break
+    return {"points": points, "unplottable": unplottable,
+            "point_count": len(points),
+            "boundary": boundary, "boundary_file": boundary_file}
+
+
 def _weather_dated_files(d: Path, files: dict):
     """Same weather-CSV discovery rule as ingest.ingest."""
     out = []
@@ -643,10 +892,12 @@ def inspect_project(project: str) -> dict:
     survey_ids = {_row_id(r) for r in (survey_rows or []) if _row_id(r)}
 
     # ---- data diagnostics ------------------------------------------
+    diagnostics: list[dict] = []
     _check_record_integrity(survey_rows, obs_rows, checks)
     _check_surveys_meta(survey_rows, checks)
     _check_references(survey_rows, obs_rows, checks)
     _check_coordinates(obs_rows, checks)
+    _check_field_types(survey_rows, obs_rows, checks, diagnostics)
 
     # ---- optional evidence ------------------------------------------
     _check_weather(d, files, survey_rows, survey_ids, checks)
@@ -655,6 +906,7 @@ def inspect_project(project: str) -> dict:
 
     # ---- file health + inventory ------------------------------------
     _check_file_health(skipped, checks)
+    _check_file_history(project, files, checks, diagnostics)
     total_bytes = sum(f["bytes"] for f in files.values())
     checks.append(_check(
         "file_inventory", "File inventory", "File inventory", "passed",
@@ -677,6 +929,8 @@ def inspect_project(project: str) -> dict:
         "manifest_sha256": manifest_sha,
         "summary": counts,
         "checks": checks,
+        "diagnostics": diagnostics,
+        "spatial_preview": _spatial_preview(d, files, obs_rows),
         "files": [{"path": rel, **info}
                   for rel, info in sorted(files.items())],
     }

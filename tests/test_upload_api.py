@@ -120,7 +120,10 @@ def test_duplicate_and_delete_flow(client):
     files = client.get("/projects/p1/files").json()
     assert all(f["path"] != "a.txt" for f in files)
     audits = api.store.all_("fileops:p1", "file_audit")
-    assert len(audits) == 1 and audits[next(iter(audits))]["action"] == "delete"
+    actions = sorted(a["action"] for a in audits.values())
+    assert actions == ["delete", "upload"]
+    up = next(a for a in audits.values() if a["action"] == "upload")
+    assert up["path"] == "a.txt" and len(up["sha256"]) == 64
     # cannot delete project metadata or escape the project
     r = client.request("DELETE", "/projects/p1/files",
                        json={"path": "project.json", "confirm": True})

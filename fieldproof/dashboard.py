@@ -318,6 +318,7 @@ def build_dashboard() -> dict:
             "demo_scenario": meta.get("demo_scenario") or "",
             "run_count": len(runs),
             "latest_run": latest_run,
+            "latest_completed_run": latest_completed,
             "latest_approved_run": latest_approved_run,
         })
         recent.extend(runs)
