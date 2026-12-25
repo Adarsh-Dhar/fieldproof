@@ -146,13 +146,17 @@ const RATIONALE_REQUIRED = new Set(["dispute", "not_applicable", "resolve"]);
 /** Client-side mirror of the backend validation; the API is authoritative. */
 export function canSubmitReview(
   form: ReviewFormState,
-  opts: { resolveEligible?: boolean; findingId?: string } = {},
+  opts: { resolveEligible?: boolean; findingId?: string;
+          sessionUser?: boolean } = {},
 ): { ok: boolean; errors: string[] } {
   const errors: string[] = [];
   if (!isValidDecision(form.decision)) {
     errors.push("Choose a valid decision.");
   }
-  if (!form.reviewer.trim()) errors.push("Reviewer name is required.");
+  // Authenticated sessions derive reviewer identity server-side; only
+  // service/anonymous callers must supply a name.
+  if (!form.reviewer.trim() && !opts.sessionUser)
+    errors.push("Reviewer name is required.");
   if (!form.acknowledge)
     errors.push("Acknowledge that this is an evidence review, not a "
                 + "scientific certification.");

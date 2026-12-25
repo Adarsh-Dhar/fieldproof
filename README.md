@@ -38,16 +38,24 @@ uvicorn fieldproof.api:app --port 8000
 | Endpoint | Purpose |
 |---|---|
 | `POST /auth/session` | Exchange `FIELDPROOF_API_KEY` for a bearer token (skipped when no key is set) |
+| `POST /auth/login` | Individual login `{email, password}` → revocable session token |
+| `POST /auth/logout` · `GET /auth/me` | Session management |
+| `GET/POST /auth/users` · `PATCH /auth/users/{id}` | User administration (administrator role) |
+| `POST /auth/users/{id}/credentials` · `GET /auth/credentials` · `POST /auth/credentials/{id}/decision` | Reviewer credential verification workflow |
 | `GET /healthz` | Liveness probe |
+| `GET /readyz` | Readiness probe — DB access/writability, directories, config (503 when degraded) |
+| `GET /glossary` | Professional terminology used in findings and reviews |
 | `POST /projects` | Create a project (`{name, lat, lon, required_seasons, ...}`) |
 | `GET /projects` | List projects |
 | `POST /projects/{id}/files` | Upload evidence (multipart; accepts relative paths) |
-| `POST /projects/{id}/runs?offline=true` | Start an audit (returns job id) |
+| `POST /projects/{id}/runs?offline=true` | Start an audit (returns job id; `Idempotency-Key` header supported) |
 | `GET /runs/{id}` | Status, check/execution statuses, awaiting-approval flag |
 | `GET /runs/{id}/findings` `/claims` `/actions` | Results |
-| `POST /runs/{id}/approval` | Submit `{decision, reviewer, comment, acknowledge}` while paused |
+| `GET /runs/{id}/source/{path}` | Original evidence file from the immutable audit snapshot (SHA-256 verified; `?row=N` for CSV/text previews) |
+| `POST /runs/{id}/approval` | Submit `{decision, comment, acknowledge}` while paused — approver identity comes from the session |
 | `POST /runs/{id}/reaudit` | Start a re-audit of the same project |
-| `GET /runs/{id}/report` | Markdown audit report |
+| `GET /runs/{id}/report` `/report.pdf` `/evidence.zip` | Report and evidence exports |
+| `GET /demo/preflight` · `POST /demo/projects/{id}/reset` | Golden-path demo checks and synthetic-project cleanup |
 
 The audit worker blocks at the human-review step until `POST .../approval`
 supplies a decision. Job records persist in `FIELDPROOF_OUTPUT/fieldproof.db`
@@ -55,11 +63,31 @@ and ADK sessions in `FIELDPROOF_OUTPUT/adk_sessions.db`, so after a restart an
 audit paused at approval **resumes automatically**; an audit interrupted
 mid-pipeline is marked `interrupted` — start a new audit or re-audit.
 
-**Auth:** set `FIELDPROOF_API_KEY` to require credentials on every route except
-`/auth/session` and `/healthz`. Clients may send `X-API-Key: <key>` (scripts)
-or `Authorization: Bearer <token>` from `POST /auth/session`. Rate limits:
-`FIELDPROOF_RATE_LIMIT` / `FIELDPROOF_UPLOAD_RATE_LIMIT` requests/min per IP.
-Run exactly ONE uvicorn worker — audit jobs are in-process threads.
+**Auth:** two identity types. Individual accounts (`POST /auth/login`) carry
+user_id, role and credential status — review decisions, evidence requests,
+remediation updates and approvals are attributed to the authenticated user
+and a client-supplied reviewer name is ignored. The shared
+`FIELDPROOF_API_KEY` remains for scripts/operators (`X-API-Key` header or
+`POST /auth/session` bearer token) and maps to a service identity.
+Roles: `administrator`, `project_manager`, `ecologist_reviewer`,
+`read_only_auditor` — enforced server-side in `fieldproof/auth/permissions.py`.
+Credential-gated actions (`findings.review`, `audits.approve`) additionally
+require `credentials_status == "verified"`, recorded by an administrator via
+the credentials endpoints. Separation of duties: the user who started an
+audit cannot approve it unless `FIELDPROOF_ALLOW_SELF_APPROVAL=1` (the
+approval is then flagged as a recorded exception).
+
+**Production:** set `FIELDPROOF_ENV=production` — the app refuses to start
+without a strong `FIELDPROOF_API_KEY` (≥32 chars), a distinct
+`FIELDPROOF_TOKEN_SECRET` (≥32 chars, `openssl rand -hex 32`) and explicit
+`FIELDPROOF_CORS` origins (no wildcards). One active audit per project is
+enforced atomically in SQLite; uploads use create-or-fail writes; the
+SQLite store runs in WAL mode with `store.backup_all()` /
+`store.restore_db()` for online backups.
+
+Rate limits: `FIELDPROOF_RATE_LIMIT` / `FIELDPROOF_UPLOAD_RATE_LIMIT`
+requests/min per IP. Run exactly ONE uvicorn worker — audit jobs are
+in-process threads.
 
 ## Frontend (React dashboard)
 
@@ -88,9 +116,12 @@ mounted at `/data` (`FIELDPROOF_PROJECTS=/data/projects`,
 `FIELDPROOF_OUTPUT=/data/runs`), so projects, evidence and the SQLite job /
 ADK session stores survive container restarts. Set `FIELDPROOF_API_KEY`,
 `GOOGLE_API_KEY` and `FIELDPROOF_CORS` (your public origin) in `.env` — see
-`.env.example`. For a non-Docker host, serve `frontend/dist` behind any static
-host or reverse proxy that forwards `/api/` to the backend, and set
-`FIELDPROOF_CORS` accordingly.
+`.env.example`. For production set `FIELDPROOF_ENV=production` and
+`FIELDPROOF_TOKEN_SECRET`; the backend port is not published publicly —
+nginx proxies `/api/` to it over the internal Docker network. For a
+non-Docker host, serve `frontend/dist` behind any static host or reverse
+proxy that forwards `/api/` to the backend, and set `FIELDPROOF_CORS`
+accordingly.
 
 ## Project folder format
 

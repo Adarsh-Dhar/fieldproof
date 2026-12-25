@@ -18,10 +18,19 @@ AGENT_TIMEOUT = float(os.getenv("FIELDPROOF_AGENT_TIMEOUT", "300"))
 AGENT_MIN_INTERVAL = float(os.getenv("FIELDPROOF_AGENT_MIN_INTERVAL", "0"))
 MAX_FILE_BYTES = int(os.getenv("FIELDPROOF_MAX_FILE_MB", "50")) * 1024 * 1024
 # API server settings (fieldproof.api)
+# FIELDPROOF_ENV: "development" (default) allows auth-free local use;
+# "production" requires authentication secrets and explicit CORS origins.
+ENV = os.getenv("FIELDPROOF_ENV", "development").strip().lower()
 API_KEY = os.getenv("FIELDPROOF_API_KEY", "")
+# Separate secret used to sign session tokens — never reuse API_KEY.
+TOKEN_SECRET = os.getenv("FIELDPROOF_TOKEN_SECRET", "")
 TOKEN_TTL_SECONDS = int(os.getenv("FIELDPROOF_TOKEN_TTL_HOURS", "12")) * 3600
 RATE_LIMIT_PER_MIN = int(os.getenv("FIELDPROOF_RATE_LIMIT", "300"))
 UPLOAD_RATE_LIMIT_PER_MIN = int(os.getenv("FIELDPROOF_UPLOAD_RATE_LIMIT", "120"))
+# Separation of duties: when "1", a user may approve an audit they
+# themselves started — every such approval is flagged as a recorded
+# exception in the approval record. Default "0" blocks self-approval.
+ALLOW_SELF_APPROVAL = os.getenv("FIELDPROOF_ALLOW_SELF_APPROVAL", "0") == "1"
 TIMEZONE = "Europe/London"
 
 # Audit scope. FieldProof is an evidence audit, not a regulatory certification.
@@ -50,6 +59,58 @@ def _git_revision() -> str:
         return f"{sha}-dirty" if dirty else sha
     except Exception:
         return ""
+
+
+def _default_cors_origins() -> list:
+    return [o.strip() for o in os.getenv(
+        "FIELDPROOF_CORS",
+        "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()]
+
+
+def cors_origins() -> list:
+    """Allowed browser origins. In production a wildcard is never allowed."""
+    origins = _default_cors_origins()
+    if ENV == "production":
+        origins = [o for o in origins if o not in ("*", "")]
+        if not origins:
+            raise RuntimeError(
+                "FIELDPROOF_CORS must list explicit origins in production")
+        if any("*" in o for o in origins):
+            raise RuntimeError(
+                "wildcard CORS origins are not permitted in production")
+    return origins
+
+
+def validate_production_config() -> list:
+    """Startup validation for production. Returns a list of problems;
+    an empty list means the configuration is acceptable."""
+    problems = []
+    if ENV != "production":
+        return problems
+    if len(API_KEY) < 32:
+        problems.append("FIELDPROOF_API_KEY must be set to a strong secret "
+                        "(>= 32 chars) in production")
+    if not TOKEN_SECRET:
+        problems.append("FIELDPROOF_TOKEN_SECRET must be set in production "
+                        "(separate from FIELDPROOF_API_KEY)")
+    elif TOKEN_SECRET == API_KEY:
+        problems.append("FIELDPROOF_TOKEN_SECRET must differ from "
+                        "FIELDPROOF_API_KEY")
+    if len(TOKEN_SECRET) < 32:
+        problems.append("FIELDPROOF_TOKEN_SECRET must be >= 32 chars")
+    try:
+        cors_origins()
+    except RuntimeError as e:
+        problems.append(str(e))
+    return problems
+
+
+def require_production_config() -> None:
+    """Fail closed: refuse to serve when production config is incomplete."""
+    problems = validate_production_config()
+    if problems:
+        raise RuntimeError("FieldProof production configuration invalid: "
+                           + "; ".join(problems))
 
 
 _BUILD_SHA = os.getenv("FIELDPROOF_BUILD_SHA") or _git_revision() or "unknown"

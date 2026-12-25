@@ -21,7 +21,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas as pdfcanvas
 
-from . import config, mapdata, report as report_mod
+from . import config, mapdata, report as report_mod, store
 
 # ---------------------------------------------------------------- design ----
 
@@ -656,11 +656,48 @@ def _section(num, title, inner):
 
 # ------------------------------------------------------------ sections ------
 
+def _report_reference(run_id: str, generated: str) -> str:
+    """Unique, deterministic report reference for this issuance."""
+    import hashlib
+    digest = hashlib.sha256(f"{run_id}|{generated}".encode()).hexdigest()
+    return f"FP-{run_id[:8].upper()}-{digest[:6].upper()}"
+
+
+def _approver_credentials(approval: dict) -> str:
+    """Credential verification status of the approving user, if known."""
+    actor_id = approval.get("actor_id") or ""
+    if not actor_id or actor_id in ("service", "anonymous"):
+        return "not an individual account"
+    try:
+        from .auth import users as auth_users
+        user = auth_users.get_user(actor_id)
+        if not user:
+            return "unknown"
+        status = user.get("credentials_status", "unverified")
+        return {"verified": "verified",
+                "submitted": "submitted — pending verification",
+                "rejected": "rejected",
+                "expired": "expired"}.get(status, status)
+    except Exception:
+        return "unknown"
+
+
 def _cover(data, info):
     project = data["project"]
     generated = datetime.now(timezone.utc).isoformat(timespec="seconds")
     project_name = project.get("name") or data["run_id"]
+    report_ref = _report_reference(data["run_id"], generated)
+    # Previous approved audit of the same project, for re-audit context.
+    prev_ref = ""
+    try:
+        folder = (store.get(data["run_id"], "meta", "project") or {}
+                  ).get("folder") or ""
+        prev = store.previous_run(folder, data["run_id"]) if folder else None
+        prev_ref = prev or ""
+    except Exception:
+        prev_ref = ""
     rows = [
+        ["Report reference", report_ref],
         ["Location", f"{project.get('lat', '?')}, {project.get('lon', '?')} "
                      f"({config.JURISDICTION})"],
         ["Assessment date", str(project.get("as_of") or "today")],
@@ -668,6 +705,7 @@ def _cover(data, info):
         ["Required seasons",
          ", ".join(project.get("required_seasons") or ["not declared"])],
         ["Audit reference", data["run_id"]],
+        ["Previous approved audit", prev_ref or "none"],
         ["Report generated", generated + " UTC"],
         ["Execution mode",
          "offline — scripted placeholders" if data["offline"] else "live"],
@@ -1012,6 +1050,11 @@ def _human_review(data):
         out.append(_kv_table([
             ["Decision", str(approval.get("decision", "pending"))],
             ["Reviewer", str(approval.get("reviewer") or "—")],
+            ["Approver role",
+             str(approval.get("actor_role")
+                 or approval.get("declared_role") or "—")],
+            ["Credential verification",
+             _approver_credentials(approval)],
             ["Timestamp", str(approval.get("timestamp") or "—")],
             ["Evidence-review acknowledgement",
              "yes" if approval.get("evidence_review_acknowledged") else "no"],
@@ -1026,12 +1069,25 @@ def _human_review(data):
     requests = data["evidence_requests"]
     if latest:
         out.append(_p("Latest reviewer decision per finding "
-                      "(roles are self-declared, not verified):", ST_H3))
+                      "(identity from authenticated sessions where "
+                      "available; credential status shown per approver):",
+                      ST_H3))
         rows = []
         for fid, e in sorted(latest.items()):
+            actor_id = e.get("actor_id") or ""
+            cred = ""
+            if actor_id and actor_id not in ("service", "anonymous"):
+                try:
+                    from .auth import users as auth_users
+                    u = auth_users.get_user(actor_id)
+                    cred = f" [{u.get('credentials_status', '?')}]" \
+                        if u else ""
+                except Exception:
+                    pass
             rows.append([str(fid), str(e.get("decision", "?")),
                          str(e.get("reviewer", "—")),
-                         str(e.get("declared_role") or "role not declared"),
+                         str(e.get("actor_role") or e.get("declared_role")
+                             or "role not declared") + cred,
                          str(e.get("timestamp") or "—"),
                          str(e.get("rationale") or "—")])
         out.append(_table(rows, [20 * mm, 20 * mm, 26 * mm, 30 * mm,

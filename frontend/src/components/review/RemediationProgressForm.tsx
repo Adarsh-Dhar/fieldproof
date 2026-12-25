@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { api, type ActionItem, type ActionStatusBody }
+import { api, currentReviewerName,
+         type ActionItem, type ActionStatusBody }
   from "../../api/client";
 import { errorMessage, parseEvidenceIds } from "../../api/reviewUtils";
 import StatusBadge from "../StatusBadge";
@@ -22,7 +23,8 @@ export default function RemediationProgressForm({ runId, action,
 }) {
   const [form, setForm] = useState({
     status: "in_progress" as ActionStatusBody["status"],
-    reviewer: "", note: "", evidence_text: "", acknowledge: false,
+    reviewer: currentReviewerName(), note: "", evidence_text: "",
+    acknowledge: false,
   });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -47,7 +49,8 @@ export default function RemediationProgressForm({ runId, action,
         acknowledge: form.acknowledge,
       });
       setOk(`Remediation progress recorded for ${action.finding_id}.`);
-      setForm({ ...form, note: "", evidence_text: "", acknowledge: false });
+      setForm({ ...form, reviewer: currentReviewerName(), note: "",
+                evidence_text: "", acknowledge: false });
       onSaved();
     } catch (ex) {
       setErr(errorMessage(ex));
@@ -89,7 +92,7 @@ export default function RemediationProgressForm({ runId, action,
             </select>
           </label>
           <label>Reviewer name
-            <input required value={form.reviewer}
+            <input value={form.reviewer} placeholder="your signed-in account"
               onChange={(e) => setForm({ ...form,
                 reviewer: e.target.value })} />
           </label>

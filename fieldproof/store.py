@@ -1,7 +1,18 @@
-"""SQLite storage: one JSON document per (run, kind, id)."""
+"""SQLite storage: one JSON document per (run, kind, id).
+
+Reliability features:
+- WAL journal mode for concurrent readers/writers.
+- Schema versioning via PRAGMA user_version.
+- Explicit transactions for multi-document writes.
+- Online backup via the SQLite backup API (safe on a live database).
+- Integrity checking (PRAGMA quick_check / integrity_check).
+"""
 import json
+import shutil
 import sqlite3
+import time
 from contextlib import closing
+from pathlib import Path
 
 from . import config
 
@@ -9,18 +20,52 @@ from . import config
 # only cite IDs that resolve through lookup().
 EVIDENCE_KINDS = ("evidence", "page", "observation", "survey", "weather")
 
+SCHEMA_VERSION = 1
+
+_DDL = [
+    "CREATE TABLE IF NOT EXISTS doc(run TEXT, kind TEXT, id TEXT, body TEXT,"
+    " PRIMARY KEY(run, kind, id))",
+    # One active audit job per project. PRIMARY KEY(project) makes the
+    # reservation atomic even across processes/restarts.
+    "CREATE TABLE IF NOT EXISTS active_job("
+    " project TEXT PRIMARY KEY, api_run_id TEXT NOT NULL,"
+    " created_at TEXT NOT NULL)",
+]
+
+
+def _connect(path=None) -> sqlite3.Connection:
+    c = sqlite3.connect(str(path or config.db_path()), timeout=30)
+    # busy_timeout first: it also governs the journal_mode switch, which
+    # needs a brief exclusive lock and fails fast without it.
+    c.execute("PRAGMA busy_timeout=30000")
+    if c.execute("PRAGMA journal_mode").fetchone()[0].lower() != "wal":
+        c.execute("PRAGMA journal_mode=WAL")
+    c.execute("PRAGMA foreign_keys=ON")
+    c.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+    for stmt in _DDL:
+        c.execute(stmt)
+    return c
+
 
 def _db():
-    c = sqlite3.connect(config.db_path(), timeout=30)
-    c.execute("CREATE TABLE IF NOT EXISTS doc(run TEXT, kind TEXT, id TEXT, body TEXT,"
-              " PRIMARY KEY(run, kind, id))")
-    return c
+    return _connect()
 
 
 def put(run: str, kind: str, id: str, body) -> None:
     with closing(_db()) as c, c:
         c.execute("INSERT OR REPLACE INTO doc VALUES(?,?,?,?)",
                   (run, kind, id, json.dumps(body, default=str)))
+
+
+def put_many(items) -> None:
+    """Atomically write several (run, kind, id, body) documents.
+
+    `items` is an iterable of tuples; all writes commit or none do.
+    """
+    with closing(_db()) as c, c:
+        for run, kind, id_, body in items:
+            c.execute("INSERT OR REPLACE INTO doc VALUES(?,?,?,?)",
+                      (run, kind, id_, json.dumps(body, default=str)))
 
 
 def get(run: str, kind: str, id: str):
@@ -90,3 +135,149 @@ def previous_run(project: str, current: str):
     return next((r for r, b in rows if r != current
                  and json.loads(b).get("project") == project
                  and json.loads(b).get("decision") == "approve"), None)
+
+
+# ------------------------------------------------------- active job claims ----
+
+def claim_active_job(project: str, api_run_id: str) -> bool:
+    """Atomically reserve the single active-audit slot for a project.
+
+    Returns True if the reservation succeeded, False if the project already
+    has an active job. The PRIMARY KEY on active_job.project makes this safe
+    even under concurrent requests and across process restarts.
+    """
+    try:
+        with closing(_db()) as c, c:
+            c.execute(
+                "INSERT INTO active_job(project, api_run_id, created_at)"
+                " VALUES(?,?,?)",
+                (project, api_run_id,
+                 time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())))
+        return True
+    except sqlite3.IntegrityError:
+        return False
+
+
+def release_active_job(api_run_id: str) -> None:
+    with closing(_db()) as c, c:
+        c.execute("DELETE FROM active_job WHERE api_run_id=?", (api_run_id,))
+
+
+def active_job_for_project(project: str):
+    """(api_run_id, created_at) of the project's active job, or None."""
+    with closing(_db()) as c:
+        row = c.execute(
+            "SELECT api_run_id, created_at FROM active_job WHERE project=?",
+            (project,)).fetchone()
+    return {"api_run_id": row[0], "created_at": row[1]} if row else None
+
+
+def stale_active_jobs() -> list:
+    """Active-job reservations whose API job record is no longer live.
+
+    Used at startup to clear reservations left behind by a crash between
+    reservation and worker completion.
+    """
+    live = {"starting", "running", "awaiting_approval"}
+    out = []
+    with closing(_db()) as c:
+        rows = c.execute("SELECT project, api_run_id FROM active_job").fetchall()
+    for project, api_id in rows:
+        rec = jobs().get(api_id) or {}
+        if rec.get("status") not in live:
+            out.append((project, api_id))
+    return out
+
+
+# ------------------------------------------------------------- backup/restore ----
+
+def backup_db(dest: Path) -> Path:
+    """Online backup of the document store using the SQLite backup API.
+
+    Safe to run while the application is live — unlike copying the .db file,
+    the backup API produces a consistent snapshot.
+    """
+    dest = Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    src = _connect()
+    try:
+        dst = sqlite3.connect(str(dest))
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+    finally:
+        src.close()
+    return dest
+
+
+def restore_db(src: Path, dest: Path) -> Path:
+    """Restore a backup into `dest` (the backup API works both ways)."""
+    src = Path(src)
+    dest = Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    s = sqlite3.connect(str(src))
+    try:
+        d = sqlite3.connect(str(dest))
+        try:
+            s.backup(d)
+        finally:
+            d.close()
+    finally:
+        s.close()
+    return dest
+
+
+def backup_all(dest_dir: Path) -> dict:
+    """Backup fieldproof.db, adk_sessions.db and project evidence dirs.
+
+    Returns a manifest of what was written. Project evidence and run
+    snapshots are copied as files (they are immutable once written).
+    """
+    dest_dir = Path(dest_dir)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    target = dest_dir / f"fieldproof-backup-{stamp}"
+    target.mkdir(parents=True, exist_ok=False)
+    written = []
+
+    db_backup = target / "fieldproof.db"
+    backup_db(db_backup)
+    written.append(str(db_backup))
+
+    adk = config.adk_db_path()
+    if adk.is_file():
+        adk_backup = target / "adk_sessions.db"
+        s = sqlite3.connect(str(adk))
+        try:
+            d = sqlite3.connect(str(adk_backup))
+            try:
+                s.backup(d)
+            finally:
+                d.close()
+        finally:
+            s.close()
+        written.append(str(adk_backup))
+
+    for name, src_root in (("projects", config.PROJECTS),
+                           ("runs", config.OUTPUT)):
+        if not src_root.is_dir():
+            continue
+        dst_root = target / name
+        shutil.copytree(src_root, dst_root, symlinks=True,
+                        ignore=shutil.ignore_patterns("*.db", "*.db-wal",
+                                                      "*.db-shm"))
+        written.append(str(dst_root))
+    return {"backup_dir": str(target), "files": written}
+
+
+def quick_check(path=None) -> bool:
+    """PRAGMA quick_check on the document store; False on corruption."""
+    with closing(_db() if path is None else _connect(path)) as c:
+        row = c.execute("PRAGMA quick_check").fetchone()
+    return bool(row) and row[0] == "ok"
+
+
+def schema_version(path=None) -> int:
+    with closing(_db() if path is None else _connect(path)) as c:
+        return int(c.execute("PRAGMA user_version").fetchone()[0])

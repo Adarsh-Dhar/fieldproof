@@ -129,7 +129,7 @@ export default function Findings() {
                 <div className="finding-head">
                   <code>{f.id}</code> <StatusBadge value={f.severity} />{" "}
                   <StatusBadge value={f.status} />{" "}
-                  <span className="rule">{f.rule}</span>{" "}
+                  <span className="rule">{f.rule_title || f.rule}</span>{" "}
                   <span className="node">{f.node} · {f.subject}</span>
                 </div>
                 <p>{f.message}</p>

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError, type RunStatus } from "../api/client";
+import { api, ApiError, currentReviewerName,
+         type RunStatus } from "../api/client";
 import { useSelection } from "../api/selection";
 import StatusBadge from "../components/StatusBadge";
 
 export default function Approval() {
   const { runId, Selectors } = useSelection();
   const [status, setStatus] = useState<RunStatus | null>(null);
-  const [form, setForm] = useState({ decision: "approve", reviewer: "",
-    comment: "", acknowledge: false });
+  const [form, setForm] = useState({ decision: "approve",
+    reviewer: currentReviewerName(), comment: "", acknowledge: false });
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -70,8 +71,11 @@ export default function Approval() {
                   </select>
                 </label>
                 <label>Reviewer name
-                  <input required value={form.reviewer}
+                  <input value={form.reviewer}
+                    placeholder="your signed-in account"
                     onChange={(e) => setForm({ ...form, reviewer: e.target.value })} />
+                  <span className="hint">For authenticated sessions the
+                    server records your account identity.</span>
                 </label>
                 <label>Comment
                   <input value={form.comment}

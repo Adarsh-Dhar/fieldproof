@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  api, type Finding, type FindingDiff, type ReviewDecision,
+  api, currentReviewerName, getCurrentUser,
+  type Finding, type FindingDiff, type ReviewDecision,
   type ReviewWorkbenchData,
 } from "../api/client";
 import { useSelection } from "../api/selection";
@@ -46,7 +47,9 @@ export default function ReviewWorkbench() {
   const [stateFilter, setStateFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [evidenceText, setEvidenceText] = useState("");
-  const [form, setForm] = useState<ReviewFormState>(emptyReviewForm());
+  const sessionUser = getCurrentUser()?.is_user === true;
+  const [form, setForm] = useState<ReviewFormState>({
+    ...emptyReviewForm(), reviewer: currentReviewerName() });
   const [msg, setMsg] = useState("");
   const [formErr, setFormErr] = useState("");
   const runParamApplied = useRef("");
@@ -123,7 +126,8 @@ export default function ReviewWorkbench() {
   function pick(item: QueueItem) {
     setSelectedId(item.id);
     setMsg(""); setFormErr(""); setEvidenceText("");
-    setForm({ ...emptyReviewForm(), reviewer: form.reviewer });
+    setForm({ ...emptyReviewForm(),
+              reviewer: form.reviewer || currentReviewerName() });
   }
 
   function toggleEvidence(id: string) {
@@ -145,12 +149,14 @@ export default function ReviewWorkbench() {
     };
     const check = canSubmitReview(
       { ...payload, decision: payload.decision },
-      { resolveEligible: selResolveOk, findingId: selectedId });
+      { resolveEligible: selResolveOk, findingId: selectedId,
+        sessionUser });
     if (!check.ok) { setFormErr(check.errors.join(" ")); return; }
     try {
       await api.submitFindingReview(runId!, payload);
       setMsg(`Review recorded for ${selectedId}.`);
-      setForm(emptyReviewForm());
+      setForm({ ...emptyReviewForm(),
+                reviewer: currentReviewerName() });
       setEvidenceText("");
       load();
     } catch (ex) {
@@ -305,7 +311,8 @@ export default function ReviewWorkbench() {
                       <StatusBadge value={selState} />{" "}
                       {selDiff && (
                         <StatusBadge value={selDiff.outcome} />)}
-                      <span className="rule">{selFinding.rule}</span>{" "}
+                      <span className="rule">
+                        {selFinding.rule_title || selFinding.rule}</span>{" "}
                       <span className="node">
                         {selFinding.node} · {selFinding.subject}
                       </span>
@@ -384,9 +391,14 @@ export default function ReviewWorkbench() {
                       </select>
                     </label>
                     <label>Reviewer name
-                      <input required value={form.reviewer}
+                      <input value={form.reviewer}
+                        placeholder={sessionUser
+                          ? "your signed-in account" : "required"}
                         onChange={(e) => setForm({ ...form,
                           reviewer: e.target.value })} />
+                      {sessionUser &&
+                        <span className="hint">Recorded from your
+                          authenticated session.</span>}
                     </label>
                     <label>Self-declared role
                       <input value={form.declared_role}

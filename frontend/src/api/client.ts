@@ -5,6 +5,7 @@ const BASE = (import.meta as any).env?.VITE_API_URL ?? "/api";
 // Bearer token minted by POST /auth/session. The shared API key itself is
 // never stored in or shipped with the frontend bundle.
 const TOKEN_KEY = "fp_token";
+const USER_KEY = "fp_user";
 
 export function getToken(): string {
   return localStorage.getItem(TOKEN_KEY) ?? "";
@@ -12,6 +13,36 @@ export function getToken(): string {
 export function setToken(token: string) {
   if (token) localStorage.setItem(TOKEN_KEY, token);
   else localStorage.removeItem(TOKEN_KEY);
+}
+
+export interface SessionUser {
+  user_id: string;
+  full_name: string;
+  email: string;
+  role: string;
+  status: string;
+  credentials_status?: string;
+  is_user?: boolean;
+}
+
+export function getCurrentUser(): SessionUser | null {
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    return raw ? JSON.parse(raw) as SessionUser : null;
+  } catch { return null; }
+}
+export function setCurrentUser(user: SessionUser | null) {
+  if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+  else localStorage.removeItem(USER_KEY);
+}
+export function signOut() {
+  setToken("");
+  setCurrentUser(null);
+}
+/** Reviewer name to prefill forms with — the signed-in user's name, or ""
+ *  for service-key/anonymous sessions (the server derives identity anyway). */
+export function currentReviewerName(): string {
+  return getCurrentUser()?.full_name ?? "";
 }
 
 /** Normalized API error: never a raw HTTP dump, always user-facing text. */
@@ -129,6 +160,29 @@ export const api = {
     req<{ token: string; expires_in: number }>("/auth/session", {
       method: "POST", body: JSON.stringify({ api_key: apiKey }),
     }),
+  loginUser: (email: string, password: string) =>
+    req<{ token: string; expires_in: number; user: SessionUser }>(
+      "/auth/login", { method: "POST",
+        body: JSON.stringify({ email, password }) }),
+  logout: () => req("/auth/logout", { method: "POST" }),
+  me: () => req<SessionUser & { permissions: string[] }>("/auth/me"),
+  listUsers: () => req<{ users: any[] }>("/auth/users"),
+  createUser: (body: { full_name: string; email: string; password: string;
+                       role: string; credentials_status?: string }) =>
+    req("/auth/users", { method: "POST", body: JSON.stringify(body) }),
+  updateUser: (id: string, body: { full_name?: string; role?: string;
+                                  status?: string }) =>
+    req(`/auth/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  submitCredentials: (userId: string, details: Record<string, any>) =>
+    req(`/auth/users/${userId}/credentials`, { method: "POST",
+      body: JSON.stringify({ details }) }),
+  listCredentials: () =>
+    req<{ credentials: any[] }>("/auth/credentials"),
+  decideCredential: (id: string, decision: string, note = "") =>
+    req(`/auth/credentials/${id}/decision`, { method: "POST",
+      body: JSON.stringify({ decision, note }) }),
+  glossary: () => req<{ terms: { id: string; term: string;
+                                definition: string }[] }>("/glossary"),
   listProjects: () => req<string[]>("/projects"),
   createProject: (p: ProjectIn) =>
     req("/projects", { method: "POST", body: JSON.stringify(p) }),
@@ -219,7 +273,8 @@ export const api = {
       `/runs/${id}/evidence-requests/${requestId}/fulfill`,
       { method: "POST", body: JSON.stringify(body) }),
   dashboard: () => req<DashboardData>("/dashboard"),
-  demoScenarios: () => req<{ scenarios: DemoScenario[] }>("/demo/scenarios"),
+  demoScenarios: () => req<{ scenarios: DemoScenario[];
+                            golden_path?: any }>("/demo/scenarios"),
   createDemoProject: (scenario: string) =>
     req<DemoProjectResult>("/demo/projects", {
       method: "POST", body: JSON.stringify({ scenario }),
@@ -235,6 +290,27 @@ export const api = {
       files_replaced: string[];
     }>(`/demo/projects/${encodeURIComponent(project)}/correct`,
        { method: "POST" }),
+  demoPreflight: () => req<DemoPreflight>("/demo/preflight"),
+  resetDemoProject: (project: string) =>
+    req<{ project: string; deleted: boolean; scenario?: string }>(
+      `/demo/projects/${encodeURIComponent(project)}/reset`,
+      { method: "POST" }),
+  /** URL for an original evidence file in a run's immutable snapshot.
+   *  `row` requests a single CSV row / text line preview as JSON. */
+  sourceFileUrl: (runId: string, filePath: string, row?: number) => {
+    const base = `${BASE}/runs/${encodeURIComponent(runId)}` +
+      `/source/${filePath.split("/").map(encodeURIComponent).join("/")}`;
+    return row ? `${base}?row=${row}` : base;
+  },
+  /** Authenticated blob fetch for snapshot source files. */
+  sourceFileBlob: (runId: string, filePath: string) =>
+    reqBlob(`/runs/${encodeURIComponent(runId)}/source/` +
+      filePath.split("/").map(encodeURIComponent).join("/")),
+  /** Single CSV row / text line preview from the snapshot (JSON). */
+  sourceRowPreview: (runId: string, filePath: string, row: number) =>
+    req<Record<string, any>>(`/runs/${encodeURIComponent(runId)}/source/` +
+      filePath.split("/").map(encodeURIComponent).join("/") +
+      `?row=${row}`),
 };
 
 export interface ProjectIn {
@@ -530,6 +606,7 @@ export interface Finding {
   id: string;
   node: string;
   rule: string;
+  rule_title?: string;
   subject: string;
   severity: string;
   status: string;
@@ -579,7 +656,7 @@ export interface ActionItem {
 
 export interface ActionStatusBody {
   status: "in_progress" | "awaiting_reaudit";
-  reviewer: string;
+  reviewer?: string;
   note: string;
   evidence_ids: string[];
   acknowledge: boolean;
@@ -594,7 +671,7 @@ export interface Challenges {
 
 export interface ApprovalBody {
   decision: string;
-  reviewer: string;
+  reviewer?: string;
   comment?: string;
   acknowledge: boolean;
 }
@@ -606,7 +683,9 @@ export type ReviewDecision = "confirm" | "dispute" | "not_applicable" | "resolve
 export interface FindingReviewIn {
   finding_id: string;
   decision: ReviewDecision;
-  reviewer: string;
+  /** Optional — ignored for authenticated sessions; the server derives
+   *  reviewer identity from the session token. */
+  reviewer?: string;
   declared_role?: string;
   rationale?: string;
   evidence_ids?: string[];
@@ -619,6 +698,9 @@ export interface HumanReviewEvent {
   run_id: string;
   reviewer: string;
   declared_role: string;
+  actor_id?: string;
+  actor_role?: string;
+  credentials_status?: string;
   decision: ReviewDecision | string;
   rationale: string;
   evidence_ids: string[];
@@ -670,13 +752,13 @@ export interface EvidenceRequestIn {
   description: string;
   requested_from?: string;
   due_date?: string;
-  reviewer: string;
+  reviewer?: string;
 }
 
 export interface EvidenceRequestFulfilIn {
   submission_run_id: string;
   evidence_ids: string[];
-  reviewer: string;
+  reviewer?: string;
   note: string;
 }
 
@@ -813,4 +895,10 @@ export interface DemoProjectResult {
   demo_mode: boolean;
   created_at: string;
   file_count: number;
+}
+
+export interface DemoPreflight {
+  ready: boolean;
+  checks: Record<string, { ok: boolean; detail: string }>;
+  offline_fallback: boolean;
 }

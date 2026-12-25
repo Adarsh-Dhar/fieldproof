@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { HashRouter, Route, Routes } from "react-router-dom";
-import { api, setToken } from "./api/client";
+import { api, setToken, setCurrentUser, signOut,
+         getCurrentUser } from "./api/client";
 import Sidebar from "./components/Sidebar";
 import Overview from "./pages/Overview";
 import Projects from "./pages/Projects";
@@ -23,23 +24,48 @@ import Report from "./pages/Report";
  *  With no FIELDPROOF_API_KEY on the server every call succeeds and this
  *  renders the app directly. */
 function AuthGate({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<"checking" | "ok" | "login">("checking");
+  const [state, setState] = useState<"checking" | "login" | "ok">("checking");
+  const [mode, setMode] = useState<"user" | "key">("user");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [key, setKey] = useState("");
   const [err, setErr] = useState("");
+  const [who, setWho] = useState(getCurrentUser());
 
   useEffect(() => {
     api.listProjects()
       .then(() => setState("ok"))
-      .catch((e) => setState(String(e?.message ?? e).startsWith("401") ? "login" : "ok"));
+      .catch((e) => setState(
+        String(e?.message ?? e).includes("401") || e?.status === 401
+          ? "login" : "ok"));
   }, []);
 
-  async function submit(e: React.FormEvent) {
+  async function submitUser(e: React.FormEvent) {
+    e.preventDefault(); setErr("");
+    try {
+      const r = await api.loginUser(email, password);
+      setToken(r.token);
+      setCurrentUser(r.user);
+      setWho(r.user);
+      setState("ok");
+    } catch (ex: any) { setErr(String(ex?.message ?? ex)); }
+  }
+
+  async function submitKey(e: React.FormEvent) {
     e.preventDefault(); setErr("");
     try {
       const r = await api.login(key);
       setToken(r.token);
+      setCurrentUser(null);
       setState("ok");
     } catch (ex: any) { setErr(String(ex?.message ?? ex)); }
+  }
+
+  async function logout() {
+    try { await api.logout(); } catch { /* session may already be gone */ }
+    signOut();
+    setWho(null);
+    setState("login");
   }
 
   if (state === "checking") return <p className="hint">Connecting…</p>;
@@ -47,20 +73,60 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     return (
       <section>
         <h1>FieldProof</h1>
-        <form className="card" onSubmit={submit} style={{ maxWidth: 420 }}>
-          <p>This deployment requires an API key. Enter it once — the app
-            exchanges it for a short-lived session token.</p>
-          <label>API key
-            <input type="password" required autoFocus value={key}
-              onChange={(e) => setKey(e.target.value)} />
-          </label>
+        <form className="card" onSubmit={mode === "user" ? submitUser : submitKey}
+              style={{ maxWidth: 420 }}>
+          {mode === "user" ? (
+            <>
+              <p>Sign in with your FieldProof account. Review decisions are
+                recorded against your authenticated identity.</p>
+              <label>Email
+                <input type="email" required autoFocus value={email}
+                  onChange={(e) => setEmail(e.target.value)} />
+              </label>
+              <label>Password
+                <input type="password" required value={password}
+                  onChange={(e) => setPassword(e.target.value)} />
+              </label>
+            </>
+          ) : (
+            <>
+              <p>Service access: enter the deployment API key once — the app
+                exchanges it for a short-lived session token. Review actions
+                are attributed to the service identity, not an individual.
+              </p>
+              <label>API key
+                <input type="password" required autoFocus value={key}
+                  onChange={(e) => setKey(e.target.value)} />
+              </label>
+            </>
+          )}
           {err && <p className="error">{err}</p>}
-          <button>Sign in</button>
+          <button>{mode === "user" ? "Sign in" : "Sign in with API key"}</button>
+          <p className="hint">
+            <a href="#" onClick={(e) => { e.preventDefault();
+              setMode(mode === "user" ? "key" : "user"); setErr(""); }}>
+              {mode === "user"
+                ? "Use an API key instead"
+                : "Sign in with an account instead"}
+            </a>
+          </p>
         </form>
       </section>
     );
   }
-  return <>{children}</>;
+  return (
+    <>
+      {who?.is_user && (
+        <div className="hint" style={{ position: "fixed", top: 8, right: 12,
+                                      zIndex: 50 }}>
+          Signed in as {who.full_name} ({who.role}){" "}
+          <a href="#" onClick={(e) => { e.preventDefault(); logout(); }}>
+            sign out</a>
+        </div>
+      )}
+      {children}
+    </>
+  );
 }
 
 export default function App() {

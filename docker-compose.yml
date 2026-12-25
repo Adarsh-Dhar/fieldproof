@@ -28,9 +28,11 @@ services:
     volumes:
       - fieldproof-data:/data
     restart: unless-stopped
-    # The API is also reachable directly on :8000 for scripts/health checks.
-    ports:
-      - "8000:8000"
+    # The API is NOT published publicly: nginx (frontend service) reaches it
+    # over the internal compose network. For host-side scripts/health checks,
+    # use `docker compose exec backend ...` or temporarily uncomment:
+    # ports:
+    #   - "127.0.0.1:8000:8000"   # localhost-only binding for debugging
 
   frontend:
     build: ./frontend

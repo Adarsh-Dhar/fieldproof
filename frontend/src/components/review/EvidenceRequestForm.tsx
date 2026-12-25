@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { api, type EvidenceRequest, type EvidenceRequestType }
+import { api, currentReviewerName,
+         type EvidenceRequest, type EvidenceRequestType }
   from "../../api/client";
 import { errorMessage } from "../../api/reviewUtils";
 
@@ -20,7 +21,8 @@ export default function EvidenceRequestForm({ runId, findingId,
 }) {
   const [form, setForm] = useState({
     request_type: "supply_documentation" as EvidenceRequestType,
-    description: "", requested_from: "", due_date: "", reviewer: "",
+    description: "", requested_from: "", due_date: "",
+    reviewer: currentReviewerName(),
   });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -41,7 +43,7 @@ export default function EvidenceRequestForm({ runId, findingId,
       onCreated(r.request);
       setOk(`Evidence request ${r.request.id.slice(0, 8)} opened.`);
       setForm({ ...form, description: "", requested_from: "",
-                due_date: "" });
+                due_date: "", reviewer: currentReviewerName() });
     } catch (ex) {
       setErr(errorMessage(ex));
     } finally {
@@ -77,8 +79,9 @@ export default function EvidenceRequestForm({ runId, findingId,
             description: e.target.value })} />
       </label>
       <label>Reviewer name
-        <input required value={form.reviewer}
+        <input value={form.reviewer} placeholder="your signed-in account"
           onChange={(e) => setForm({ ...form, reviewer: e.target.value })} />
+        <span className="hint">Recorded from your authenticated session.</span>
       </label>
       {err && <p className="error">{err}</p>}
       {ok && <p className="ok">{ok}</p>}

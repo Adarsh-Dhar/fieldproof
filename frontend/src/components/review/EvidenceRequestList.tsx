@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { api, type EvidenceRequest, type RunRef }
+import { api, currentReviewerName,
+         type EvidenceRequest, type RunRef }
   from "../../api/client";
 import {
   canFulfilRequest, errorMessage, parseEvidenceIds,
@@ -18,7 +19,7 @@ export default function EvidenceRequestList({ runId, requests, runs,
 }) {
   const [fulfilFor, setFulfilFor] = useState("");
   const [form, setForm] = useState({ submission_run_id: "",
-    evidence_text: "", reviewer: "", note: "" });
+    evidence_text: "", reviewer: currentReviewerName(), note: "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [ok, setOk] = useState("");
@@ -36,7 +37,7 @@ export default function EvidenceRequestList({ runId, requests, runs,
       setOk(`Request fulfilled from run ${form.submission_run_id}.`);
       setFulfilFor("");
       setForm({ submission_run_id: "", evidence_text: "",
-                reviewer: "", note: "" });
+                reviewer: currentReviewerName(), note: "" });
       onChanged();
       void r;
     } catch (ex) {
@@ -129,7 +130,8 @@ export default function EvidenceRequestList({ runId, requests, runs,
                   </select>
                 </label>
                 <label>Reviewer
-                  <input required value={form.reviewer}
+                  <input value={form.reviewer}
+                    placeholder="your signed-in account"
                     onChange={(e) => setForm({ ...form,
                       reviewer: e.target.value })} />
                 </label>

@@ -33,6 +33,7 @@ meta:
   verification_status: pending_ecologist_review
 rules:
   - id: NBW-SCOPE
+    title: "Audit scope — England NBW surveys only"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2"}
@@ -45,6 +46,7 @@ rules:
     text: "Audit covers England NBW surveys only. Detector, emergence and back-tracking surveys have different data requirements and are out of scope."
 
   - id: NBW-ARRIVAL-SUNSET
+    title: "Arrival before sunset"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2.16"}
@@ -57,6 +59,7 @@ rules:
     text: "The surveyor should be at the site before sunset."
 
   - id: NBW-STATIONARY-OBS
+    title: "Stationary observation period documented"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2.16"}
@@ -69,6 +72,7 @@ rules:
     text: "A stationary observation period from a suitable vantage point should be undertaken and documented."
 
   - id: NBW-WALK-START
+    title: "Walk start not before 30 minutes after sunset"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2.16"}
@@ -82,6 +86,7 @@ rules:
     text: "Walking around the site should not begin before 30 minutes after sunset. Starting up to about 60 minutes after sunset can be appropriate depending on live observations; timings may be adjusted where justified. Values above the review indicator are flagged for assessment, not failed automatically."
 
   - id: NBW-WALK-END
+    title: "Walking period end recorded"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2.16"}
@@ -94,6 +99,7 @@ rules:
     text: "The walking period start and end times should be recorded."
 
   - id: NBW-CHRONOLOGY
+    title: "Survey event chronology consistent"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2.16"}
@@ -106,6 +112,7 @@ rules:
     text: "Arrival, stationary observation and walking periods must be chronologically consistent."
 
   - id: NBW-DEVIATION-JUSTIFIED
+    title: "Method deviations explained"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2"}
@@ -118,6 +125,7 @@ rules:
     text: "Any material deviation from the method should be explained in the report or survey notes."
 
   - id: NBW-WEATHER-RECORDED
+    title: "Weather recorded at start and end"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2"}
@@ -135,6 +143,7 @@ rules:
     text: "Weather should be recorded at the start and end of surveys and when conditions change; hourly records are recommended for longer surveys."
 
   - id: NBW-WEATHER-CONDITIONS
+    title: "Weather suitability for bat activity"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2"}
@@ -154,6 +163,7 @@ rules:
     text: "Bats are most active in warm, dry, still conditions. Cold, wet or windy weather may reduce activity; such conditions are a review indicator, not an automatic failure, and may be justified."
 
   - id: NBW-EFFORT-SEASON
+    title: "Survey effort appropriate to season and habitat"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "Table 8.3"}
@@ -166,6 +176,7 @@ rules:
     text: "BCT Table 8.3 specifies survey effort per habitat-suitability category; additional surveys may be needed based on findings and proposed impacts. The number and arrangement of visits is a matter for the ecologist, not a fixed count."
 
   - id: NBW-EFFORT-SPACING
+    title: "Visits spaced at least three weeks apart"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2"}
@@ -179,6 +190,7 @@ rules:
     text: "Where multiple visits are made, they should be separated by at least three weeks, preferably longer. Successive-night walkovers may collectively form a single visit."
 
   - id: NBW-SURVEY-AGE
+    title: "Survey currency and age review"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "2.6.16-2.6.21"}
@@ -193,6 +205,7 @@ rules:
     text: "Survey currency depends on the original method and limitations, whether conclusions remain relevant, and whether the site or surroundings have changed. Older surveys require ecologist review, not automatic rejection. The 24-month review trigger is a configurable FieldProof heuristic, not an official threshold."
 
   - id: NBW-DOC-SURVEY-DESIGN
+    title: "Survey design documented"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2"}
@@ -205,6 +218,7 @@ rules:
     text: "The report should document the survey objective and the predetermined route."
 
   - id: NBW-DOC-BACKGROUND
+    title: "Desk-based background information referenced"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2"}
@@ -217,6 +231,7 @@ rules:
     text: "Relevant desk-based survey information should inform the survey design and be referenced."
 
   - id: NBW-DOC-SURVEYOR
+    title: "Surveyor identity and competence recorded"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2"}
@@ -229,6 +244,7 @@ rules:
     text: "Surveyor identity and relevant competence information should be recorded. A missing qualification name alone does not make a surveyor inadequate."
 
   - id: NBW-DOC-EQUIPMENT
+    title: "Survey equipment documented"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2"}
@@ -241,6 +257,7 @@ rules:
     text: "Detector and recording equipment should be documented for each visit."
 
   - id: NBW-DOC-METHOD
+    title: "Survey method documented"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2"}
@@ -253,6 +270,7 @@ rules:
     text: "The survey method should be documented for each visit."
 
   - id: NBW-DOC-ROUTE
+    title: "Route, deviations and GPS track documented"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2"}
@@ -265,6 +283,7 @@ rules:
     text: "The route walked, any deviations, and the GPS track should be documented."
 
   - id: NBW-DOC-ACOUSTIC
+    title: "Acoustic recordings and analysis referenced"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2"}
@@ -277,6 +296,7 @@ rules:
     text: "Acoustic recordings and their subsequent analysis should be referenced where recordings were made."
 
   - id: NBW-DOC-NARRATIVE
+    title: "Time-stamped observation narrative"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2"}
@@ -289,6 +309,7 @@ rules:
     text: "Observations should be recorded as a time-stamped narrative."
 
   - id: NBW-DOC-SPECIES-ID
+    title: "Species identified to supported level"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2"}
@@ -301,6 +322,7 @@ rules:
     text: "Species should be identified to species or genus where supported by the evidence."
 
   - id: NBW-DOC-LIMITATIONS
+    title: "Limitations and deviations disclosed"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2"}
@@ -313,6 +335,7 @@ rules:
     text: "Restricted access, missing records and methodological deviations should be disclosed as limitations."
 
   - id: GEO-BOUNDARY-VALID
+    title: "Project boundary is a valid geometry"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "FieldProof", document: "internal geometry validation", edition: null, amendment_date: null, section: null}
@@ -325,6 +348,7 @@ rules:
     text: "Project and report boundaries must be valid, non-empty GeoJSON geometries in a metric CRS before any spatial comparison."
 
   - id: GEO-PLANNED-ROUTE
+    title: "Predetermined route supplied"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2.16"}
@@ -337,6 +361,7 @@ rules:
     text: "NBW routes should be predetermined; the planned route should be supplied."
 
   - id: GEO-TRACK-RECORDED
+    title: "Walked route recorded as GPS track"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2.16"}
@@ -349,6 +374,7 @@ rules:
     text: "The walked route should be recorded as a GPS track."
 
   - id: GEO-ROUTE-DISCREPANCY
+    title: "Recorded track vs planned route discrepancy"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "FieldProof", document: "internal route comparison", edition: null, amendment_date: null, section: null}
@@ -363,6 +389,7 @@ rules:
     text: "The recorded track is compared with the planned route by geometric difference in a shared metric CRS. Unmatched planned segments are flagged as a potential recording discrepancy for ecologist assessment; the tolerance is a FieldProof review heuristic, not a coverage score."
 
   - id: GEO-TRACK-GAP
+    title: "Track completeness — gaps flagged"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "FieldProof", document: "internal track validation", edition: null, amendment_date: null, section: null}
@@ -375,6 +402,7 @@ rules:
     text: "Track records with too few points, invalid geometry or declared gaps are flagged."
 
   - id: GEO-COORDS
+    title: "Observation coordinates usable"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "FieldProof", document: "internal coordinate validation", edition: null, amendment_date: null, section: null}
@@ -387,6 +415,7 @@ rules:
     text: "Observations need usable coordinates; missing or invalid coordinates are flagged."
 
   - id: GEO-OUTSIDE-BOUNDARY
+    title: "Observations within project boundary"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "FieldProof", document: "internal spatial check", edition: null, amendment_date: null, section: null}
@@ -399,6 +428,7 @@ rules:
     text: "Observations outside the declared survey boundary are flagged. Points exactly on the boundary count as inside."
 
   - id: GEO-HABITAT-COVERAGE
+    title: "Habitat coverage of survey effort"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "Bat Conservation Trust", document: "Bat Surveys for Professional Ecologists", edition: 4, amendment_date: "2024-03-25", section: "8.2.16"}
@@ -413,6 +443,7 @@ rules:
     text: "All habitats should be sampled, with greater attention to moderate- and high-suitability habitats. Walkovers are responsive and must not be treated as quantitative coverage data; flagged areas need ecologist assessment."
 
   - id: INT-DUP
+    title: "Duplicate records"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "FieldProof", document: "internal integrity check", edition: null, amendment_date: null, section: null}
@@ -425,6 +456,7 @@ rules:
     text: "Candidate duplicate observation records are flagged."
 
   - id: INT-ID
+    title: "Record identifiers present"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "FieldProof", document: "internal integrity check", edition: null, amendment_date: null, section: null}
@@ -437,6 +469,7 @@ rules:
     text: "Reused or empty source record IDs are flagged; original IDs are preserved."
 
   - id: INT-REF
+    title: "Cross-references resolve"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "FieldProof", document: "internal integrity check", edition: null, amendment_date: null, section: null}
@@ -449,6 +482,7 @@ rules:
     text: "Observations must link to existing surveys, and report references must resolve to submitted records."
 
   - id: INT-DATE
+    title: "Dates valid and consistent"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "FieldProof", document: "internal integrity check", edition: null, amendment_date: null, section: null}
@@ -461,6 +495,7 @@ rules:
     text: "Malformed dates and observations logged outside the survey's walking window are flagged."
 
   - id: INT-PHOTO
+    title: "Photograph references resolve"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "FieldProof", document: "internal integrity check", edition: null, amendment_date: null, section: null}
@@ -473,6 +508,7 @@ rules:
     text: "Photograph references that do not match submitted files are flagged."
 
   - id: INT-COORD
+    title: "Coordinate fields parse"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "FieldProof", document: "internal integrity check", edition: null, amendment_date: null, section: null}
@@ -485,6 +521,7 @@ rules:
     text: "Records without usable coordinates are flagged."
 
   - id: INT-TAXON
+    title: "Species names recognised"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "FieldProof", document: "internal integrity check", edition: null, amendment_date: null, section: null}
@@ -497,6 +534,7 @@ rules:
     text: "Unrecognised or ambiguous taxon names are flagged for review. A taxonomy match never proves a field identification."
 
   - id: INT-CONSIST
+    title: "Cross-file consistency"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "FieldProof", document: "internal integrity check", edition: null, amendment_date: null, section: null}
@@ -509,6 +547,7 @@ rules:
     text: "Conflicting information across files (dates after the assessment date, inconsistent chronology) is flagged."
 
   - id: CLAIM-ABSENCE-LIMIT
+    title: "Absolute absence claims checked against observations"
     jurisdiction: England
     survey_type: NBW
     source: {organization: "FieldProof", document: "internal claim guard", edition: null, amendment_date: null, section: null}

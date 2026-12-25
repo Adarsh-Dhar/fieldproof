@@ -157,7 +157,7 @@ class Observation(BaseModel):
 
 class Approval(BaseModel):
     decision: Literal["approve", "reject"]
-    reviewer: str
+    reviewer: str = ""
     timestamp: str = ""
     comment: str = ""
     evidence_review_acknowledged: bool = False
@@ -179,7 +179,9 @@ class FindingReviewIn(BaseModel):
     """A human reviewer's decision on one finding."""
     finding_id: str = Field(min_length=1, max_length=200)
     decision: ReviewDecision
-    reviewer: str = Field(min_length=1, max_length=200)
+    # Optional: for authenticated sessions the server derives identity from
+    # the session token and ignores this field entirely.
+    reviewer: str = Field(default="", max_length=200)
     declared_role: str = Field(default="", max_length=200)
     rationale: str = Field(default="", max_length=4000)
     evidence_ids: list[str] = Field(default_factory=list, max_length=50)
@@ -189,13 +191,6 @@ class FindingReviewIn(BaseModel):
     @classmethod
     def _strip_text(cls, v):
         return v.strip() if isinstance(v, str) else v
-
-    @field_validator("reviewer")
-    @classmethod
-    def _reviewer_required(cls, v):
-        if not v:
-            raise ValueError("reviewer identity is required")
-        return v
 
     @field_validator("evidence_ids")
     @classmethod
@@ -210,7 +205,7 @@ class EvidenceRequestIn(BaseModel):
     description: str = Field(min_length=1, max_length=4000)
     requested_from: str = Field(default="", max_length=200)
     due_date: str = Field(default="", max_length=40)
-    reviewer: str = Field(min_length=1, max_length=200)
+    reviewer: str = Field(default="", max_length=200)
 
     @field_validator("finding_id", "description", "requested_from",
                      "due_date", "reviewer")
@@ -218,7 +213,7 @@ class EvidenceRequestIn(BaseModel):
     def _strip_text(cls, v):
         return v.strip() if isinstance(v, str) else v
 
-    @field_validator("reviewer", "description")
+    @field_validator("description")
     @classmethod
     def _nonempty(cls, v):
         if not v:
@@ -243,7 +238,7 @@ class ActionStatusIn(BaseModel):
     itself complete. Only a re-audit comparison can resolve a finding.
     """
     status: Literal["in_progress", "awaiting_reaudit"]
-    reviewer: str = Field(min_length=1, max_length=200)
+    reviewer: str = Field(default="", max_length=200)
     note: str = Field(min_length=10, max_length=4000)
     evidence_ids: list[str] = Field(default_factory=list, max_length=50)
     acknowledge: bool = False
@@ -253,7 +248,7 @@ class ActionStatusIn(BaseModel):
     def _strip_action_text(cls, value):
         return value.strip()
 
-    @field_validator("reviewer", "note")
+    @field_validator("note")
     @classmethod
     def _action_text_required(cls, value):
         if not value:
@@ -274,7 +269,7 @@ class EvidenceRequestFulfilIn(BaseModel):
     """Fulfil an open evidence request with evidence from a later run."""
     submission_run_id: str = Field(min_length=1, max_length=200)
     evidence_ids: list[str] = Field(min_length=1, max_length=50)
-    reviewer: str = Field(min_length=1, max_length=200)
+    reviewer: str = Field(default="", max_length=200)
     note: str = Field(min_length=1, max_length=4000)
 
     @field_validator("submission_run_id", "reviewer", "note")
@@ -282,7 +277,7 @@ class EvidenceRequestFulfilIn(BaseModel):
     def _strip_text(cls, v):
         return v.strip() if isinstance(v, str) else v
 
-    @field_validator("reviewer", "note", "submission_run_id")
+    @field_validator("note", "submission_run_id")
     @classmethod
     def _nonempty(cls, v):
         if not v:

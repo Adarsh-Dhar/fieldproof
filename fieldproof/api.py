@@ -48,19 +48,32 @@ from starlette.background import BackgroundTask
 from starlette.responses import JSONResponse
 
 from . import cli, config, store
+from .auth import authentication as authn
+from .auth import credentials as auth_credentials
+from .auth import sessions as auth_sessions
+from .auth import users as auth_users
 from .ingest import project_dir
 from .readiness import inspect_project
 from .schemas import (ActionStatusIn, EvidenceRequestFulfilIn,
                       EvidenceRequestIn, FindingReviewIn)
 
 API_KEY = config.API_KEY
-CORS_ORIGINS = [o.strip() for o in os.getenv(
-    "FIELDPROOF_CORS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
-    if o.strip()]
+CORS_ORIGINS = config.cors_origins()
 
 @asynccontextmanager
 async def _lifespan(_app):
+    # Fail closed: a production deployment without proper secrets/CORS
+    # refuses to start rather than serving unauthenticated traffic.
+    config.require_production_config()
     _recover_jobs()
+    # Clear active-job reservations left behind by a crash, then expire
+    # stale login sessions.
+    for _project, _api_id in store.stale_active_jobs():
+        store.release_active_job(_api_id)
+    try:
+        auth_sessions.prune_expired()
+    except Exception:
+        pass
     yield
 
 
@@ -155,16 +168,23 @@ def _b64d(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
+def _token_secret() -> str:
+    """Secret used to sign legacy bearer tokens. Prefers the dedicated
+    FIELDPROOF_TOKEN_SECRET; falls back to API_KEY for development."""
+    return config.TOKEN_SECRET or API_KEY
+
+
 def _make_token(ttl: int) -> str:
     payload = _b64e(json.dumps({"exp": int(time.time()) + ttl}).encode())
-    sig = hmac.new(API_KEY.encode(), payload.encode(), hashlib.sha256).hexdigest()
+    sig = hmac.new(_token_secret().encode(), payload.encode(),
+                   hashlib.sha256).hexdigest()
     return f"{payload}.{sig}"
 
 
 def _token_valid(token: str) -> bool:
     try:
         payload, sig = token.rsplit(".", 1)
-        expect = hmac.new(API_KEY.encode(), payload.encode(),
+        expect = hmac.new(_token_secret().encode(), payload.encode(),
                           hashlib.sha256).hexdigest()
         if not hmac.compare_digest(sig, expect):
             return False
@@ -189,30 +209,255 @@ def login(body: LoginIn):
             "expires_in": config.TOKEN_TTL_SECONDS}
 
 
+# ------------------------------------------------ individual user accounts ----
+
+class UserLoginIn(BaseModel):
+    email: str
+    password: str
+
+
+@app.post("/auth/login")
+def user_login(body: UserLoginIn):
+    """Individual login: email + password → revocable session token."""
+    user = auth_users.authenticate(body.email, body.password)
+    if not user:
+        raise HTTPException(401, "invalid email or password")
+    sess = auth_sessions.create_session(user)
+    return {"token": sess["token"], "expires_in": sess["expires_in"],
+            "expires_at": sess["expires_at"], "user": sess["user"]}
+
+
+@app.post("/auth/logout")
+def user_logout(request: Request):
+    identity = getattr(request.state, "identity", None) or {}
+    sid = identity.get("session_id")
+    if sid:
+        auth_sessions.revoke_session(sid)
+    return {"revoked": bool(sid)}
+
+
+@app.get("/auth/me")
+def auth_me(request: Request):
+    identity = getattr(request.state, "identity", None)
+    if not identity:
+        raise HTTPException(401, "not authenticated")
+    return {k: v for k, v in identity.items() if k != "permissions"} | {
+        "permissions": sorted(identity.get("permissions") or [])}
+
+
+class UserCreateIn(BaseModel):
+    full_name: str
+    email: str
+    password: str
+    role: str
+    credentials_status: str = "unverified"
+
+
+class UserUpdateIn(BaseModel):
+    full_name: str | None = None
+    role: str | None = None
+    status: str | None = None
+
+
+class CredentialSubmitIn(BaseModel):
+    details: dict = Field(default_factory=dict)
+
+
+class CredentialDecisionIn(BaseModel):
+    decision: str
+    note: str = ""
+
+
+def _admin_identity(request: Request) -> dict:
+    ident = getattr(request.state, "identity", None)
+    if not ident or not ident.get("is_user"):
+        raise HTTPException(403, "an authenticated administrator account is "
+                                 "required for user management")
+    authn.require_permission(ident, "users.manage")
+    return ident
+
+
+@app.get("/auth/users")
+def list_auth_users(request: Request):
+    _admin_identity(request)
+    return {"users": auth_users.list_users()}
+
+
+@app.post("/auth/users", status_code=201)
+def create_auth_user(request: Request, body: UserCreateIn):
+    admin = _admin_identity(request)
+    try:
+        return auth_users.create_user(
+            full_name=body.full_name, email=body.email,
+            password=body.password, role=body.role,
+            credentials_status=body.credentials_status)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.patch("/auth/users/{user_id}")
+def update_auth_user(request: Request, user_id: str, body: UserUpdateIn):
+    _admin_identity(request)
+    try:
+        return auth_users.update_user(
+            user_id, full_name=body.full_name, role=body.role,
+            status=body.status)
+    except KeyError:
+        raise HTTPException(404, "user not found")
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.post("/auth/users/{user_id}/credentials")
+def submit_credentials(request: Request, user_id: str,
+                       body: CredentialSubmitIn):
+    """A reviewer submits professional credential details for verification."""
+    ident = getattr(request.state, "identity", None) or {}
+    # Users may submit for themselves; admins may submit on behalf.
+    if ident.get("is_user") and ident.get("user_id") != user_id:
+        _admin_identity(request)
+    try:
+        return auth_credentials.submit_credentials(user_id, body.details)
+    except KeyError:
+        raise HTTPException(404, "user not found")
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.get("/auth/credentials")
+def list_credentials(request: Request):
+    ident = getattr(request.state, "identity", None) or {}
+    if ident.get("is_user") and ident.get("role") != "administrator":
+        # Non-admin users see only their own submissions.
+        return {"credentials": auth_credentials.list_credentials(
+            ident.get("user_id", ""))}
+    _admin_identity(request) if not ident.get("is_user") else None
+    return {"credentials": auth_credentials.list_credentials()}
+
+
+@app.post("/auth/credentials/{credential_id}/decision")
+def decide_credential(request: Request, credential_id: str,
+                      body: CredentialDecisionIn):
+    admin = _admin_identity(request)
+    try:
+        return auth_credentials.decide_credential(
+            credential_id, body.decision, admin["user_id"], body.note)
+    except KeyError:
+        raise HTTPException(404, "credential submission not found")
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
 @app.get("/healthz")
 def healthz():
     return {"ok": True, "backend": config.build_info()}
 
 
+@app.get("/readyz")
+def readyz():
+    """Readiness probe: verifies DB access/writability, directories and
+    configuration. Returns 503 with per-check detail when not ready."""
+    checks = {}
+
+    def _run(name, fn):
+        try:
+            checks[name] = {"ok": True, "detail": fn()}
+        except Exception as e:
+            checks[name] = {"ok": False, "detail": str(e)}
+
+    def _db_check():
+        store.put("_health", "probe", "readyz",
+                  {"at": _utcnow_iso()})
+        store.get("_health", "probe", "readyz")
+        return "ok"
+
+    _run("database", _db_check)
+    _run("database_integrity",
+         lambda: "ok" if store.quick_check() else "quick_check failed")
+    _run("projects_dir", lambda: (
+        "ok" if config.PROJECTS.is_dir() else "missing"))
+    _run("output_dir", lambda: (
+        "ok" if _output_writable() else "not writable"))
+    _run("configuration",
+         lambda: "ok" if not config.validate_production_config()
+         else "; ".join(config.validate_production_config()))
+    ready = all(c["ok"] for c in checks.values())
+    return JSONResponse(
+        {"ready": ready, "checks": checks,
+         "backend": config.build_info()},
+        status_code=200 if ready else 503)
+
+
+def _output_writable() -> bool:
+    try:
+        config.OUTPUT.mkdir(parents=True, exist_ok=True)
+        probe = config.OUTPUT / ".readyz-probe"
+        probe.write_text("ok")
+        probe.unlink()
+        return True
+    except Exception:
+        return False
+
+
+# Paths reachable without credentials even when auth is enabled.
+AUTH_PUBLIC_PATHS = {"/auth/session", "/auth/login", "/healthz", "/readyz"}
+
+
 def _auth(request: Request,
           x_api_key: str | None = Header(default=None),
           authorization: str | None = Header(default=None)):
-    if not API_KEY:
+    if request.url.path in AUTH_PUBLIC_PATHS:
         return
-    if request.url.path in ("/auth/session", "/healthz"):
-        return
-    if x_api_key and hmac.compare_digest(x_api_key, API_KEY):
-        return
-    if authorization and authorization.startswith("Bearer ") \
-            and _token_valid(authorization[7:].strip()):
-        return
-    raise HTTPException(401, "invalid or missing credentials "
-                             "(X-API-Key header or bearer token)")
+    request.state.identity = authn.resolve_identity(
+        request, x_api_key=x_api_key, authorization=authorization,
+        api_key=API_KEY)
 
 
 # Apply auth to every route when FIELDPROOF_API_KEY is configured.
 if API_KEY:
     app.router.dependencies.append(Depends(_auth))
+
+
+def _identity(request: Request | None) -> dict:
+    """Caller identity for review endpoints.
+
+    Authenticated user sessions take precedence; the shared API key maps to
+    a service identity; with auth disabled (development) the caller is an
+    anonymous developer identity. Submitted reviewer names are only used as
+    a fallback for non-user identities — never trusted for user sessions.
+    """
+    ident = getattr(getattr(request, "state", None), "identity", None)
+    if ident:
+        return ident
+    return {"user_id": "anonymous", "full_name": "", "email": "",
+            "role": "developer", "status": "active",
+            "credentials_status": "unverified", "is_user": False,
+            "permissions": set()}
+
+
+def _actor_fields(request: Request, body_reviewer: str = "",
+                  body_role: str = "") -> dict:
+    """Reviewer attribution for human review records.
+
+    For authenticated users the identity ALWAYS comes from the session —
+    client-supplied names are ignored. For service/anonymous callers the
+    submitted fields are kept for backward compatibility.
+    """
+    ident = _identity(request)
+    if ident.get("is_user"):
+        return {"reviewer": ident.get("full_name") or ident["user_id"],
+                "declared_role": ident.get("role", ""),
+                "actor_id": ident.get("user_id"),
+                "actor_role": ident.get("role", ""),
+                "credentials_status": ident.get("credentials_status", "")}
+    reviewer = (body_reviewer or "").strip()
+    if not reviewer:
+        raise HTTPException(422, "reviewer identity is required")
+    return {"reviewer": reviewer,
+            "declared_role": (body_role or "").strip(),
+            "actor_id": ident.get("user_id", "anonymous"),
+            "actor_role": ident.get("role", ""),
+            "credentials_status": ident.get("credentials_status", "")}
 
 
 class ProjectIn(BaseModel):
@@ -274,7 +519,9 @@ class ProjectIn(BaseModel):
 
 class ApprovalIn(BaseModel):
     decision: str
-    reviewer: str
+    # Optional for authenticated sessions — the server derives the approver
+    # identity from the session token and ignores this field.
+    reviewer: str = ""
     comment: str = ""
     acknowledge: bool = False
 
@@ -301,7 +548,12 @@ def _persist(api_id: str, status: str, **extra) -> None:
            # Preserve the original creation time across status updates and
            # stamp modification/finish times for the dashboard timeline.
            "created_at": prev.get("created_at") or now,
-           "updated_at": now}
+           "updated_at": now,
+           # Preserve audit-creator attribution across status updates for
+           # separation-of-duties checks after a restart.
+           "created_by": prev.get("created_by") or job.get("created_by"),
+           "created_by_name": (prev.get("created_by_name")
+                               or job.get("created_by_name"))}
     if status in ("finished", "failed", "interrupted"):
         rec["finished_at"] = prev.get("finished_at") or now
     elif prev.get("finished_at"):
@@ -455,10 +707,6 @@ async def upload_file(project: str, file: UploadFile = File(...),
         _reject(400, "PATH_ESCAPE", "Path escapes the project folder.")
     if target.is_symlink():
         _reject(400, "SYMLINK", "Refusing to write through a symlink.")
-    if target.exists():
-        _reject(409, "ALREADY_EXISTS",
-                f"{rel.as_posix()!r} already exists; existing evidence was "
-                "preserved.")
     data = await file.read(config.MAX_FILE_BYTES + 1)
     if len(data) > config.MAX_FILE_BYTES:
         _reject(413, "FILE_TOO_LARGE",
@@ -466,7 +714,23 @@ async def upload_file(project: str, file: UploadFile = File(...),
                 "limit.")
     _validate_upload(rel.as_posix(), data, upload_mode)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(data)
+    # Atomic create-or-fail: O_EXCL guarantees two concurrent uploads of the
+    # same path cannot both write — exactly one wins, the other gets 409.
+    try:
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    except FileExistsError:
+        _reject(409, "ALREADY_EXISTS",
+                f"{rel.as_posix()!r} already exists; existing evidence was "
+                "preserved.")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+    except BaseException:
+        try:
+            target.unlink()
+        except OSError:
+            pass
+        raise
     store.put(f"fileops:{project}", "file_audit", uuid.uuid4().hex,
               {"action": "upload", "path": rel.as_posix(),
                "bytes": len(data),
@@ -546,7 +810,27 @@ class DemoProjectIn(BaseModel):
 def demo_scenarios():
     """Static catalogue of provisionable synthetic demo scenarios."""
     from demo import provision
-    return {"scenarios": provision.SCENARIO_CATALOGUE}
+    return {"scenarios": provision.SCENARIO_CATALOGUE,
+            "golden_path": provision.GOLDEN_PATH}
+
+
+@app.get("/demo/preflight")
+def demo_preflight():
+    """Readiness checks for the golden-path demonstration (read-only)."""
+    from demo import provision
+    return provision.preflight()
+
+
+@app.post("/demo/projects/{project}/reset")
+def reset_demo_project(project: str):
+    """Delete a synthetic demo project. Refuses anything not marked as a
+    server-provisioned synthetic demo."""
+    _project_dir_or_404(project)
+    from demo import provision
+    try:
+        return provision.reset_demo_project(project)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
 
 
 @app.post("/demo/projects")
@@ -781,7 +1065,8 @@ def _record_readiness(job: dict) -> None:
 
 
 def _finish_job(api_id: str, job: dict, project: str):
-    """Record the terminal state of a finished/failed audit worker."""
+    """Record the terminal state of a finished/failed audit worker and
+    release the project's active-job reservation."""
     internal = job.get("internal")
     if job["error"]:
         _persist(api_id, "failed", run_id=internal, error=job["error"])
@@ -791,6 +1076,7 @@ def _finish_job(api_id: str, job: dict, project: str):
                  if isinstance(job.get("result"), dict) else None)
     else:
         _persist(api_id, "finished")
+    store.release_active_job(api_id)
 
 
 def _require_auditable(
@@ -831,6 +1117,7 @@ def _start_audit(
     offline: bool,
     model=None,
     acknowledged_manifest_sha256: str | None = None,
+    actor: dict | None = None,
 ) -> str:
     readiness = _require_auditable(
         project,
@@ -840,10 +1127,26 @@ def _start_audit(
         readiness["status"] == "ready_with_warnings"
     )
     api_id = uuid.uuid4().hex[:8]
+    # Atomic reservation: one active audit per project, enforced by a
+    # PRIMARY KEY constraint in SQLite — safe under concurrent requests
+    # and across restarts. The in-memory check in start_run() is only a
+    # fast path; this is the real guard.
+    if not store.claim_active_job(project, api_id):
+        raise HTTPException(409, detail={
+            "code": "AUDIT_ALREADY_RUNNING",
+            "message": f"An audit for {project!r} is already running "
+                       "or awaiting approval. Wait for it to finish "
+                       "instead of starting another."})
     job = {"project": project, "internal": None, "done": threading.Event(),
            "result": None, "error": None, "approval_wait": threading.Event(),
            "reply": None, "model": model, "offline": offline, "pause": None,
            "approval_message": None, "readiness": readiness,
+           "approval_lock": threading.Lock(),
+           # Who started this audit — used for separation of duties: the
+           # same authenticated user may not approve their own audit unless
+           # FIELDPROOF_ALLOW_SELF_APPROVAL explicitly permits it.
+           "created_by": (actor or {}).get("user_id"),
+           "created_by_name": (actor or {}).get("full_name"),
            "acknowledge_warnings": warnings_acknowledged,
            "acknowledged_manifest_sha256": (
                acknowledged_manifest_sha256
@@ -854,6 +1157,7 @@ def _start_audit(
              readiness_status=readiness["status"],
              readiness_manifest_sha256=readiness["manifest_sha256"],
              warnings_acknowledged=warnings_acknowledged,
+             created_by=(actor or {}).get("user_id"),
              acknowledged_manifest_sha256=(
                  acknowledged_manifest_sha256
                  if warnings_acknowledged else None))
@@ -900,11 +1204,22 @@ def _resume_audit(api_id: str, rec: dict) -> None:
                  error="paused audit lacks session data; start a new audit")
         return
     project = rec.get("project")
+    # Re-reserve the project's active slot so a resumed audit cannot race a
+    # newly started one.
+    if not store.claim_active_job(project, api_id):
+        _persist(api_id, "interrupted",
+                 run_id=rec.get("run_id"),
+                 error="another audit for this project became active; "
+                       "start a new audit")
+        return
     job = {"project": project, "internal": rec.get("run_id"),
            "done": threading.Event(), "result": None, "error": None,
            "approval_wait": threading.Event(), "reply": None,
            "model": rec.get("model"), "offline": rec.get("offline", False),
-           "pause": info, "approval_message": rec.get("approval_message")}
+           "pause": info, "approval_message": rec.get("approval_message"),
+           "approval_lock": threading.Lock(),
+           "created_by": rec.get("created_by"),
+           "created_by_name": rec.get("created_by_name")}
     job["approval_wait"].set()
     with _JOBS_LOCK:
         _JOBS[api_id] = job
@@ -965,8 +1280,14 @@ def _recover_jobs() -> None:
 
 @app.post("/projects/{project}/runs")
 def start_run(project: str, offline: bool = False,
-              acknowledged_manifest_sha256: str | None = None):
+              acknowledged_manifest_sha256: str | None = None,
+              request: Request = None,
+              idempotency_key: str | None = Header(default=None)):
     _project_dir_or_404(project)
+    if idempotency_key:
+        prior = store.get(f"idem:{project}", "idempotency", idempotency_key)
+        if prior:
+            return prior["response"]
     with _JOBS_LOCK:
         for j in _JOBS.values():
             if j["project"] == project and not j["done"].is_set():
@@ -975,9 +1296,20 @@ def start_run(project: str, offline: bool = False,
                     "message": f"An audit for {project!r} is already running "
                                "or awaiting approval. Wait for it to finish "
                                "instead of starting another."})
-    return {"run_id": _start_audit(
-        project, offline,
-        acknowledged_manifest_sha256=acknowledged_manifest_sha256)}
+    try:
+        api_id = _start_audit(
+            project, offline,
+            acknowledged_manifest_sha256=acknowledged_manifest_sha256,
+            actor=_identity(request))
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(500, f"failed to start audit: {e}")
+    response = {"run_id": api_id}
+    if idempotency_key:
+        store.put(f"idem:{project}", "idempotency", idempotency_key,
+                  {"response": response})
+    return response
 
 
 @app.get("/runs/{run_id}")
@@ -1042,9 +1374,26 @@ def run_trace(run_id: str):
     return trace.build_trace(_resolve(run_id))
 
 
+def _enrich_finding(f: dict) -> dict:
+    """Fill rule_title for findings stored before titles existed."""
+    if f.get("rule_title"):
+        return f
+    from . import checks
+    title = checks.rule_title(f.get("rule", ""))
+    return {**f, "rule_title": title} if title else f
+
+
+@app.get("/glossary")
+def glossary():
+    """Professional terminology used across findings, reviews and reports."""
+    from . import glossary as glossary_mod
+    return {"terms": glossary_mod.as_list()}
+
+
 @app.get("/runs/{run_id}/findings")
 def run_findings(run_id: str):
-    return list(store.all_(_resolve(run_id), "finding").values())
+    return [_enrich_finding(f)
+            for f in store.all_(_resolve(run_id), "finding").values()]
 
 
 @app.get("/runs/{run_id}/claims")
@@ -1092,13 +1441,16 @@ def run_actions(run_id: str):
 
 @app.post("/runs/{run_id}/actions/{finding_id}/status")
 def update_action_status(run_id: str, finding_id: str,
-                         body: ActionStatusIn):
+                         body: ActionStatusIn, request: Request):
     """Record human remediation progress for an action (append-only).
 
     The original AI action is never modified; each update appends an
     'action_status_event' and refreshes 'action_status_latest'. Requires
-    explicit acknowledgement and resolvable evidence IDs.
+    explicit acknowledgement and resolvable evidence IDs. Reviewer identity
+    is taken from the authenticated session when one is present.
     """
+    authn.require_permission(_identity(request), "findings.review")
+    actor = _actor_fields(request, body.reviewer)
     run = _resolve(run_id)
     action = store.get(run, "action", finding_id)
     if action is None:
@@ -1120,7 +1472,11 @@ def update_action_status(run_id: str, finding_id: str,
         "finding_id": finding_id,
         "run_id": run,
         "status": body.status,
-        "reviewer": body.reviewer,
+        "reviewer": actor["reviewer"],
+        "declared_role": actor["declared_role"],
+        "actor_id": actor["actor_id"],
+        "actor_role": actor["actor_role"],
+        "credentials_status": actor["credentials_status"],
         "note": body.note,
         "evidence_ids": list(body.evidence_ids),
         "timestamp": now,
@@ -1131,7 +1487,9 @@ def update_action_status(run_id: str, finding_id: str,
         "finding_id": finding_id,
         "run_id": run,
         "status": body.status,
-        "reviewer": body.reviewer,
+        "reviewer": actor["reviewer"],
+        "declared_role": actor["declared_role"],
+        "actor_id": actor["actor_id"],
         "note": body.note,
         "evidence_ids": list(body.evidence_ids),
         "timestamp": now,
@@ -1157,14 +1515,133 @@ def run_evidence(run_id: str, evidence_id: str):
     return doc
 
 
+def _snapshot_root(run: str):
+    """(root Path, manifest files dict) for a run's immutable evidence
+    snapshot, or raise 404/409 when absent or unverifiable."""
+    snap = store.get(run, "meta", "evidence_snapshot")
+    if not snap:
+        raise HTTPException(
+            404, "no evidence snapshot recorded for this run "
+                 "(it may predate snapshot support)")
+    rel_dir = str(snap.get("relative_dir") or "")
+    root = (config.OUTPUT / rel_dir).resolve() if rel_dir else None
+    out_root = config.OUTPUT.resolve()
+    if root is None or out_root not in root.parents or not root.is_dir():
+        raise HTTPException(404, "evidence snapshot not found")
+    man = store.get(run, "meta", "evidence_manifest") or {}
+    return root, man.get("files") or {}
+
+
+_SOURCE_MEDIA_TYPES = {
+    ".pdf": "application/pdf", ".csv": "text/csv",
+    ".json": "application/json", ".geojson": "application/geo+json",
+    ".md": "text/markdown", ".txt": "text/plain",
+    ".docx": "application/vnd.openxmlformats-officedocument."
+             "wordprocessingml.document",
+    ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
+    ".heic": "image/heic", ".tif": "image/tiff", ".tiff": "image/tiff",
+}
+
+
+@app.get("/runs/{run_id}/source/{file_path:path}")
+def run_source_file(run_id: str, file_path: str, request: Request,
+                    row: int | None = None):
+    """Serve an original evidence file from the run's immutable snapshot.
+
+    The file is served from the snapshot captured at ingestion — never the
+    mutable live project folder — after verifying its SHA-256 against the
+    run's evidence manifest. Path traversal is rejected and every response
+    carries provenance headers. `?row=N` returns a single CSV row or text
+    line as JSON for inline previews.
+    """
+    authn.require_permission(_identity(request), "evidence.read")
+    run = _resolve(run_id)
+    root, expected = _snapshot_root(run)
+
+    rel = PurePosixPath(file_path.replace("\\", "/"))
+    parts = [p for p in rel.parts if p not in ("", "/")]
+    if not parts or any(p in (".", "..") for p in parts):
+        raise HTTPException(400, "bad path")
+    rel_posix = rel.as_posix()
+    target = (root / rel_posix).resolve()
+    if root.resolve() not in target.parents and target != root.resolve():
+        raise HTTPException(400, "path escapes the evidence snapshot")
+    if target.is_symlink() or not target.is_file():
+        raise HTTPException(404, "file not in evidence snapshot")
+
+    entry = expected.get(rel_posix)
+    if entry is None:
+        raise HTTPException(404, "file is not part of this run's evidence "
+                                 "manifest")
+    digest = hashlib.sha256(target.read_bytes()).hexdigest()
+    integrity = digest == entry.get("sha256")
+    if not integrity:
+        raise HTTPException(
+            409, "evidence snapshot failed integrity verification "
+                 f"for {rel_posix!r}")
+
+    suffix = target.suffix.lower()
+    headers = {
+        "X-FieldProof-Run-Id": run,
+        "X-FieldProof-File": rel_posix,
+        "X-FieldProof-Sha256": digest,
+        "X-FieldProof-Integrity": "verified",
+        "X-FieldProof-Bytes": str(target.stat().st_size),
+    }
+
+    if row is not None:
+        return _source_row_preview(target, suffix, row, headers)
+
+    return FileResponse(
+        target,
+        media_type=_SOURCE_MEDIA_TYPES.get(suffix, "application/octet-stream"),
+        filename=target.name, headers=headers)
+
+
+def _source_row_preview(target: Path, suffix: str, row: int, headers: dict):
+    """Single-record preview for CSV rows / text lines."""
+    if row < 1:
+        raise HTTPException(400, "row must be >= 1")
+    try:
+        text = target.read_text(encoding="utf-8", errors="replace")
+    except Exception:
+        raise HTTPException(422, "file is not readable as text")
+    lines = text.splitlines()
+    if suffix == ".csv":
+        import csv
+        import io
+        rows = list(csv.reader(io.StringIO(text)))
+        if row > len(rows):
+            raise HTTPException(404, f"row {row} out of range "
+                                     f"({len(rows)} rows)")
+        header = rows[0] if rows else []
+        record = rows[row - 1] if row > 1 else header
+        # row=1 returns the header; data rows are row>=2 (1-based data row
+        # N maps to CSV line N+1).
+        return JSONResponse({
+            "file": target.name, "row": row,
+            "header": header,
+            "fields": dict(zip(header, record)) if header else {},
+            "raw": record,
+        }, headers=headers)
+    if row > len(lines):
+        raise HTTPException(404, f"line {row} out of range "
+                                 f"({len(lines)} lines)")
+    return JSONResponse({"file": target.name, "line": row,
+                         "text": lines[row - 1]}, headers=headers)
+
+
 @app.post("/runs/{run_id}/approval")
-def submit_approval(run_id: str, body: ApprovalIn):
+def submit_approval(run_id: str, body: ApprovalIn,
+                    request: Request = None,
+                    idempotency_key: str | None = Header(default=None)):
     decision = body.decision.strip().lower()
     if decision not in ("approve", "reject"):
         raise HTTPException(400, "decision must be 'approve' or 'reject'")
-    reviewer = body.reviewer.strip()
-    if not reviewer:
-        raise HTTPException(400, "reviewer identity is required")
+    # Approver identity comes from the authenticated session when present;
+    # client-supplied names are only a fallback for service/dev callers.
+    actor = _actor_fields(request, body.reviewer)
+    reviewer = actor["reviewer"]
     api_id = run_id
     job = _JOBS.get(run_id)
     if not job:
@@ -1192,18 +1669,38 @@ def submit_approval(run_id: str, body: ApprovalIn):
         if not job:
             raise HTTPException(404, "no live run; approvals must be submitted while the "
                                      "audit is paused at the human-review step")
-    if job["reply"] is not None:
-        raise HTTPException(409, "approval already submitted for this run")
-    if not job["approval_wait"].is_set():
-        raise HTTPException(409, "audit is not waiting for approval")
-    job["reply"] = {"decision": decision, "reviewer": reviewer,
-                    "comment": body.comment, "acknowledge": body.acknowledge}
+    # Separation of duties: an authenticated user may not approve an audit
+    # they started themselves unless the deployment explicitly allows it —
+    # and then the approval is flagged as a recorded exception.
+    creator = job.get("created_by")
+    self_approval = bool(
+        creator and _identity(request).get("is_user")
+        and _identity(request).get("user_id") == creator)
+    if self_approval and not config.ALLOW_SELF_APPROVAL:
+        raise HTTPException(
+            403, "separation of duties: the user who started this audit "
+                 "cannot approve it; ask a different reviewer")
+    # Atomic check-and-set under the job's lock: two simultaneous approval
+    # submissions can never both be accepted.
+    lock = job.get("approval_lock") or threading.Lock()
+    with lock:
+        if job["reply"] is not None:
+            raise HTTPException(409, "approval already submitted for this run")
+        if not job["approval_wait"].is_set():
+            raise HTTPException(409, "audit is not waiting for approval")
+        job["reply"] = {"decision": decision, "reviewer": reviewer,
+                        "comment": body.comment, "acknowledge": body.acknowledge,
+                        "actor_id": actor["actor_id"],
+                        "actor_role": actor["actor_role"],
+                        "credentials_status": actor["credentials_status"],
+                        "self_approval_exception": self_approval}
     return {"accepted": True}
 
 
 @app.post("/runs/{run_id}/reaudit")
 def reaudit(run_id: str, offline: bool = False,
-            acknowledged_manifest_sha256: str | None = None):
+            acknowledged_manifest_sha256: str | None = None,
+            request: Request = None):
     job = _JOBS.get(run_id)
     if job:
         project = job["project"]
@@ -1218,7 +1715,8 @@ def reaudit(run_id: str, offline: bool = False,
         raise HTTPException(404, "project not found")
     return {"run_id": _start_audit(
         project, offline,
-        acknowledged_manifest_sha256=acknowledged_manifest_sha256)}
+        acknowledged_manifest_sha256=acknowledged_manifest_sha256,
+        actor=_identity(request))}
 
 
 @app.get("/runs/{run_id}/compare")
@@ -1288,18 +1786,7 @@ def run_evidence_zip(run_id: str):
     before packaging; a corrupted or missing snapshot fails closed.
     """
     run = _resolve(run_id)
-    snap = store.get(run, "meta", "evidence_snapshot")
-    if not snap:
-        raise HTTPException(
-            404, "no evidence snapshot recorded for this run "
-                 "(it may predate snapshot support)")
-    rel_dir = str(snap.get("relative_dir") or "")
-    root = (config.OUTPUT / rel_dir).resolve() if rel_dir else None
-    out_root = config.OUTPUT.resolve()
-    if root is None or out_root not in root.parents or not root.is_dir():
-        raise HTTPException(404, "evidence snapshot not found")
-    man = store.get(run, "meta", "evidence_manifest") or {}
-    expected = man.get("files") or {}
+    root, expected = _snapshot_root(run)
 
     seen = {}
     for path in sorted(root.rglob("*")):
@@ -1322,6 +1809,8 @@ def run_evidence_zip(run_id: str):
             409, "evidence snapshot is incomplete; missing: "
                  + ", ".join(missing[:10]))
 
+    snap = store.get(run, "meta", "evidence_snapshot") or {}
+    man = store.get(run, "meta", "evidence_manifest") or {}
     manifest_body = {
         "run_id": run,
         "manifest_sha256": snap.get("manifest_sha256")
@@ -1424,7 +1913,8 @@ def review_workbench(run_id: str):
     """Everything the human review workbench needs for one audit run."""
     run = _resolve(run_id)
     project = _project_folder(run)
-    findings = store.all_(run, "finding")
+    findings = {fid: _enrich_finding(f)
+                for fid, f in store.all_(run, "finding").items()}
     actions = store.all_(run, "action")
     action_tracking = store.all_(run, "action_status_latest")
     claims = store.all_(run, "claim")
@@ -1507,7 +1997,8 @@ def review_workbench(run_id: str):
 
 
 @app.post("/runs/{run_id}/finding-reviews")
-def submit_finding_review(run_id: str, body: FindingReviewIn):
+def submit_finding_review(run_id: str, body: FindingReviewIn,
+                          request: Request):
     """Record a human reviewer's decision on a finding.
 
     confirm / dispute / not_applicable annotate a finding without changing
@@ -1517,6 +2008,8 @@ def submit_finding_review(run_id: str, body: FindingReviewIn):
     that the comparison engine honours. Deterministic findings can never be
     manually resolved.
     """
+    authn.require_permission(_identity(request), "findings.review")
+    actor = _actor_fields(request, body.reviewer, body.declared_role)
     run = _resolve(run_id)
     if _review_locked(run):
         raise HTTPException(409, "this audit already has a final "
@@ -1605,8 +2098,11 @@ def submit_finding_review(run_id: str, body: FindingReviewIn):
         "event_id": uuid.uuid4().hex,
         "finding_id": body.finding_id,
         "run_id": run,
-        "reviewer": body.reviewer,
-        "declared_role": body.declared_role,
+        "reviewer": actor["reviewer"],
+        "declared_role": actor["declared_role"],
+        "actor_id": actor["actor_id"],
+        "actor_role": actor["actor_role"],
+        "credentials_status": actor["credentials_status"],
         "decision": decision,
         "rationale": rationale,
         "evidence_ids": list(body.evidence_ids),
@@ -1619,8 +2115,9 @@ def submit_finding_review(run_id: str, body: FindingReviewIn):
     if write_disposition:
         store.put(run, "disposition", body.finding_id, {
             "decision": disposition_decision,
-            "reviewer": body.reviewer,
-            "declared_role": body.declared_role,
+            "reviewer": actor["reviewer"],
+            "declared_role": actor["declared_role"],
+            "actor_id": actor["actor_id"],
             "note": rationale,
             "evidence_ids": list(body.evidence_ids),
             "timestamp": now,
@@ -1630,8 +2127,11 @@ def submit_finding_review(run_id: str, body: FindingReviewIn):
 
 
 @app.post("/runs/{run_id}/evidence-requests")
-def create_evidence_request(run_id: str, body: EvidenceRequestIn):
+def create_evidence_request(run_id: str, body: EvidenceRequestIn,
+                            request: Request):
     """Open an evidence request against a finding (status: open)."""
+    authn.require_permission(_identity(request), "evidence.request")
+    actor = _actor_fields(request, body.reviewer)
     run = _resolve(run_id)
     if _review_locked(run):
         raise HTTPException(
@@ -1656,7 +2156,8 @@ def create_evidence_request(run_id: str, body: EvidenceRequestIn):
         "instructions": body.description,
         "requested_from": body.requested_from,
         "due_date": body.due_date,
-        "reviewer": body.reviewer,
+        "reviewer": actor["reviewer"],
+        "actor_id": actor["actor_id"],
         "created_at": now,
         "status": "open",
     }
@@ -1666,7 +2167,8 @@ def create_evidence_request(run_id: str, body: EvidenceRequestIn):
         "request_id": req_id,
         "event": "created",
         "run_id": run,
-        "reviewer": body.reviewer,
+        "reviewer": actor["reviewer"],
+        "actor_id": actor["actor_id"],
         "timestamp": now,
         "evidence_manifest_sha256": _manifest_sha(run),
     }
@@ -1676,12 +2178,15 @@ def create_evidence_request(run_id: str, body: EvidenceRequestIn):
 
 @app.post("/runs/{run_id}/evidence-requests/{request_id}/fulfill")
 def fulfill_evidence_request(run_id: str, request_id: str,
-                             body: EvidenceRequestFulfilIn):
+                             body: EvidenceRequestFulfilIn,
+                             request: Request):
     """Fulfil an open evidence request with evidence from a later run.
 
     The submission run must belong to the same project and actually contain
     every supplied evidence ID. Fulfilment never resolves the finding itself.
     """
+    authn.require_permission(_identity(request), "evidence.request")
+    actor = _actor_fields(request, body.reviewer)
     run = _resolve(run_id)
     req = store.get(run, "evidence_request", request_id)
     if req is None:
@@ -1705,7 +2210,8 @@ def fulfill_evidence_request(run_id: str, request_id: str,
         "submission_run_id": sub,
         "submission_api_run_id": body.submission_run_id,
         "evidence_ids": list(body.evidence_ids),
-        "fulfilled_by": body.reviewer,
+        "fulfilled_by": actor["reviewer"],
+        "fulfilled_by_actor_id": actor["actor_id"],
         "fulfil_note": body.note,
         "fulfilled_at": now,
     })
@@ -1715,7 +2221,8 @@ def fulfill_evidence_request(run_id: str, request_id: str,
         "request_id": request_id,
         "event": "fulfilled",
         "run_id": run,
-        "reviewer": body.reviewer,
+        "reviewer": actor["reviewer"],
+        "actor_id": actor["actor_id"],
         "note": body.note,
         "submission_run_id": sub,
         "evidence_ids": list(body.evidence_ids),

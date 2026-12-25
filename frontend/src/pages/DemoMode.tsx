@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  api, ApiError,
-  type DemoScenario, type RunRef,
+  api, ApiError, type DemoPreflight, type DemoScenario, type RunRef,
 } from "../api/client";
 import { useSelection } from "../api/selection";
 import {
@@ -27,6 +26,13 @@ export default function DemoMode() {
   const [notice, setNotice] = useState("");
   const [ctx, setCtx] = useState<DemoProgressContext>({ projectExists: false });
   const [manifestSha, setManifestSha] = useState("");
+  const [preflight, setPreflight] = useState<DemoPreflight | null>(null);
+  const [resetting, setResetting] = useState(false);
+
+  // Demo preflight — backend health, model config and writable storage.
+  useEffect(() => {
+    api.demoPreflight().then(setPreflight).catch(() => setPreflight(null));
+  }, []);
 
   // Scenario catalogue — a static list; loading it never provisions anything.
   useEffect(() => {
@@ -179,6 +185,23 @@ export default function DemoMode() {
     }
   }
 
+  async function resetDemo() {
+    if (!session) return;
+    if (!window.confirm(
+      `Delete synthetic demo project ${session.project}? ` +
+      "This cannot be undone. Real projects are never affected.")) return;
+    setResetting(true); setError(""); setNotice("");
+    try {
+      await api.resetDemoProject(session.project);
+      persist(null);
+      setNotice(`Demo project ${session.project} deleted.`);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e));
+    } finally {
+      setResetting(false);
+    }
+  }
+
   async function openStep(step: DemoStep) {
     if (!session) return;
     setProject(session.project);
@@ -235,6 +258,23 @@ export default function DemoMode() {
         {notice && <p className="ok">{notice}</p>}
         {error && <p className="error">{error}</p>}
         {scenariosError && <p className="error">{scenariosError}</p>}
+
+        {preflight && (
+          <details className="hint" style={{ marginBottom: "0.5rem" }}>
+            <summary>
+              Demo preflight: {preflight.ready ? "ready" : "issues found"}
+              {preflight.offline_fallback
+                ? " · offline scripted mode (no model key)" : ""}
+            </summary>
+            <ul className="plain">
+              {Object.entries(preflight.checks).map(([k, c]) => (
+                <li key={k}>
+                  {c.ok ? "✓" : "✗"} {k}: {c.detail}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
 
         {!session ? (
           <>
@@ -295,6 +335,10 @@ export default function DemoMode() {
             <p>
               <button className="link" onClick={() => persist(null)}>
                 Start a different scenario
+              </button>{" "}
+              <button className="link" onClick={resetDemo}
+                      disabled={resetting}>
+                {resetting ? "Deleting…" : "Delete this demo project"}
               </button>
             </p>
           </>

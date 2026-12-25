@@ -64,6 +64,100 @@ SCENARIO_CATALOGUE = [
 # Files the generators write for their own test harness, not user evidence.
 EXCLUDED_FILES = {"manifest.json"}
 
+# Machine-readable expectations for the golden-path demonstration. These
+# are WORKFLOW expectations — actual findings still come from the audit
+# engine; a mismatch means a real bug, not a demo-script problem.
+GOLDEN_PATH = {
+    "scenario": "fieldproof_golden_path",
+    "classification": "synthetic",
+    "project_scenario": "flawed",
+    "correction_scenario": "corrected",
+    "expected": {
+        "readiness_initial": ["ready", "ready_with_warnings"],
+        "initial_audit": "produces_findings",
+        "evidence_map": True,
+        "traceability": True,
+        "human_review": True,
+        "remediation": True,
+        "reaudit_comparison": True,
+        "final_report": True,
+        "evidence_zip": True,
+    },
+    "workflow": [
+        "provision flawed synthetic project",
+        "run evidence readiness",
+        "execute initial audit (deterministic + AI pipeline)",
+        "inspect evidence map and traceability graph",
+        "challenge an ecological claim and inspect original evidence",
+        "record authenticated human review decisions",
+        "apply synthetic correction pack",
+        "re-run readiness and execute re-audit",
+        "compare audit outcomes",
+        "approve and export PDF report + evidence ZIP",
+    ],
+}
+
+
+def preflight() -> dict:
+    """Demo preflight: verifies everything the golden path needs before
+    presenting. Read-only — never starts an audit or calls the model."""
+    import os
+    checks = {}
+
+    def _check(name, fn):
+        try:
+            checks[name] = {"ok": True, "detail": fn()}
+        except Exception as e:
+            checks[name] = {"ok": False, "detail": str(e)}
+
+    _check("projects_dir", lambda: (
+        "ok" if config.PROJECTS.is_dir() else "missing"))
+    _check("output_dir_writable", lambda: _probe_writable(config.OUTPUT))
+    _check("database", lambda: (
+        "ok" if store.quick_check() else "quick_check failed"))
+    _check("model_key", lambda: (
+        "set" if os.getenv("GOOGLE_API_KEY") else "missing — live pipeline "
+        "unavailable; offline scripted mode only"))
+    _check("auth", lambda: (
+        "enabled" if config.API_KEY else "disabled (development mode)"))
+    _check("environment", lambda: config.ENV)
+    ready = all(c["ok"] for k, c in checks.items()
+                if k != "model_key")  # missing key degrades, not blocks
+    return {"ready": ready, "checks": checks,
+            "offline_fallback": not bool(os.getenv("GOOGLE_API_KEY"))}
+
+
+def _probe_writable(path: Path) -> str:
+    path.mkdir(parents=True, exist_ok=True)
+    probe = path / ".demo-preflight-probe"
+    probe.write_text("ok")
+    probe.unlink()
+    return "ok"
+
+
+def reset_demo_project(project: str) -> dict:
+    """Delete a synthetic demo project and its stored file-audit trail.
+
+    Hard-restricted to server-marked synthetic demo folders — real projects
+    can never be removed through this path.
+    """
+    dest = config.PROJECTS / project
+    if not dest.is_dir():
+        raise ValueError("demo project not found")
+    meta_path = dest / "project.json"
+    try:
+        meta = json.loads(meta_path.read_text())
+    except Exception as exc:
+        raise ValueError("invalid demo project metadata") from exc
+    if not isinstance(meta, dict) or meta.get("fieldproof_demo") is not True \
+            or meta.get("data_classification") != "synthetic":
+        raise ValueError("only synthetic demo projects can be reset")
+    if not project.startswith("demo_"):
+        raise ValueError("refusing to reset a non-demo project folder")
+    shutil.rmtree(dest)
+    return {"project": project, "deleted": True,
+            "scenario": meta.get("demo_scenario")}
+
 
 def _generate(scenario: str, staging: Path) -> Path:
     """Generate the scenario fixture inside ``staging``; return its dir."""

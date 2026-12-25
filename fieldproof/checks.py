@@ -54,13 +54,25 @@ def get_rule(rule_id: str) -> dict:
     return next((r for r in rules() if r["id"] == rule_id), {"error": "unknown rule"})
 
 
+_RULE_TITLES = None
+
+
+def rule_title(rule_id: str) -> str:
+    """Human-readable title for a rule id ('' when unknown)."""
+    global _RULE_TITLES
+    if _RULE_TITLES is None:
+        _RULE_TITLES = {r.get("id"): r.get("title", "") for r in rules()}
+    return _RULE_TITLES.get(rule_id, "")
+
+
 def params(rule_id: str) -> dict:
     return get_rule(rule_id).get("params") or {}
 
 
 def finding(node, rule, subject, severity, message, evidence=(), status="failed") -> dict:
     fid = "F-" + hashlib.sha1(f"{node}|{rule}|{subject}".encode()).hexdigest()[:8]
-    return {"id": fid, "node": node, "rule": rule, "subject": subject, "severity": severity,
+    return {"id": fid, "node": node, "rule": rule, "rule_title": rule_title(rule),
+            "subject": subject, "severity": severity,
             "status": status, "message": message, "evidence": list(evidence)}
 
 
