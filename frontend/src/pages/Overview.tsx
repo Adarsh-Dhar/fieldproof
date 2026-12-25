@@ -14,6 +14,18 @@ import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
 import { isEmptyDashboard, metricCards } from "../api/dashboardUtils";
 
+/** Dashboard metric keys → My Work filter keys. The names differ, so a
+ *  raw `?filter=` hand-off would land on "all" instead of the bucket the
+ *  user clicked. */
+const WORK_FILTER_MAP: Record<string, string> = {
+  awaiting_approval: "approvals",
+  pending_reviews: "reviews",
+  open_evidence_requests: "evidence",
+  pending_reaudits: "reaudits",
+};
+
+const workFilter = (key: string) => WORK_FILTER_MAP[key] ?? key;
+
 export default function Overview() {
   const navigate = useNavigate();
   const { setProject } = useSelection();
@@ -78,7 +90,7 @@ export default function Overview() {
       case "awaiting_approval": {
         const r = findRun((x) => x.status === "awaiting_approval");
         if (r?.project) openRun(r.project, r.api_run_id, "review/approval");
-        else navigate("/work");
+        else navigate(`/work?filter=${workFilter(key)}`);
         return;
       }
       case "latest_findings": {
@@ -90,20 +102,20 @@ export default function Overview() {
       case "pending_reviews": {
         const r = completedRuns().find((x) => (x.pending_reviews ?? 0) > 0);
         if (r?.project) openRun(r.project, r.api_run_id, "review/queue");
-        else navigate("/work");
+        else navigate(`/work?filter=${workFilter(key)}`);
         return;
       }
       case "open_evidence_requests": {
         const r = completedRuns()
           .find((x) => (x.open_evidence_requests ?? 0) > 0);
         if (r?.project) openRun(r.project, r.api_run_id, "review/queue");
-        else navigate("/work");
+        else navigate(`/work?filter=${workFilter(key)}`);
         return;
       }
       case "pending_reaudits": {
         const p = data.pending_reaudit_projects?.[0];
         if (p) openRun(p.project, p.api_run_id, "review/reaudit");
-        else navigate("/work");
+        else navigate(`/work?filter=${workFilter(key)}`);
         return;
       }
       default:
@@ -176,11 +188,11 @@ export default function Overview() {
       {error && <p className="error">{error}</p>}
       {loading && !data && <p className="hint">Loading dashboard…</p>}
       {data && isEmptyDashboard(data) && !error && (
-        <div className="card">
+        <Card>
           <p>No projects yet. Create a project or try the{" "}
             <a className="link" href="#/demo">guided demo</a> to see
             FieldProof in action.</p>
-        </div>
+        </Card>
       )}
       {data && !isEmptyDashboard(data) && (
         <>
@@ -195,7 +207,8 @@ export default function Overview() {
                                    "pending_reaudits"].includes(m.key))
                   .map((m) => (
                     <MetricCard key={m.key} label={m.label} value={m.value}
-                      onClick={() => navigate(`/work?filter=${m.key}`)} />
+                      onClick={() =>
+                        navigate(`/work?filter=${workFilter(m.key)}`)} />
                   ))}
               </div>
               {pendingReaudits.length > 0 && (
@@ -227,8 +240,7 @@ export default function Overview() {
 
           {/* 4. Latest approved report */}
           {approved && (
-            <div className="card">
-              <h2>Latest reviewer-approved report</h2>
+            <Card title="Latest reviewer-approved report">
               <p>
                 <button type="button" className="link"
                         onClick={() => approved.project && openRun(
@@ -244,7 +256,7 @@ export default function Overview() {
               </p>
               <p className="hint">Latest audit with an approve decision —
                 not regulatory approval or ecological certification.</p>
-            </div>
+            </Card>
           )}
 
           {/* 5. Recent activity */}
@@ -280,8 +292,7 @@ export default function Overview() {
 
           {/* 8. Remediation analytics */}
           {remediation && remediation.total > 0 && (
-            <div className="card">
-              <h2>Remediation tracking</h2>
+            <Card title="Remediation tracking">
               <p className="hint">Human-recorded progress on suggested
                 actions — not verified outcomes. Re-audit comparisons
                 determine whether findings actually resolved.</p>
@@ -304,7 +315,7 @@ export default function Overview() {
                   comparison
                 </button>
               </p>
-            </div>
+            </Card>
           )}
         </>
       )}

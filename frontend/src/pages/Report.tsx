@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useSelection } from "../api/selection";
 import PageHeader from "../components/ui/PageHeader";
+import Card from "../components/ui/Card";
 
 /** Minimal markdown renderer: headings, lists, bold, code, quotes, tables-as-text. */
 function md(src: string): string {
@@ -113,7 +114,7 @@ export default function Report() {
       <PageHeader title="Audit report" />
       <Selectors />
       {runId && (
-        <div className="card">
+        <Card title="Report">
           <div className="row">
             <strong>Audit status</strong>
             <span className={isRejected ? "error" : isDraft ? "warn" : ""}>
@@ -163,7 +164,7 @@ export default function Report() {
             ? <pre className="report">{mdText}</pre>
             : <div className="report" dangerouslySetInnerHTML={{ __html: md(mdText) }} />)}
           {!mdText && !err && <p>Loading…</p>}
-        </div>
+        </Card>
       )}
       {project && runs.length > 1 && (
         <p className="hint">Re-audit comparison (section 12) appears when this

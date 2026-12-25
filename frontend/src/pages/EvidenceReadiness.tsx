@@ -7,6 +7,7 @@ import { api, ApiError, type ProjectReadiness, type ReadinessCheck,
 import { useSelection } from "../api/selection";
 import PageHeader from "../components/ui/PageHeader";
 import Button from "../components/ui/Button";
+import Card from "../components/ui/Card";
 
 const TILE_URL = (import.meta as any).env?.VITE_MAP_TILE_URL
   ?? "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
@@ -80,8 +81,7 @@ function SpatialPreviewCard({ preview }: {
   const bad = preview.unplottable ?? [];
   const hasBoundary = !!preview.boundary;
   return (
-    <div className="card">
-      <h2>Coordinate preview</h2>
+    <Card title="Coordinate preview">
       <p className="hint">
         {preview.point_count} observation(s) can be plotted
         {hasBoundary ? ` within ${preview.boundary_file}` : ""}.
@@ -136,7 +136,7 @@ function SpatialPreviewCard({ preview }: {
       )}
       {points.length === 0 && bad.length === 0 && (
         <p className="hint">No observation coordinates were supplied.</p>)}
-    </div>
+    </Card>
   );
 }
 
@@ -176,9 +176,9 @@ export default function EvidenceReadiness() {
         } />
 
       {!project && (
-        <div className="card"><p className="hint">
+        <Card><p className="hint">
           Choose a project to inspect its evidence before starting an audit.
-        </p></div>
+        </p></Card>
       )}
       {loading && !data && <p className="hint"><span className="spinner" />
         Checking evidence…</p>}
@@ -186,7 +186,7 @@ export default function EvidenceReadiness() {
 
       {data && (
         <>
-          <div className={`card rd-banner rd-banner-${data.status}`}>
+          <Card className={`rd-banner rd-banner-${data.status}`}>
             <div className="rd-status-line">
               <span className="rd-status">{STATUS_LABEL[data.status]}</span>
               <span className="hint">
@@ -210,15 +210,14 @@ export default function EvidenceReadiness() {
               <p className="hint">The evidence is usable, but the flagged
                 items should be reviewed — the audit may legitimately report
                 them as findings.</p>)}
-          </div>
+          </Card>
 
           {groups.map(([category, checks]) => (
-            <div className="card" key={category}>
-              <h2>{category}</h2>
+            <Card title={category} key={category}>
               <ul className="check-list plain">
                 {checks.map((c) => <CheckRow key={c.id} c={c} />)}
               </ul>
-            </div>
+            </Card>
           ))}
 
           {data.spatial_preview && (
@@ -226,8 +225,7 @@ export default function EvidenceReadiness() {
           )}
 
           {!!data.diagnostics?.length && (
-            <div className="card">
-              <h2>Data diagnostics</h2>
+            <Card title="Data diagnostics">
               <ul className="plain">
                 {data.diagnostics.map((dg, i) => (
                   <li key={i}>
@@ -240,11 +238,10 @@ export default function EvidenceReadiness() {
                   </li>
                 ))}
               </ul>
-            </div>
+            </Card>
           )}
 
-          <div className="card">
-            <h2>File inventory</h2>
+          <Card title="File inventory">
             {data.files.length === 0 ? (
               <p className="hint">No files have been uploaded to this
                 project yet.</p>
@@ -265,15 +262,14 @@ export default function EvidenceReadiness() {
                 </tbody>
               </table>
             )}
-          </div>
+          </Card>
 
           {fixes.length > 0 && (
-            <div className="card">
-              <h2>Recommended corrections</h2>
+            <Card title="Recommended corrections">
               <ul className="check-list plain">
                 {fixes.map((c) => <CheckRow key={c.id} c={c} />)}
               </ul>
-            </div>
+            </Card>
           )}
         </>
       )}

@@ -6,6 +6,7 @@ import {
   type PickedFile, type SelectionPlan, type UploadMode,
 } from "../api/uploadPlan";
 import PageHeader from "../components/ui/PageHeader";
+import Card from "../components/ui/Card";
 
 interface FailedUpload { path: string; message: string }
 interface Progress {
@@ -213,7 +214,7 @@ export default function EvidenceUpload() {
       <Selectors />
       {!project && <p>Select a project first.</p>}
       {project && (
-        <div className="card">
+        <Card title="Upload evidence">
           <p>Upload the report (PDF/DOCX/MD/TXT), observations.csv, surveys.csv,
             GeoJSON files and photos. Existing files are never overwritten.</p>
 
@@ -241,12 +242,10 @@ export default function EvidenceUpload() {
           {err && <p className="error">{err}</p>}
 
           {plan && !progress && (
-            <div className="card" data-testid="selection-summary">
-              <h3>
-                {plan.fatal.length > 0
-                  ? "Wrong folder selected"
-                  : "Review selection before uploading"}
-              </h3>
+            <Card data-testid="selection-summary"
+              title={plan.fatal.length > 0
+                ? "Wrong folder selected"
+                : "Review selection before uploading"}>
               <p>
                 {plan.accepted.length} file{plan.accepted.length === 1 ? "" : "s"}{" "}
                 ready · {plan.rejected.length} skipped ·{" "}
@@ -282,14 +281,13 @@ export default function EvidenceUpload() {
                   </ul>
                 </details>
               )}
-            </div>
+            </Card>
           )}
 
           {progress && (
-            <div className="card" data-testid="upload-progress">
-              <h3>
-                {done ? "Upload complete" : paused ? "Upload paused" : "Uploading…"}
-              </h3>
+            <Card data-testid="upload-progress"
+              title={done ? "Upload complete"
+                : paused ? "Upload paused" : "Uploading…"}>
               <div className="progress-track">
                 <div className="progress-fill"
                   style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
@@ -314,12 +312,11 @@ export default function EvidenceUpload() {
                   }}>Discard remaining</button>
                 </>
               )}
-            </div>
+            </Card>
           )}
 
           {done && failed.length > 0 && (
-            <div className="card">
-              <h3>Upload summary</h3>
+            <Card title="Upload summary">
               <p>
                 Stored: <strong>{progress?.stored ?? 0}</strong> ·
                 Failed: <strong>{failed.length}</strong>
@@ -333,7 +330,7 @@ export default function EvidenceUpload() {
                 </ul>
               </details>
               <button onClick={retryFailed}>Retry failed files only</button>
-            </div>
+            </Card>
           )}
           {done && failed.length === 0 && progress && (
             <p className="ok">All {progress.stored} file{progress.stored === 1 ? "" : "s"} stored.</p>
@@ -378,7 +375,7 @@ export default function EvidenceUpload() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Card>
       )}
     </section>
   );

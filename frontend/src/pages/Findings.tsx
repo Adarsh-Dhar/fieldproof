@@ -8,6 +8,7 @@ import StatusBadge from "../components/StatusBadge";
 import Drawer from "../components/ui/Drawer";
 import Badge from "../components/ui/Badge";
 import PageHeader from "../components/ui/PageHeader";
+import Card from "../components/ui/Card";
 
 const DETERMINISTIC = new Set(["coverage", "timing", "methodology", "integrity"]);
 
@@ -84,7 +85,7 @@ export default function Findings() {
       <Selectors />
       {!runId && <p>Select an audit run.</p>}
       {runId && (
-        <div className="card">
+        <Card title="Findings">
           {err && <p className="error">{err}</p>}
           <div className="row">
             <label>Show
@@ -172,7 +173,7 @@ export default function Findings() {
             );
           })}
           {!shown.length && <p>No findings.</p>}
-        </div>
+        </Card>
       )}
       {selected && runId && (
         <FindingDrawer finding={selected}

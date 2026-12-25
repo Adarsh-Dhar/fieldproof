@@ -47,6 +47,12 @@ export function ProjectSelectionProvider({ children }: { children: ReactNode }) 
   // would overwrite an explicitly requested run.
   const runIdRef = useRef("");
   useEffect(() => { runIdRef.current = runId; }, [runId]);
+  // Tracks the active project synchronously so an in-flight
+  // projectRuns() response can tell whether it still belongs to the
+  // selection — a slow earlier request must never overwrite a newer
+  // project's runs.
+  const projectRef = useRef("");
+  useEffect(() => { projectRef.current = project; }, [project]);
 
   useEffect(() => {
     api.listProjects().then((ps) => {
@@ -83,6 +89,10 @@ export function ProjectSelectionProvider({ children }: { children: ReactNode }) 
     setRunsLoaded(false);
     setRunsProject("");
     api.projectRuns(project).then((rs) => {
+      // Stale response — the user already switched projects. Drop it
+      // entirely so runs/runsProject/runId keep describing the active
+      // project only.
+      if (projectRef.current !== project) return;
       setRuns(rs);
       setRunsLoaded(true);
       setRunsProject(project);
@@ -101,6 +111,7 @@ export function ProjectSelectionProvider({ children }: { children: ReactNode }) 
         setls("fp_run", "");
       }
     }).catch((e) => {
+      if (projectRef.current !== project) return;
       setRunsLoaded(true);
       if (e instanceof ApiError && e.status === 404) {
         setProject("");
@@ -121,9 +132,13 @@ export function ProjectSelectionProvider({ children }: { children: ReactNode }) 
   // default to the latest run of the project — but never over an
   // explicit selection made earlier in the same commit (deep links).
   useEffect(() => {
-    if (project && runsLoaded && runs.length && !runIdRef.current)
+    // runsProject must match too — otherwise the previous project's
+    // still-loaded list could auto-select a run that isn't the new
+    // project's latest.
+    if (project && runsLoaded && runsProject === project &&
+        runs.length && !runIdRef.current)
       chooseRun(runs[runs.length - 1].api_run_id);
-  }, [runs, runsLoaded, project]); // eslint-disable-line
+  }, [runs, runsLoaded, runsProject, project]); // eslint-disable-line
 
   const value: ProjectSelection = {
     projects, projectsLoaded, project, setProject,

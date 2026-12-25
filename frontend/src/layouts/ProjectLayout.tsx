@@ -20,7 +20,11 @@ export default function ProjectLayout() {
           runId, runs, runsLoaded, runsProject, chooseRun, loadError } =
     useSelection();
   const runParam = searchParams.get("run") ?? "";
+  // Keyed by project AND param: two projects can legitimately carry the
+  // same ?run= value while meaning different runs, so each project must
+  // validate the deep link against its own run list.
   const appliedRunParam = useRef("");
+  const appliedKey = `${projectId}:${runParam}`;
 
   useEffect(() => {
     if (projectId && project !== projectId) setProject(projectId);
@@ -37,8 +41,8 @@ export default function ProjectLayout() {
     // link would be judged against an empty list and stripped.
     if (!runsLoaded || runsProject !== projectId || project !== projectId)
       return;
-    if (appliedRunParam.current === runParam) return;
-    appliedRunParam.current = runParam;
+    if (appliedRunParam.current === appliedKey) return;
+    appliedRunParam.current = appliedKey;
     if (!runParam) {
       // The run param was explicitly cleared — drop the selection; the
       // context falls back to the latest valid run once available.
@@ -52,9 +56,10 @@ export default function ProjectLayout() {
       const next = new URLSearchParams(searchParams);
       next.delete("run");
       setSearchParams(next, { replace: true });
-      // The param is now gone — mark it applied so the resulting ""
-      // transition does not wipe the fallback selection below.
-      appliedRunParam.current = "";
+      // The param is now gone — mark the cleared state applied for this
+      // project so the resulting "" transition does not wipe the
+      // fallback selection below.
+      appliedRunParam.current = `${projectId}:`;
       // Fall back to the latest valid run (or none when the project has
       // no runs yet).
       const latest = runs.length ? runs[runs.length - 1].api_run_id : "";

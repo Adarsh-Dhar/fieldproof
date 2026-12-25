@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
-  MemoryRouter, Route, Routes, useLocation,
+  MemoryRouter, Route, Routes, useLocation, useNavigate,
 } from "react-router-dom";
 import { ProjectSelectionProvider } from "../context/ProjectSelectionContext";
 import { useSelection } from "../api/selection";
@@ -36,12 +36,20 @@ vi.mock("../api/client", async (importOriginal) => {
 function Probe() {
   const sel = useSelection();
   const loc = useLocation();
+  const nav = useNavigate();
   return (
     <div>
       <span data-testid="run">{sel.runId}</span>
+      <span data-testid="run-status">
+        {sel.runs.find((r) => r.api_run_id === sel.runId)?.status ?? ""}
+      </span>
       <span data-testid="search">{loc.search}</span>
       <span data-testid="pathname">{loc.pathname}</span>
       <span data-testid="runs-loaded">{String(sel.runsLoaded)}</span>
+      <button onClick={() =>
+        nav("/projects/p2/audit/findings?run=run-1")}>
+        goto p2 run-1
+      </button>
     </div>
   );
 }
@@ -115,5 +123,49 @@ describe("ProjectLayout run synchronisation", () => {
     // p2's own latest run is selected — never p1's run-1.
     await waitFor(() =>
       expect(screen.getByTestId("run").textContent).toBe("run-9"));
+  });
+
+  it("re-validates an identical ?run= value per project", async () => {
+    // Both projects expose a run literally named "run-1", but they are
+    // different runs (different run_id/status). A deep link applied on
+    // p1 must not be assumed valid when navigating to p2.
+    projectRuns.mockImplementation(async (p: string) =>
+      p === "p1"
+        ? [{ api_run_id: "run-1", run_id: "r1", status: "completed" }]
+        : [{ api_run_id: "run-1", run_id: "rx", status: "failed" },
+           { api_run_id: "run-9", run_id: "r9", status: "completed" }]);
+    renderAt("/projects/p1/audit/findings?run=run-1");
+    await waitFor(() =>
+      expect(screen.getByTestId("run-status").textContent).toBe("completed"));
+    await userEvent.click(screen.getByText("goto p2 run-1"));
+    await waitFor(() =>
+      expect(screen.getByTestId("pathname").textContent)
+        .toBe("/projects/p2/audit/findings"));
+    // p2's own "run-1" is selected — its status proves the run object is
+    // p2's, not a stale carry-over from p1.
+    await waitFor(() =>
+      expect(screen.getByTestId("run-status").textContent).toBe("failed"));
+    expect(screen.getByTestId("run").textContent).toBe("run-1");
+    expect(screen.getByTestId("search").textContent).toContain("run=run-1");
+  });
+
+  it("strips a ?run= that is invalid for the newly opened project", async () => {
+    projectRuns.mockImplementation(async (p: string) =>
+      p === "p1"
+        ? [{ api_run_id: "run-1", run_id: "r1", status: "completed" }]
+        : [{ api_run_id: "run-9", run_id: "r9", status: "completed" }]);
+    renderAt("/projects/p1/audit/findings?run=run-1");
+    await waitFor(() =>
+      expect(screen.getByTestId("run").textContent).toBe("run-1"));
+    await userEvent.click(screen.getByText("goto p2 run-1"));
+    await waitFor(() =>
+      expect(screen.getByTestId("pathname").textContent)
+        .toBe("/projects/p2/audit/findings"));
+    // "run-1" does not exist on p2: the param is stripped and p2's latest
+    // valid run is selected instead of keeping p1's stale selection.
+    await waitFor(() =>
+      expect(screen.getByTestId("run").textContent).toBe("run-9"));
+    await waitFor(() =>
+      expect(screen.getByTestId("search").textContent).not.toContain("run="));
   });
 });

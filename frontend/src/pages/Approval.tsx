@@ -4,6 +4,7 @@ import { api, ApiError, currentReviewerName,
 import { useSelection } from "../api/selection";
 import StatusBadge from "../components/StatusBadge";
 import PageHeader from "../components/ui/PageHeader";
+import Card from "../components/ui/Card";
 
 export default function Approval() {
   const { runId, Selectors } = useSelection();
@@ -57,7 +58,7 @@ export default function Approval() {
       <Selectors />
       {!runId && <p>Select an audit run.</p>}
       {runId && status && (
-        <div className="card">
+        <Card>
           {status.awaiting_approval ? (
             <>
               <p>The audit is paused at the human-review step.</p>
@@ -99,7 +100,7 @@ export default function Approval() {
             <p>Run is <StatusBadge value={status.finished ? "finished" : "running"} />
               {" "}— not currently awaiting approval.</p>
           )}
-        </div>
+        </Card>
       )}
     </section>
   );

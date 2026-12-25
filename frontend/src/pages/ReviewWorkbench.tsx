@@ -18,6 +18,7 @@ import EvidenceRequestForm from "../components/review/EvidenceRequestForm";
 import EvidenceRequestList from "../components/review/EvidenceRequestList";
 import RemediationProgressForm from "../components/review/RemediationProgressForm";
 import PageHeader from "../components/ui/PageHeader";
+import Card from "../components/ui/Card";
 
 function findingOf(item: QueueItem | null): Finding | null {
   if (!item) return null;
@@ -185,15 +186,15 @@ export default function ReviewWorkbench() {
       {runId && data && !loading && (
         <>
           {data.locked && (
-            <div className="card rd-banner rd-banner-blocked">
+            <Card className="rd-banner rd-banner-blocked">
               <strong>Locked:</strong> this audit has a final{" "}
               {data.approval?.decision} decision. Finding reviews are closed —
               start a re-audit to make further changes.
-            </div>
+            </Card>
           )}
 
           {/* A. Review summary */}
-          <div className="card">
+          <Card title="Review summary">
             <div className="map-counts">
               <span>awaiting review <strong>{summary.awaiting_review}</strong></span>
               <span>confirmed <strong>{summary.confirmed}</strong></span>
@@ -211,11 +212,10 @@ export default function ReviewWorkbench() {
                 <code>{data.evidence_manifest_sha256.slice(0, 16)}…</code>
               </p>
             )}
-          </div>
+          </Card>
 
           {!!data.claims_requiring_review?.length && (
-            <div className="card">
-              <h2>Claims requiring human review</h2>
+            <Card title="Claims requiring human review">
               <p className="hint">
                 AI adversarial review flagged these claims; AI challenge
                 results are preserved separately on the Claim review page.{" "}
@@ -236,12 +236,11 @@ export default function ReviewWorkbench() {
                 <p className="ok">Claim <code>{wantedClaim}</code> flagged
                   for human review.</p>
               )}
-            </div>
+            </Card>
           )}
 
           {/* B. Review queue */}
-          <div className="card">
-            <h2>Review queue ({filtered.length})</h2>
+          <Card title={`Review queue (${filtered.length})`}>
             <div className="row">
               <label>Severity
                 <select value={sevFilter}
@@ -348,14 +347,13 @@ export default function ReviewWorkbench() {
                 )}
               </div>
             </div>
-          </div>
+          </Card>
 
           {selected && selFinding && (
             <>
               {!data.locked && (
               /* D. Reviewer form */
-              <div className="card">
-                <h2>Record review decision — {selectedId}</h2>
+              <Card title={`Record review decision — ${selectedId}`}>
                 <p className="hint">
                   Latest decision:{" "}
                   <strong>{reviewStateLabel(selState)}</strong>
@@ -437,13 +435,12 @@ export default function ReviewWorkbench() {
                   {msg && <p className="ok">{msg}</p>}
                   <button type="submit">Submit review decision</button>
                 </form>
-              </div>
+              </Card>
               )}
 
               {/* E + F. Evidence requests — fulfilment stays available on
                   locked (approved/rejected) audits; only creation is closed. */}
-              <div className="card">
-                <h2>Evidence requests</h2>
+              <Card title="Evidence requests">
                 {data.locked && (
                   <p className="hint">
                     This audit is finalised: new review decisions and new
@@ -458,7 +455,7 @@ export default function ReviewWorkbench() {
                   <EvidenceRequestForm runId={runId!} findingId={selectedId}
                     onCreated={load} />
                 )}
-              </div>
+              </Card>
 
               {/* H. Remediation progress — human tracking of the proposed
                   action; never a manual resolution. */}
@@ -470,8 +467,7 @@ export default function ReviewWorkbench() {
           )}
 
           {/* G. Human review history */}
-          <div className="card">
-            <h2>Human review history ({reviewEvents.length} events)</h2>
+          <Card title={`Human review history (${reviewEvents.length} events)`}>
             <p className="hint">
               Append-only. The latest decision per finding is shown first;
               earlier decisions remain in the event history.
@@ -498,7 +494,7 @@ export default function ReviewWorkbench() {
             ))}
             {!reviewEvents.length && (
               <p className="hint">No human review events yet.</p>)}
-          </div>
+          </Card>
         </>
       )}
     </section>

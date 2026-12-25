@@ -64,8 +64,10 @@ function ProjectOverviewInner({ projectId }: { projectId: string }) {
   const latestCompleted = dp?.latest_completed_run ?? null;
   const pendingReviews = latestCompleted?.pending_reviews ?? 0;
   const openRequests = latestCompleted?.open_evidence_requests ?? 0;
-  const awaiting = (dash?.recent_runs ?? []).find(
-    (r) => r.project === id && r.status === "awaiting_approval");
+  // Per-project awaiting runs come from the dashboard's project entry —
+  // recent_runs is globally capped, so an older awaiting run could be
+  // missed there.
+  const awaiting = (dp?.awaiting_approval_runs ?? [])[0] ?? null;
   const pendingReaudit = dash?.pending_reaudit_projects?.find(
     (p) => p.project === id);
 

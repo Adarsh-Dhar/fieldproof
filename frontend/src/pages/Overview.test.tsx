@@ -1,7 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { within } from "@testing-library/react";
 import Overview from "./Overview";
 import type { DashboardData } from "../api/client";
 
@@ -71,10 +72,16 @@ vi.mock("../api/client", async (importOriginal) => {
   };
 });
 
+function LocProbe() {
+  const loc = useLocation();
+  return <span data-testid="loc">{loc.pathname}{loc.search}</span>;
+}
+
 function renderOverview() {
   return render(
     <MemoryRouter>
       <Overview />
+      <LocProbe />
     </MemoryRouter>);
 }
 
@@ -103,6 +110,21 @@ describe("Overview", () => {
     // Navigation happened inside MemoryRouter; assert no crash and the
     // dashboard still rendered.
     expect(screen.getByText("Test Wood")).toBeInTheDocument();
+  });
+
+  it("maps My Work metric keys to My Work filter names", async () => {
+    renderOverview();
+    await waitFor(() =>
+      expect(screen.getByText("Test Wood")).toBeInTheDocument());
+    // The "My work" card links use dashboard keys (awaiting_approval…)
+    // while /work expects its own filter names (approvals…).
+    const myWork = screen.getByRole("heading", { name: "My work" })
+      .closest("section")!;
+    await userEvent.click(within(myWork).getByRole("button",
+      { name: "Open Awaiting approval: 1" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("loc").textContent)
+        .toBe("/work?filter=approvals"));
   });
 
   it("shows the empty state hint when the dashboard is empty", async () => {

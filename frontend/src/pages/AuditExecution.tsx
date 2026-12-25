@@ -6,6 +6,7 @@ import { useSelection } from "../api/selection";
 import AgentProgress from "../components/AgentProgress";
 import StatusBadge from "../components/StatusBadge";
 import PageHeader from "../components/ui/PageHeader";
+import Card from "../components/ui/Card";
 import { auditBlocked, startDisabled, startErrorMessage,
          warningsNeedAck } from "./auditGate";
 
@@ -119,7 +120,7 @@ export default function AuditExecution() {
     <section>
       <PageHeader title="Audit execution" />
       <Selectors />
-      <div className="card">
+      <Card title="Start a new audit">
         {project && readiness && (
           <p className="hint" style={{ marginTop: 0 }}>
             Evidence readiness:{" "}
@@ -155,10 +156,9 @@ export default function AuditExecution() {
           Start audit
         </button>
         {err && <p className="error">{err}</p>}
-      </div>
+      </Card>
       {status && (
-        <div className="card">
-          <h2>Run <code>{status.run_id}</code></h2>
+        <Card title={<>Run <code>{status.run_id}</code></>}>
           {!status.finished && !status.error && !status.awaiting_approval && (
             <p className="running-banner">
               <span className="spinner" />
@@ -192,7 +192,7 @@ export default function AuditExecution() {
           {status.approval && status.approval.decision && (
             <p>Decision: <StatusBadge value={status.approval.decision} /></p>
           )}
-        </div>
+        </Card>
       )}
     </section>
   );

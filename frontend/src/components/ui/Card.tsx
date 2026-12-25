@@ -1,12 +1,12 @@
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 
 export default function Card({ title, actions, children, className = "",
-                                padded = true }: {
+                                padded = true, ...rest }: {
   title?: ReactNode; actions?: ReactNode; children: ReactNode;
   className?: string; padded?: boolean;
-}) {
+} & Omit<HTMLAttributes<HTMLElement>, "title">) {
   return (
-    <section className={`ui-card ${className}`}>
+    <section className={`ui-card ${className}`} {...rest}>
       {(title || actions) && (
         <header className="ui-card-head">
           <h2 className="ui-card-title">{title}</h2>

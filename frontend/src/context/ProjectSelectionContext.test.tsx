@@ -37,6 +37,7 @@ function Probe() {
       <span data-testid="compat-project">{compat.project}</span>
       <span data-testid="runs">{sel.runs.length}</span>
       <span data-testid="runs-loaded">{String(sel.runsLoaded)}</span>
+      <span data-testid="runs-project">{sel.runsProject}</span>
       <button onClick={() => sel.setProject("p2")}>pick p2</button>
       <button onClick={() => sel.chooseRun("run-9")}>pick run-9</button>
     </div>
@@ -121,6 +122,47 @@ describe("ProjectSelectionProvider", () => {
     await waitFor(() =>
       expect(screen.getByTestId("run").textContent).toBe("run-1"));
     expect(store.get("fp_run")).toBe("run-1");
+  });
+
+  it("ignores an out-of-order projectRuns response from a previous project",
+     async () => {
+    store.set("fp_project", "p1");
+    const resolvers = new Map<string, (v: any[]) => void>();
+    projectRuns.mockImplementation(
+      (p: string) => new Promise<any[]>((res) => resolvers.set(p, res)));
+    renderProvider();
+    await waitFor(() =>
+      expect(projectRuns).toHaveBeenCalledWith("p1"));
+    await userEvent.click(screen.getByText("pick p2"));
+    await waitFor(() =>
+      expect(projectRuns).toHaveBeenCalledWith("p2"));
+    // p2 resolves first, then the stale p1 response lands late — it must
+    // not overwrite p2's runs or re-select p1's run.
+    resolvers.get("p2")!([{ api_run_id: "run-9", run_id: "r9",
+                            status: "completed" }]);
+    await waitFor(() =>
+      expect(screen.getByTestId("run").textContent).toBe("run-9"));
+    resolvers.get("p1")!([{ api_run_id: "run-1", run_id: "r1",
+                            status: "completed" }]);
+    await waitFor(() =>
+      expect(screen.getByTestId("runs-project").textContent).toBe("p2"));
+    expect(screen.getByTestId("run").textContent).toBe("run-9");
+    expect(screen.getByTestId("runs").textContent).toBe("1");
+  });
+
+  it("restores the persisted project and run after a refresh", async () => {
+    // Simulates a browser reload: localStorage still holds the last
+    // selection and the provider must revalidate both against the backend.
+    store.set("fp_project", "p2");
+    store.set("fp_run", "run-9");
+    renderProvider();
+    await waitFor(() =>
+      expect(screen.getByTestId("project").textContent).toBe("p2"));
+    await waitFor(() =>
+      expect(screen.getByTestId("run").textContent).toBe("run-9"));
+    expect(projectRuns).toHaveBeenCalledWith("p2");
+    expect(store.get("fp_project")).toBe("p2");
+    expect(store.get("fp_run")).toBe("run-9");
   });
 
   it("chooseRun persists the selection", async () => {

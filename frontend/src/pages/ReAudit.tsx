@@ -5,6 +5,7 @@ import { useSelection } from "../api/selection";
 import { auditBlocked, startDisabled, startErrorMessage,
          warningsNeedAck } from "./auditGate";
 import PageHeader from "../components/ui/PageHeader";
+import Card from "../components/ui/Card";
 
 export default function ReAudit() {
   const { project, runId, runs, chooseRun, Selectors } = useSelection();
@@ -92,7 +93,7 @@ export default function ReAudit() {
     <section>
       <PageHeader title="Re-audit" />
       <Selectors />
-      <div className="card">
+      <Card title="Re-audit">
         <p>Re-audit re-ingests the project's current evidence files and compares
           findings against the previous decided run. Upload corrected evidence
           first (Evidence upload page), then start the re-audit.</p>
@@ -127,7 +128,7 @@ export default function ReAudit() {
           {busy ? "Starting…" : "Start re-audit"}
         </button>
         {err && <p className="error">{err}</p>}
-      </div>
+      </Card>
     </section>
   );
 }

@@ -5,6 +5,7 @@ import { useSelection } from "../api/selection";
 import EvidenceReference from "../components/EvidenceReference";
 import StatusBadge from "../components/StatusBadge";
 import PageHeader from "../components/ui/PageHeader";
+import Card from "../components/ui/Card";
 
 export default function ClaimReview() {
   const { runId, Selectors } = useSelection();
@@ -34,7 +35,7 @@ export default function ClaimReview() {
       <Selectors />
       {!runId && <p>Select an audit run.</p>}
       {runId && (
-        <div className="card">
+        <Card title="Claims">
           {err && <p className="error">{err}</p>}
           {verdictFilter && (
             <p className="hint">
@@ -79,11 +80,10 @@ export default function ClaimReview() {
             <p>{verdictFilter
               ? "No claims with this verdict in the selected run."
               : "No claims extracted — the audit is incomplete, not a pass."}</p>)}
-        </div>
+        </Card>
       )}
       {ch && (ch.challenges.length > 0 || Object.keys(ch.review_status).length > 0) && (
-        <div className="card">
-          <h2>Adversarial review</h2>
+        <Card title="Adversarial review">
           {Object.entries(ch.review_status).map(([cid, s]) => (
             <p key={cid}><strong>{cid}</strong> review: <StatusBadge value={s} /></p>
           ))}
@@ -99,7 +99,7 @@ export default function ClaimReview() {
               </div>
             </div>
           ))}
-        </div>
+        </Card>
       )}
     </section>
   );
