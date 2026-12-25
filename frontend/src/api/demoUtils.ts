@@ -16,6 +16,9 @@ export interface DemoSession {
   /** Manifest hash the readiness check ran against; a changed manifest
    *  invalidates the readiness step. */
   readinessManifestSha256?: string;
+  /** Manifest hash recorded when readiness was re-checked after the
+   *  correction pack was applied. */
+  correctedReadinessManifestSha256?: string;
   /** Latest audit run observed for the demo project. */
   latestRunId?: string;
 }
@@ -33,43 +36,75 @@ export interface DemoStep {
 
 export const DEMO_STEPS: DemoStep[] = [
   {
-    id: "create", title: "Create synthetic project",
-    description: "A separate synthetic project was provisioned; real projects " +
-      "and evidence are untouched.",
+    id: "create",
+    title: "Create synthetic project",
+    description: "Provision an isolated synthetic project.",
     route: "", viewMarksComplete: false,
   },
   {
-    id: "readiness", title: "Inspect evidence readiness",
-    description: "Check reports, CSVs, coordinates and GeoJSON before auditing.",
+    id: "readiness",
+    title: "Inspect evidence readiness",
+    description: "Check files, metadata, CSVs and GeoJSON.",
     route: "/readiness", viewMarksComplete: true,
   },
   {
-    id: "audit", title: "Run the audit",
-    description: "Offline mode uses scripted model responses and is not " +
-      "representative of live AI judgement; live mode uses Gemini and its " +
-      "configured API quota.",
-    route: "/audit", viewMarksComplete: true,
+    id: "audit",
+    title: "Run the initial audit",
+    description: "Execute the first audit against the submitted evidence.",
+    route: "/audit", viewMarksComplete: false,
   },
   {
-    id: "results", title: "Review findings and claims",
-    description: "Inspect detected defects and AI verdicts.",
-    route: "/findings", viewMarksComplete: true,
+    id: "results",
+    title: "Review initial findings",
+    description: "Inspect the generated findings and claim assessments.",
+    route: "/findings", viewMarksComplete: false,
   },
   {
-    id: "explore", title: "Explore geographic evidence",
-    description: "Boundaries, routes, tracks, habitats and observations; " +
-      "traceability links findings back to source files.",
+    id: "explore",
+    title: "Explore geographic evidence",
+    description: "Review map layers, tracks and observations.",
     route: "/map", viewMarksComplete: true,
   },
   {
-    id: "review", title: "Review and approve",
-    description: "Human review workbench and approval workflow.",
-    route: "/workbench", viewMarksComplete: true,
+    id: "trace",
+    title: "Trace evidence provenance",
+    description: "Follow findings and claims back to their source records.",
+    route: "/trace", viewMarksComplete: true,
   },
   {
-    id: "report", title: "Generate the final report",
-    description: "PDF provenance, findings and unresolved issues; compare " +
-      "against earlier runs.",
+    id: "review",
+    title: "Perform human review",
+    description: "Record a genuine finding review or audit decision.",
+    route: "/workbench", viewMarksComplete: false,
+  },
+  {
+    id: "correct",
+    title: "Correct the synthetic evidence",
+    description: "Apply the corrected evidence pack to the flawed demo.",
+    route: "", viewMarksComplete: false,
+  },
+  {
+    id: "corrected_readiness",
+    title: "Re-check corrected evidence",
+    description: "Run readiness against the new evidence manifest.",
+    route: "/readiness", viewMarksComplete: false,
+  },
+  {
+    id: "reaudit",
+    title: "Run the re-audit",
+    description: "Re-ingest the corrected evidence and create a new run.",
+    route: "/reaudit", viewMarksComplete: false,
+  },
+  {
+    id: "compare",
+    title: "Compare both audits",
+    description: "Review resolved, persistent and newly detected issues.",
+    route: "/compare", viewMarksComplete: false,
+  },
+  {
+    id: "report",
+    title: "Open the final report",
+    description: "Inspect and export the final audit report.",
     route: "/report", viewMarksComplete: true,
   },
 ];
@@ -94,6 +129,9 @@ export function loadDemoSession(storage: Storage = localStorage): DemoSession | 
       readinessManifestSha256:
         typeof s.readinessManifestSha256 === "string"
           ? s.readinessManifestSha256 : undefined,
+      correctedReadinessManifestSha256:
+        typeof s.correctedReadinessManifestSha256 === "string"
+          ? s.correctedReadinessManifestSha256 : undefined,
       latestRunId: typeof s.latestRunId === "string" ? s.latestRunId : undefined,
     };
   } catch {
@@ -136,6 +174,14 @@ export interface DemoProgressContext {
   latestRunStatus?: string;
   /** A human review event, disposition or approval exists for the run. */
   hasReviewActivity?: boolean;
+  /** The corrected evidence pack has been applied to the demo project. */
+  correctionApplied?: boolean;
+  /** Timestamp recorded when the correction was applied. */
+  correctedAt?: string;
+  /** A run created after the correction finished or awaits approval. */
+  hasPostCorrectionRun?: boolean;
+  /** The latest run has a structured re-audit comparison. */
+  hasComparison?: boolean;
 }
 
 function hasStep(session: DemoSession, id: string): boolean {
@@ -163,10 +209,27 @@ export function isStepComplete(stepId: string, session: DemoSession | null,
       return ctx.latestRunStatus === "finished" ||
         ctx.latestRunStatus === "awaiting_approval";
     case "explore":
+    case "trace":
     case "report":
       return hasStep(session, stepId);
     case "review":
-      return !!ctx.hasReviewActivity || hasStep(session, stepId);
+      // Only genuine backend review activity completes this step —
+      // opening the workbench page must not.
+      return !!ctx.hasReviewActivity;
+    case "correct":
+      // Non-flawed scenarios have no correction step to perform.
+      return session.scenario !== "flawed" || !!ctx.correctionApplied;
+    case "corrected_readiness":
+      return session.scenario !== "flawed" ||
+        (!!ctx.correctionApplied &&
+         !!session.correctedReadinessManifestSha256 &&
+         !!ctx.manifestSha256 &&
+         session.correctedReadinessManifestSha256 ===
+           ctx.manifestSha256);
+    case "reaudit":
+      return session.scenario !== "flawed" || !!ctx.hasPostCorrectionRun;
+    case "compare":
+      return session.scenario !== "flawed" || !!ctx.hasComparison;
     default:
       return hasStep(session, stepId);
   }

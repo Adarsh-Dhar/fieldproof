@@ -12,9 +12,11 @@ export default function Findings() {
   const [searchParams] = useSearchParams();
   const wantedRun = searchParams.get("run") ?? "";
   const wantedFinding = searchParams.get("finding") ?? "";
+  const wantedSeverity = searchParams.get("severity") ?? "";
   const [findings, setFindings] = useState<Finding[]>([]);
   const [actions, setActions] = useState<ActionItem[]>([]);
   const [filter, setFilter] = useState("all");
+  const [severity, setSeverity] = useState("");
   const [err, setErr] = useState("");
   const [highlight, setHighlight] = useState("");
   const runParamApplied = useRef("");
@@ -28,6 +30,12 @@ export default function Findings() {
       chooseRun(wantedRun);
     }
   }, [wantedRun, chooseRun]);
+
+  // Deep link from the dashboard severity overview: ?severity=critical
+  // pre-selects the corresponding severity filter.
+  useEffect(() => {
+    if (wantedSeverity) setSeverity(wantedSeverity);
+  }, [wantedSeverity]);
 
   useEffect(() => {
     setFindings([]); setActions([]); setErr(""); setHighlight("");
@@ -52,10 +60,14 @@ export default function Findings() {
   }, [findings, wantedFinding, runId]);
 
   const actionFor = (fid: string) => actions.find((a) => a.finding_id === fid);
-  const shown = findings.filter((f) =>
-    filter === "all" ? true
-    : filter === "deterministic" ? DETERMINISTIC.has(f.node)
-    : !DETERMINISTIC.has(f.node));
+  const shown = findings.filter((f) => {
+    if (severity && f.severity !== severity) return false;
+    return filter === "all" ? true
+      : filter === "deterministic" ? DETERMINISTIC.has(f.node)
+      : !DETERMINISTIC.has(f.node);
+  });
+  const severities = [...new Set(findings.map((f) => f.severity))]
+    .sort();
 
   return (
     <section>
@@ -71,6 +83,15 @@ export default function Findings() {
                 <option value="all">all ({findings.length})</option>
                 <option value="deterministic">deterministic checks</option>
                 <option value="agent">agent-generated</option>
+              </select>
+            </label>
+            <label>Severity
+              <select value={severity}
+                      onChange={(e) => setSeverity(e.target.value)}>
+                <option value="">all severities</option>
+                {severities.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
               </select>
             </label>
           </div>

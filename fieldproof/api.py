@@ -47,8 +47,8 @@ from starlette.responses import JSONResponse
 from . import cli, config, store
 from .ingest import project_dir
 from .readiness import inspect_project
-from .schemas import (EvidenceRequestFulfilIn, EvidenceRequestIn,
-                      FindingReviewIn)
+from .schemas import (ActionStatusIn, EvidenceRequestFulfilIn,
+                      EvidenceRequestIn, FindingReviewIn)
 
 API_KEY = config.API_KEY
 CORS_ORIGINS = [o.strip() for o in os.getenv(
@@ -551,6 +551,23 @@ def create_demo_project(body: DemoProjectIn):
         raise HTTPException(422, str(e))
 
 
+@app.post("/demo/projects/{project}/correct")
+def correct_demo_project(project: str):
+    """Apply the corrected evidence pack to a flawed synthetic demo.
+
+    Restricted to projects carrying the server-managed demo markers and
+    synthetic classification; real projects and other scenarios are
+    rejected. Replaces only the generated evidence files — project.json
+    and unrelated uploads are untouched.
+    """
+    _project_dir_or_404(project)
+    from demo import provision
+    try:
+        return provision.apply_correction_pack(project)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
 @app.get("/projects/{project}")
 def project_meta(project: str):
     d = _project_dir_or_404(project)
@@ -580,11 +597,29 @@ def update_project(project: str, p: ProjectIn):
     if not meta_path.is_file():
         raise HTTPException(404, "project.json missing")
     before = json.loads(meta_path.read_text())
-    meta = {"name": p.name, "lat": p.lat, "lon": p.lon,
-            "jurisdiction": p.jurisdiction, "survey_type": p.survey_type,
-            "timezone": p.timezone, "as_of": p.as_of or "",
-            "required_seasons": p.required_seasons,
-            "data_classification": p.data_classification}
+    if not isinstance(before, dict):
+        before = {}
+    # Start with existing metadata so server-managed fields survive edits.
+    meta = dict(before)
+    # Update only fields the project editor is permitted to change.
+    meta.update({
+        "name": p.name,
+        "lat": p.lat,
+        "lon": p.lon,
+        "jurisdiction": p.jurisdiction,
+        "survey_type": p.survey_type,
+        "timezone": p.timezone,
+        "as_of": p.as_of or "",
+        "required_seasons": p.required_seasons,
+        "data_classification": p.data_classification,
+    })
+    # Demo identity and synthetic classification are server-managed.
+    if before.get("fieldproof_demo") is True:
+        for key, value in before.items():
+            if key == "fieldproof_demo" or key.startswith("demo_"):
+                meta[key] = value
+        meta["fieldproof_demo"] = True
+        meta["data_classification"] = "synthetic"
     meta_path.write_text(json.dumps(meta, indent=2))
     store.put(f"fileops:{project}", "file_audit", uuid.uuid4().hex,
               {"action": "update_metadata", "before": before, "after": meta,
@@ -625,8 +660,17 @@ def _run_entry(api_id: str, internal: str | None, rec: dict | None) -> dict:
             status = "awaiting_approval"
         else:
             status = "running"
+    created_at = (rec or {}).get("created_at")
+    if created_at is None and internal:
+        # Internal runs never started through the API have no job record;
+        # fall back to the stored runtime start time.
+        try:
+            created_at = (store.get(internal, "meta", "runtime")
+                          or {}).get("started_at")
+        except Exception:
+            created_at = None
     return {"api_run_id": api_id, "run_id": internal or "",
-            "status": status}
+            "status": status, "created_at": created_at}
 
 
 @app.get("/projects/{project}/runs")
@@ -648,8 +692,14 @@ def project_runs(project: str):
     for internal in internals:
         aid = by_internal.get(internal)
         if aid is None:
+            created_at = None
+            try:
+                created_at = (store.get(internal, "meta", "runtime")
+                              or {}).get("started_at")
+            except Exception:
+                pass
             out.append({"api_run_id": internal, "run_id": internal,
-                        "status": "finished"})
+                        "status": "finished", "created_at": created_at})
             continue
         seen.add(aid)
         out.append(_run_entry(aid, internal, jobs[aid]))
@@ -735,14 +785,16 @@ def _finish_job(api_id: str, job: dict, project: str):
         _persist(api_id, "finished")
 
 
-def _require_auditable(project: str,
-                       acknowledge_warnings: bool = False) -> dict:
+def _require_auditable(
+    project: str,
+    acknowledged_manifest_sha256: str | None = None,
+) -> dict:
     """Server-side readiness gate.
 
-    Technical blockers always refuse audit start. A project with warnings
-    additionally requires explicit acknowledgement so the decision is
-    auditable, not just a UI checkbox. Returns the readiness payload so the
-    caller can record the manifest hash it approved.
+    Technical blockers always refuse audit start. A warning acknowledgement
+    is valid only for the exact current evidence manifest — a previous
+    acknowledgement cannot authorise changed evidence. Returns the
+    readiness payload so the caller can record the manifest hash approved.
     """
     readiness = inspect_project(project)
     if readiness["status"] == "blocked":
@@ -750,31 +802,53 @@ def _require_auditable(project: str,
             "code": "READINESS_BLOCKED",
             "message": "Project evidence has technical blockers.",
             "readiness": readiness})
-    if readiness["status"] == "ready_with_warnings" \
-            and not acknowledge_warnings:
-        raise HTTPException(409, detail={
-            "code": "READINESS_ACK_REQUIRED",
-            "message": "Project evidence has readiness warnings that must "
-                       "be acknowledged before starting an audit.",
-            "readiness": readiness})
+    if readiness["status"] == "ready_with_warnings":
+        current_hash = readiness["manifest_sha256"]
+        if (not acknowledged_manifest_sha256
+                or acknowledged_manifest_sha256 != current_hash):
+            raise HTTPException(409, detail={
+                "code": "READINESS_ACK_REQUIRED",
+                "reason": ("manifest_changed"
+                           if acknowledged_manifest_sha256
+                           else "acknowledgement_required"),
+                "message": "Project evidence has readiness warnings that "
+                           "must be acknowledged against the current "
+                           "evidence manifest before starting an audit.",
+                "readiness": readiness})
     return readiness
 
 
-def _start_audit(project: str, offline: bool, model=None,
-                 acknowledge_warnings: bool = False) -> str:
-    readiness = _require_auditable(project, acknowledge_warnings)
+def _start_audit(
+    project: str,
+    offline: bool,
+    model=None,
+    acknowledged_manifest_sha256: str | None = None,
+) -> str:
+    readiness = _require_auditable(
+        project,
+        acknowledged_manifest_sha256,
+    )
+    warnings_acknowledged = (
+        readiness["status"] == "ready_with_warnings"
+    )
     api_id = uuid.uuid4().hex[:8]
     job = {"project": project, "internal": None, "done": threading.Event(),
            "result": None, "error": None, "approval_wait": threading.Event(),
            "reply": None, "model": model, "offline": offline, "pause": None,
            "approval_message": None, "readiness": readiness,
-           "acknowledge_warnings": acknowledge_warnings}
+           "acknowledge_warnings": warnings_acknowledged,
+           "acknowledged_manifest_sha256": (
+               acknowledged_manifest_sha256
+               if warnings_acknowledged else None)}
     with _JOBS_LOCK:
         _JOBS[api_id] = job
     _persist(api_id, "starting",
              readiness_status=readiness["status"],
              readiness_manifest_sha256=readiness["manifest_sha256"],
-             warnings_acknowledged=acknowledge_warnings)
+             warnings_acknowledged=warnings_acknowledged,
+             acknowledged_manifest_sha256=(
+                 acknowledged_manifest_sha256
+                 if warnings_acknowledged else None))
 
     def work():
         try:
@@ -883,7 +957,7 @@ def _recover_jobs() -> None:
 
 @app.post("/projects/{project}/runs")
 def start_run(project: str, offline: bool = False,
-              acknowledge_warnings: bool = False):
+              acknowledged_manifest_sha256: str | None = None):
     _project_dir_or_404(project)
     with _JOBS_LOCK:
         for j in _JOBS.values():
@@ -893,8 +967,9 @@ def start_run(project: str, offline: bool = False,
                     "message": f"An audit for {project!r} is already running "
                                "or awaiting approval. Wait for it to finish "
                                "instead of starting another."})
-    return {"run_id": _start_audit(project, offline,
-                                   acknowledge_warnings=acknowledge_warnings)}
+    return {"run_id": _start_audit(
+        project, offline,
+        acknowledged_manifest_sha256=acknowledged_manifest_sha256)}
 
 
 @app.get("/runs/{run_id}")
@@ -974,7 +1049,81 @@ def run_claims(run_id: str):
 
 @app.get("/runs/{run_id}/actions")
 def run_actions(run_id: str):
-    return list(store.all_(_resolve(run_id), "action").values())
+    """Remediation actions plus the latest HUMAN progress record.
+
+    `status` remains the AI proposal (always 'proposed' for generated
+    actions); `tracking_status` is the reviewer-recorded progress
+    (proposed / in_progress / awaiting_reaudit). Only a re-audit
+    comparison can resolve a finding — there is no manual 'verified'.
+    """
+    run = _resolve(run_id)
+    actions = store.all_(run, "action")
+    tracking = store.all_(run, "action_status_latest")
+    return [
+        {
+            **action,
+            "tracking_status": (
+                tracking.get(finding_id) or {}
+            ).get("status", "proposed"),
+            "tracking_reviewer": (
+                tracking.get(finding_id) or {}
+            ).get("reviewer"),
+            "tracking_note": (
+                tracking.get(finding_id) or {}
+            ).get("note"),
+        }
+        for finding_id, action in actions.items()
+    ]
+
+
+@app.post("/runs/{run_id}/actions/{finding_id}/status")
+def update_action_status(run_id: str, finding_id: str,
+                         body: ActionStatusIn):
+    """Record human remediation progress for an action (append-only).
+
+    The original AI action is never modified; each update appends an
+    'action_status_event' and refreshes 'action_status_latest'. Requires
+    explicit acknowledgement and resolvable evidence IDs.
+    """
+    run = _resolve(run_id)
+    action = store.get(run, "action", finding_id)
+    if action is None:
+        raise HTTPException(404, "remediation action not found")
+    if not body.acknowledge:
+        raise HTTPException(
+            400,
+            "remediation progress acknowledgement is required")
+    project = _project_folder(run)
+    previous = store.previous_run(project, run) if project else None
+    bad = _evidence_ok(run, previous, body.evidence_ids)
+    if bad:
+        raise HTTPException(
+            400,
+            f"evidence IDs do not resolve: {', '.join(bad)}")
+    now = _utcnow()
+    event = {
+        "event_id": uuid.uuid4().hex,
+        "finding_id": finding_id,
+        "run_id": run,
+        "status": body.status,
+        "reviewer": body.reviewer,
+        "note": body.note,
+        "evidence_ids": list(body.evidence_ids),
+        "timestamp": now,
+        "evidence_manifest_sha256": _manifest_sha(run),
+    }
+    store.put(run, "action_status_event", event["event_id"], event)
+    store.put(run, "action_status_latest", finding_id, {
+        "finding_id": finding_id,
+        "run_id": run,
+        "status": body.status,
+        "reviewer": body.reviewer,
+        "note": body.note,
+        "evidence_ids": list(body.evidence_ids),
+        "timestamp": now,
+        "event_id": event["event_id"],
+    })
+    return {"event": event}
 
 
 @app.get("/runs/{run_id}/challenges")
@@ -1040,7 +1189,7 @@ def submit_approval(run_id: str, body: ApprovalIn):
 
 @app.post("/runs/{run_id}/reaudit")
 def reaudit(run_id: str, offline: bool = False,
-            acknowledge_warnings: bool = False):
+            acknowledged_manifest_sha256: str | None = None):
     job = _JOBS.get(run_id)
     if job:
         project = job["project"]
@@ -1053,8 +1202,9 @@ def reaudit(run_id: str, offline: bool = False,
                        or {}).get("folder")
     if not project:
         raise HTTPException(404, "project not found")
-    return {"run_id": _start_audit(project, offline,
-                                   acknowledge_warnings=acknowledge_warnings)}
+    return {"run_id": _start_audit(
+        project, offline,
+        acknowledged_manifest_sha256=acknowledged_manifest_sha256)}
 
 
 @app.get("/runs/{run_id}/compare")

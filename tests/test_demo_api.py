@@ -135,3 +135,87 @@ def test_demo_project_visible_on_dashboard(client):
     by_id = {p["id"]: p for p in d["projects"]}
     assert by_id[r["project"]]["is_demo"] is True
     assert d["summary"]["demo_projects"] == 1
+
+
+def test_corrected_scenario_can_be_provisioned(client):
+    r = client.post("/demo/projects", json={"scenario": "corrected"})
+    assert r.status_code == 200
+    project = r.json()["project"]
+    meta = client.get(f"/projects/{project}").json()
+    assert meta["fieldproof_demo"] is True
+    assert meta["data_classification"] == "synthetic"
+    assert meta["demo_scenario"] == "corrected"
+    assert meta["demo_correction_applied"] is True
+    assert meta["demo_source_scenario"] == "flawed"
+
+
+def test_flawed_demo_can_be_corrected(client):
+    created = client.post(
+        "/demo/projects", json={"scenario": "flawed"}).json()
+    project = created["project"]
+    folder = config.PROJECTS / project
+    before = client.get(
+        f"/projects/{project}/readiness").json()["manifest_sha256"]
+    r = client.post(f"/demo/projects/{project}/correct")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["correction_applied"] is True
+    assert body["manifest_sha256"] != before
+    meta = client.get(f"/projects/{project}").json()
+    assert meta["fieldproof_demo"] is True
+    assert meta["data_classification"] == "synthetic"
+    assert meta["demo_scenario"] == "corrected"
+    observations = (folder / "observations.csv").read_text()
+    report = (folder / "report.md").read_text()
+    assert "SV-99" not in observations
+    assert "No bats are present anywhere" not in report
+
+
+def test_correction_rejects_non_demo_and_non_flawed(client):
+    # A regular project can never use the correction endpoint.
+    client.post("/projects", json={"name": "real1", "lat": 52.0,
+                                   "lon": -1.5})
+    r = client.post("/demo/projects/real1/correct")
+    assert r.status_code == 422
+    # A clean demo is synthetic but was never flawed — no correction.
+    clean = client.post(
+        "/demo/projects", json={"scenario": "clean"}).json()["project"]
+    r = client.post(f"/demo/projects/{clean}/correct")
+    assert r.status_code == 422
+    # Unknown project → 404.
+    assert client.post("/demo/projects/nope/correct").status_code == 404
+
+
+def test_correction_twice_is_rejected(client):
+    project = client.post(
+        "/demo/projects", json={"scenario": "flawed"}).json()["project"]
+    assert client.post(
+        f"/demo/projects/{project}/correct").status_code == 200
+    r = client.post(f"/demo/projects/{project}/correct")
+    assert r.status_code == 422
+
+
+def test_correction_preserves_project_json_and_extra_files(client):
+    project = client.post(
+        "/demo/projects", json={"scenario": "flawed"}).json()["project"]
+    folder = config.PROJECTS / project
+    meta_before = json.loads((folder / "project.json").read_text())
+    # A user-uploaded file unrelated to the correction allowlist.
+    (folder / "notes.txt").write_text("reviewer note")
+    r = client.post(f"/demo/projects/{project}/correct")
+    assert r.status_code == 200
+    meta_after = json.loads((folder / "project.json").read_text())
+    # project.json itself is not rewritten by the file replacement, though
+    # the endpoint updates the demo markers on it.
+    assert meta_after["name"] == meta_before["name"]
+    assert meta_after["lat"] == meta_before["lat"]
+    assert (folder / "notes.txt").read_text() == "reviewer note"
+    assert meta_after["data_classification"] == "synthetic"
+
+
+def test_correction_never_touches_packaged_fixtures(client):
+    before = tree_hashes(PACKAGED / "flawed")
+    project = client.post(
+        "/demo/projects", json={"scenario": "flawed"}).json()["project"]
+    client.post(f"/demo/projects/{project}/correct")
+    assert tree_hashes(PACKAGED / "flawed") == before

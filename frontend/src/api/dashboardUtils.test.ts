@@ -36,9 +36,19 @@ function data(over: Partial<DashboardData> = {}): DashboardData {
       latest_findings: 3, pending_reviews: 0,
       open_evidence_requests: 0,
       severity_counts: { critical: 1, high: 1, medium: 1, low: 0 },
+      claim_verdict_counts: {
+        supported: 0, partly_supported: 0, not_supported: 0,
+        contradicted: 0, cannot_assess: 0,
+      },
+      remediation_counts: {
+        total: 0, proposed: 0, in_progress: 0, awaiting_reaudit: 0,
+      },
+      pending_reaudits: 0,
     },
     projects: [project()],
     recent_runs: [run()],
+    latest_approved_report: null,
+    pending_reaudit_projects: [],
     ...over,
   };
 }
@@ -104,11 +114,12 @@ describe("dashboard data", () => {
     expect(isEmptyDashboard(data())).toBe(false);
   });
 
-  it("builds the six metric cards in order", () => {
+  it("builds the seven metric cards in order", () => {
     const cards = metricCards(data());
     expect(cards.map((c) => c.key)).toEqual([
       "projects", "completed_audits", "awaiting_approval",
       "latest_findings", "pending_reviews", "open_evidence_requests",
+      "pending_reaudits",
     ]);
     expect(cards[0].value).toBe(1);
     expect(metricCards(null)).toEqual([]);

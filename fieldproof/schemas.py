@@ -236,6 +236,40 @@ class EvidenceRequestIn(BaseModel):
         return v
 
 
+class ActionStatusIn(BaseModel):
+    """A human reviewer's record of remediation progress on an action.
+
+    This is append-only tracking — it never marks the AI-proposed action
+    itself complete. Only a re-audit comparison can resolve a finding.
+    """
+    status: Literal["in_progress", "awaiting_reaudit"]
+    reviewer: str = Field(min_length=1, max_length=200)
+    note: str = Field(min_length=10, max_length=4000)
+    evidence_ids: list[str] = Field(default_factory=list, max_length=50)
+    acknowledge: bool = False
+
+    @field_validator("reviewer", "note")
+    @classmethod
+    def _strip_action_text(cls, value):
+        return value.strip()
+
+    @field_validator("reviewer", "note")
+    @classmethod
+    def _action_text_required(cls, value):
+        if not value:
+            raise ValueError("value must not be blank")
+        return value
+
+    @field_validator("evidence_ids")
+    @classmethod
+    def _clean_action_evidence(cls, value):
+        return [
+            item.strip()
+            for item in value
+            if isinstance(item, str) and item.strip()
+        ]
+
+
 class EvidenceRequestFulfilIn(BaseModel):
     """Fulfil an open evidence request with evidence from a later run."""
     submission_run_id: str = Field(min_length=1, max_length=200)

@@ -156,3 +156,28 @@ def test_update_project_metadata(client):
     audits = api.store.all_("fileops:p1", "file_audit")
     upd = [v for v in audits.values() if v["action"] == "update_metadata"]
     assert upd and upd[0]["before"]["name"] == "p1"
+
+
+def test_editing_demo_metadata_preserves_synthetic_markers(client):
+    created = client.post(
+        "/demo/projects",
+        json={"scenario": "flawed"},
+    ).json()
+    project = created["project"]
+    before = client.get(f"/projects/{project}").json()
+    body = {
+        **before,
+        "name": "Edited demonstration site",
+        "lat": 51.5,
+        "lon": -0.1,
+        "data_classification": "real",
+    }
+    r = client.put(f"/projects/{project}", json=body)
+    assert r.status_code == 200
+    after = client.get(f"/projects/{project}").json()
+    assert after["name"] == "Edited demonstration site"
+    assert after["fieldproof_demo"] is True
+    assert after["demo_scenario"] == "flawed"
+    assert after["demo_version"] == before["demo_version"]
+    assert after["demo_created_at"] == before["demo_created_at"]
+    assert after["data_classification"] == "synthetic"

@@ -12,8 +12,12 @@ from datetime import datetime, timezone
 from . import config, store
 
 SEVERITIES = ("critical", "high", "medium", "low")
+VERDICT_TYPES = ("supported", "partly_supported", "not_supported",
+                 "contradicted", "cannot_assess")
+ACTION_TRACKING_STATUSES = ("proposed", "in_progress", "awaiting_reaudit")
 TERMINAL_JOB_STATUSES = {"finished", "failed", "interrupted"}
 MAX_RECENT_RUNS = 25
+RUNNING_STATUSES = {"starting", "running", "awaiting_approval"}
 
 
 def _utcnow() -> str:
@@ -27,6 +31,50 @@ def severity_counts(findings: dict) -> dict:
         if severity in counts:
             counts[severity] += 1
     return counts
+
+
+def claim_verdict_counts(claims: dict, verdicts: dict) -> dict:
+    """Count every extracted claim exactly once.
+
+    Claims without a stored verdict are counted as cannot_assess, not
+    silently omitted.
+    """
+    counts = {key: 0 for key in VERDICT_TYPES}
+    for claim_id in claims:
+        verdict = (verdicts.get(claim_id) or {}).get(
+            "verdict", "cannot_assess")
+        if verdict not in counts:
+            verdict = "cannot_assess"
+        counts[verdict] += 1
+    return counts
+
+
+def remediation_counts(actions: dict, tracking: dict) -> dict:
+    """Count HUMAN remediation progress, not the AI proposal.
+
+    Generated actions always start as 'proposed'; only reviewer-recorded
+    tracking events move an action to in_progress or awaiting_reaudit.
+    """
+    counts = {"total": len(actions), "proposed": 0, "in_progress": 0,
+              "awaiting_reaudit": 0}
+    for finding_id in actions:
+        status = (tracking.get(finding_id) or {}).get("status", "proposed")
+        if status not in ACTION_TRACKING_STATUSES:
+            status = "proposed"
+        counts[status] += 1
+    return counts
+
+
+def _run_manifest_sha(internal: str | None) -> str:
+    if not internal:
+        return ""
+    try:
+        man = store.get(internal, "meta", "evidence_manifest") or {}
+        proj = store.get(internal, "meta", "project") or {}
+        return (man.get("manifest_sha256")
+                or proj.get("evidence_manifest_sha256") or "")
+    except Exception:
+        return ""
 
 
 def _live_status(api_id: str):
@@ -89,6 +137,7 @@ def _run_payload(project: str, aid: str, internal: str | None,
     runtime = {}
     approval = {}
     findings, claims, verdicts, reviews, requests = {}, {}, {}, {}, {}
+    actions, action_tracking = {}, {}
     if internal:
         try:
             runtime = store.get(internal, "meta", "runtime") or {}
@@ -98,15 +147,15 @@ def _run_payload(project: str, aid: str, internal: str | None,
             verdicts = store.all_(internal, "verdict")
             reviews = store.all_(internal, "human_review_latest")
             requests = store.all_(internal, "evidence_request")
+            actions = store.all_(internal, "action")
+            action_tracking = store.all_(internal, "action_status_latest")
         except Exception:
             pass
     mode = rec.get("mode") or ("offline" if rec.get("offline")
                                or runtime.get("mode") == "offline"
                                else "live")
-    verdict_counts = {}
-    for v in verdicts.values():
-        key = str(v.get("verdict", "unknown"))
-        verdict_counts[key] = verdict_counts.get(key, 0) + 1
+    verdict_counts = claim_verdict_counts(claims, verdicts)
+    action_summary = remediation_counts(actions, action_tracking)
     return {
         "api_run_id": aid,
         "run_id": internal or "",
@@ -118,10 +167,13 @@ def _run_payload(project: str, aid: str, internal: str | None,
         "created_at": rec.get("created_at"),
         "updated_at": rec.get("updated_at"),
         "finished_at": rec.get("finished_at"),
+        "manifest_sha256": _run_manifest_sha(internal),
+        "approval_timestamp": approval.get("timestamp"),
         "findings": len(findings),
         "claims": len(claims),
         "severity_counts": severity_counts(findings),
         "verdict_counts": verdict_counts,
+        "action_counts": action_summary,
         "pending_reviews": sum(1 for fid in findings if fid not in reviews),
         "open_evidence_requests": sum(
             1 for r in requests.values() if r.get("status") == "open"),
@@ -140,19 +192,59 @@ def _is_completed(status: str, run: dict) -> bool:
     return status == "finished" or bool(run.get("decision"))
 
 
+def _pending_reaudit(project: str, audited_run: dict | None,
+                     latest_run: dict | None) -> dict | None:
+    """A pending re-audit means the project's current evidence manifest
+    differs from the manifest its latest *completed* audit ran against.
+
+    `audited_run` supplies the comparison hash; `latest_run` supplies the
+    live status so a project is never flagged while a new audit is already
+    running or waiting for approval.
+    """
+    if not audited_run:
+        return None
+    if latest_run and latest_run.get("status") in RUNNING_STATUSES:
+        return None
+    audited_hash = audited_run.get("manifest_sha256") or ""
+    if not audited_hash:
+        return None
+    try:
+        from .readiness import current_manifest_sha256
+        current_hash = current_manifest_sha256(project)
+    except Exception:
+        return None
+    if not current_hash or current_hash == audited_hash:
+        return None
+    return {
+        "project": project,
+        "api_run_id": audited_run.get("api_run_id"),
+        "run_id": audited_run.get("run_id"),
+        "audited_manifest_sha256": audited_hash,
+        "current_manifest_sha256": current_hash,
+    }
+
+
 def build_dashboard() -> dict:
     projects_out = []
     recent = []
+    pending_reaudit_projects = []
+    approved_reports = []
     summary = {
         "projects": 0, "demo_projects": 0, "total_audits": 0,
         "completed_audits": 0, "awaiting_approval": 0, "failed_audits": 0,
         "latest_findings": 0, "pending_reviews": 0,
         "open_evidence_requests": 0,
         "severity_counts": {s: 0 for s in SEVERITIES},
+        "claim_verdict_counts": {key: 0 for key in VERDICT_TYPES},
+        "remediation_counts": {"total": 0, "proposed": 0,
+                               "in_progress": 0, "awaiting_reaudit": 0},
+        "pending_reaudits": 0,
     }
     if not config.PROJECTS.is_dir():
         return {"generated_at": _utcnow(), "summary": summary,
-                "projects": [], "recent_runs": []}
+                "projects": [], "recent_runs": [],
+                "latest_approved_report": None,
+                "pending_reaudit_projects": []}
 
     for p in sorted(config.PROJECTS.iterdir()):
         if not p.is_dir():
@@ -188,6 +280,30 @@ def build_dashboard() -> dict:
                 latest_completed["open_evidence_requests"]
             for s, n in latest_completed["severity_counts"].items():
                 summary["severity_counts"][s] += n
+            for verdict, count in \
+                    latest_completed["verdict_counts"].items():
+                summary["claim_verdict_counts"][verdict] = \
+                    summary["claim_verdict_counts"].get(verdict, 0) + count
+            for key, count in \
+                    latest_completed["action_counts"].items():
+                summary["remediation_counts"][key] = \
+                    summary["remediation_counts"].get(key, 0) + count
+
+        pending = _pending_reaudit(pid, latest_completed, latest_run)
+        if pending:
+            pending["project_name"] = meta.get("name") or pid
+            pending_reaudit_projects.append(pending)
+            summary["pending_reaudits"] += 1
+        for run in runs:
+            if run.get("decision") == "approve":
+                approved_reports.append({
+                    **run,
+                    "project_name": meta.get("name") or pid,
+                })
+        approved_for_project = [
+            run for run in runs if run.get("decision") == "approve"]
+        latest_approved_run = (
+            approved_for_project[-1] if approved_for_project else None)
 
         projects_out.append({
             "id": pid,
@@ -202,14 +318,23 @@ def build_dashboard() -> dict:
             "demo_scenario": meta.get("demo_scenario") or "",
             "run_count": len(runs),
             "latest_run": latest_run,
+            "latest_approved_run": latest_approved_run,
         })
         recent.extend(runs)
 
     recent.sort(key=lambda r: (r.get("started_at") or "",
                                r.get("created_at") or ""), reverse=True)
+    approved_reports.sort(
+        key=lambda run: (run.get("approval_timestamp")
+                         or run.get("started_at")
+                         or run.get("created_at") or ""))
+    latest_approved_report = (
+        approved_reports[-1] if approved_reports else None)
     return {
         "generated_at": _utcnow(),
         "summary": summary,
         "projects": projects_out,
         "recent_runs": recent[:MAX_RECENT_RUNS],
+        "latest_approved_report": latest_approved_report,
+        "pending_reaudit_projects": pending_reaudit_projects,
     }

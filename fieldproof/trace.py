@@ -18,6 +18,7 @@ _LAYER_REF = re.compile(
     r"^(boundary|report_boundary|habitats|planned_route|survey_tracks)"
     r"(?:\[(\d+)\])?$")
 _CLAIM_REF = re.compile(r"\bC\d{2,}\b")
+_REASONING_EVIDENCE_REF = re.compile(r"\b(?:OBS|SV)-\d+\b")
 
 
 def _node(id_, kind, label, **fields):
@@ -181,6 +182,13 @@ def build_trace(run: str) -> dict:
             link(cid, eid, "verdict_cites_for")
         for eid in v.get("evidence_against") or []:
             link(cid, eid, "verdict_cites_against")
+        # These are textual mentions in model reasoning, not structured
+        # evidence citations. Keep the relationship labelled separately.
+        reasoning = str(v.get("reasoning") or "")
+        for evidence_id in set(
+                _REASONING_EVIDENCE_REF.findall(reasoning)):
+            link(cid, evidence_id, "reasoning_mentions",
+                 source="model_reasoning", structured_citation=False)
         # findings raised against this claim
         for f in findings.values():
             if f.get("node") == "claim" and cid in (f.get("message") or ""):

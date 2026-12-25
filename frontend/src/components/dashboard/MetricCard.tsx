@@ -1,11 +1,24 @@
-export default function MetricCard({ label, value, hint }: {
-  label: string; value: number; hint?: string;
+export default function MetricCard({
+  label,
+  value,
+  hint,
+  onClick,
+}: {
+  label: string;
+  value: number;
+  hint?: string;
+  onClick: () => void;
 }) {
   return (
-    <div className="card metric-card">
+    <button
+      type="button"
+      className="card metric-card dashboard-click"
+      onClick={onClick}
+      aria-label={`Open ${label}: ${value}`}
+    >
       <div className="metric-value">{value}</div>
       <div className="metric-label">{label}</div>
       {hint && <div className="hint">{hint}</div>}
-    </div>
+    </button>
   );
 }

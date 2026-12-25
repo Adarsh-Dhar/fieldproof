@@ -76,6 +76,8 @@ export function metricCards(data?: DashboardData | null): MetricCardModel[] {
     { key: "pending_reviews", label: "Pending reviews", value: s.pending_reviews },
     { key: "open_evidence_requests", label: "Open evidence requests",
       value: s.open_evidence_requests },
+    { key: "pending_reaudits", label: "Pending re-audits",
+      value: s.pending_reaudits ?? 0 },
   ];
 }
 

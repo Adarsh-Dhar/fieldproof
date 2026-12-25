@@ -163,6 +163,36 @@ def test_run_snapshot_isolation(client, flawed_run, clean_run):
     assert f_ids & c_ids  # shared synthetic ids are expected
 
 
+def test_reasoning_mentions_are_labelled_separately(client, flawed_run):
+    """IDs mentioned in model reasoning are textual mentions, not formal
+    citations: existing IDs link, missing IDs dangle, and neither becomes
+    evidence_for/evidence_against."""
+    claims = store.all_(flawed_run, "claim")
+    cid = sorted(claims)[0]
+    store.put(flawed_run, "verdict", cid, {
+        "claim_id": cid, "verdict": "cannot_assess",
+        "reasoning": "Cross-check OBS-1 and OBS-99 in the field notes.",
+        "evidence_for": [], "evidence_against": []})
+    trace = client.get(f"/runs/{flawed_run}/trace").json()
+    mentions = [l for l in trace["links"]
+                if l["rel"] == "reasoning_mentions" and l["from"] == cid]
+    targets = {l["to"] for l in mentions}
+    assert "OBS-1" in targets and "OBS-99" in targets
+    for l in mentions:
+        assert l.get("structured_citation") is False
+        assert l.get("source") == "model_reasoning"
+    # OBS-1 resolves to a real node; OBS-99 is an unresolved reference.
+    assert node(trace, "OBS-1") is not None
+    assert any(d["from"] == cid and d["ref"] == "OBS-99"
+               for d in trace["dangling"])
+    # Mentions never masquerade as formal citations — checked on the
+    # links emitted for this claim specifically.
+    assert not any(
+        l["rel"] in ("verdict_cites_for", "verdict_cites_against")
+        and l["to"] in ("OBS-1", "OBS-99") and l["from"] == cid
+        for l in trace["links"])
+
+
 def test_trace_endpoint_is_read_only(client, clean_run):
     before_findings = len(store.all_(clean_run, "finding"))
     before_jobs = dict(store.jobs())

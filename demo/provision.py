@@ -17,7 +17,7 @@ from fieldproof import config
 
 from . import make_demo, make_scenarios
 
-SCENARIOS = ("clean", "flawed", "intake", "contra",
+SCENARIOS = ("clean", "flawed", "corrected", "intake", "contra",
              "absence", "overclaim", "method", "inject")
 
 SCENARIO_CATALOGUE = [
@@ -28,6 +28,12 @@ SCENARIO_CATALOGUE = [
     {"id": "flawed", "title": "Flawed survey",
      "description": "Missing equipment, incomplete weather, invalid "
                     "references, route gaps and unsupported report claims.",
+     "difficulty": "intermediate", "recommended_mode": "offline"},
+    {"id": "corrected", "title": "Corrected survey",
+     "description": "Synthetic evidence pack with corrected survey records, "
+                    "complete route coverage and more defensible report "
+                    "wording. Use it to see the expected state after "
+                    "remediation.",
      "difficulty": "intermediate", "recommended_mode": "offline"},
     {"id": "absence", "title": "Absence claim",
      "description": "An absolute species-absence claim contradicted by "
@@ -61,8 +67,12 @@ EXCLUDED_FILES = {"manifest.json"}
 
 def _generate(scenario: str, staging: Path) -> Path:
     """Generate the scenario fixture inside ``staging``; return its dir."""
-    if scenario in ("clean", "flawed"):
-        make_demo.make(scenario, scenario == "flawed", root=staging)
+    if scenario in ("clean", "flawed", "corrected"):
+        make_demo.make(
+            scenario,
+            scenario == "flawed",
+            root=staging,
+        )
     else:
         # Generates all six advanced scenarios; only the requested one is
         # copied out afterwards.
@@ -121,6 +131,10 @@ def provision_demo_project(scenario: str) -> dict:
         "demo_version": 1,
         "demo_created_at": created_at,
     })
+    if scenario == "corrected":
+        meta["demo_source_scenario"] = "flawed"
+        meta["demo_correction_applied"] = True
+        meta["demo_corrected_at"] = created_at
     meta_path.write_text(json.dumps(meta, indent=2))
 
     file_count = sum(1 for p in dest.rglob("*") if p.is_file())
@@ -131,4 +145,86 @@ def provision_demo_project(scenario: str) -> dict:
         "demo_mode": True,
         "created_at": created_at,
         "file_count": file_count,
+    }
+
+
+# The only files a correction pack may replace inside a demo project.
+# project.json and any user-uploaded files are never touched.
+CORRECTION_FILES = (
+    "boundary.geojson",
+    "planned_route.geojson",
+    "survey_tracks.geojson",
+    "habitats.geojson",
+    "surveys.csv",
+    "observations.csv",
+    "report.md",
+)
+
+
+def apply_correction_pack(project: str) -> dict:
+    """Replace the known generated evidence files of a flawed synthetic
+    demo with the corrected fixture.
+
+    Never accepts a real project: the target must carry the server-managed
+    demo markers and synthetic classification. project.json is not
+    replaced, unrelated uploaded files are left alone, and the packaged
+    fixtures under demo/projects are never read from or written to.
+    """
+    from fieldproof import readiness
+
+    dest = config.PROJECTS / project
+    if not dest.is_dir():
+        raise ValueError("demo project not found")
+    meta_path = dest / "project.json"
+    try:
+        meta = json.loads(meta_path.read_text())
+    except Exception as exc:
+        raise ValueError("invalid demo project metadata") from exc
+    if not isinstance(meta, dict) or (
+            meta.get("fieldproof_demo") is not True
+            or meta.get("data_classification") != "synthetic"
+            or meta.get("demo_scenario") != "flawed"):
+        raise ValueError(
+            "correction packs can only be applied to flawed synthetic demos")
+    if meta.get("demo_correction_applied") is True:
+        raise ValueError("correction pack was already applied to this demo")
+
+    with tempfile.TemporaryDirectory(prefix="fieldproof-correct-") as tmp:
+        staging = Path(tmp)
+        src = _generate("corrected", staging)
+        replaced = []
+        for rel in CORRECTION_FILES:
+            sfile = src / rel
+            if not sfile.is_file():
+                continue
+            target = dest / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(sfile, target)
+            replaced.append(rel)
+
+    corrected_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    meta.update({
+        "demo_scenario": "corrected",
+        "demo_source_scenario": "flawed",
+        "demo_correction_applied": True,
+        "demo_corrected_at": corrected_at,
+        "fieldproof_demo": True,
+        "data_classification": "synthetic",
+    })
+    meta_path.write_text(json.dumps(meta, indent=2))
+
+    manifest_sha256 = ""
+    try:
+        manifest_sha256 = readiness.inspect_project(project)[
+            "manifest_sha256"]
+    except Exception:
+        pass
+    return {
+        "project": project,
+        "scenario": "corrected",
+        "data_classification": "synthetic",
+        "correction_applied": True,
+        "corrected_at": corrected_at,
+        "manifest_sha256": manifest_sha256,
+        "files_replaced": replaced,
     }

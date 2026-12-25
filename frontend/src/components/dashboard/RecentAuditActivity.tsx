@@ -3,9 +3,11 @@ import type { DashboardRun } from "../../api/client";
 import { formatDateTime, sortRecentRuns }
   from "../../api/dashboardUtils";
 
-/** Recent audit activity across all projects, newest first. */
-export default function RecentAuditActivity({ runs }: {
+/** Recent audit activity across all projects, newest first. Rows are
+ *  keyboard-accessible buttons that open the run's report. */
+export default function RecentAuditActivity({ runs, onOpen }: {
   runs: DashboardRun[];
+  onOpen?: (run: DashboardRun) => void;
 }) {
   const sorted = sortRecentRuns(runs);
   return (
@@ -24,7 +26,13 @@ export default function RecentAuditActivity({ runs }: {
           <tbody>
             {sorted.map((r) => (
               <tr key={`${r.project ?? ""}:${r.api_run_id}`}>
-                <td>{r.project ?? "—"}</td>
+                <td>
+                  <button type="button" className="link"
+                          onClick={() => onOpen?.(r)}
+                          aria-label={`Open report for ${r.project ?? "run"}`}>
+                    {r.project ?? "—"}
+                  </button>
+                </td>
                 <td><StatusBadge value={r.status} /></td>
                 <td>{r.mode}</td>
                 <td>{r.decision

@@ -672,6 +672,32 @@ def render_markdown(data: dict) -> str:
             lines += [f"  - {m if isinstance(m, str) else m}" for m in items]
         if diff["changed_files"]:
             lines.append(f"- Changed source files: {', '.join(diff['changed_files'])}")
+        details = diff.get("finding_diffs", [])
+        if details:
+            lines += ["", "### Finding-by-finding comparison", ""]
+            for item in details:
+                outcome = item.get("outcome", "unknown")
+                fid = item.get("finding_id", "?")
+                severity = item.get("severity", "?")
+                message = item.get("message", "")
+                lines.append(
+                    f"- **{outcome.upper()}** — `{fid}` "
+                    f"[{severity}] — {message}")
+                if item.get("action_type"):
+                    lines.append(
+                        f"  - Remediation: {item['action_type']} "
+                        f"({item.get('action_status') or 'not recorded'})")
+                if item.get("closing_test"):
+                    lines.append(
+                        f"  - Closing test: {item['closing_test']}")
+                if item.get("closing_test_result"):
+                    lines.append(
+                        f"  - Closing-test result: "
+                        f"{item['closing_test_result']}")
+                if item.get("changed_evidence_files"):
+                    lines.append(
+                        f"  - Changed evidence: "
+                        f"{', '.join(item['changed_evidence_files'])}")
         for vc in diff["verdict_changes"]:
             lines.append(f"- Verdict change {vc['claim']}: {vc['was']} -> {vc['now']}")
         outcomes = [o for o in diff.get("action_outcomes", [])

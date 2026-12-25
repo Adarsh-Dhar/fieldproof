@@ -626,8 +626,10 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                     a["priority"] = problems[fid]["severity"]
                 a["depends_on"] = [d for d in (a.get("depends_on") or [])
                                    if d in problems and d != fid]
-                a["status"] = a.get("status") if a.get("status") in \
-                    ("proposed", "completed") else "proposed"
+                # The model can propose remediation but cannot certify that
+                # anyone has carried it out — generated actions always start
+                # as proposed; human progress is tracked separately.
+                a["status"] = "proposed"
                 actions[fid] = a
                 valid_actions.add(fid)
             # Break dependency cycles: drop dependency edges until the graph

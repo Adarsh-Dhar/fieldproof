@@ -150,10 +150,19 @@ export const api = {
       method: "DELETE",
       body: JSON.stringify({ path, confirm: true }),
     }),
-  startRun: (p: string, offline: boolean,
-             acknowledgeWarnings = false) =>
-    req(`/projects/${p}/runs?offline=${offline}` +
-        `&acknowledge_warnings=${acknowledgeWarnings}`, { method: "POST" }),
+  startRun: (
+    p: string,
+    offline: boolean,
+    acknowledgedManifestSha256?: string,
+  ) => {
+    const params = new URLSearchParams({ offline: String(offline) });
+    if (acknowledgedManifestSha256) {
+      params.set("acknowledged_manifest_sha256",
+                 acknowledgedManifestSha256);
+    }
+    return req(`/projects/${encodeURIComponent(p)}/runs?${params}`,
+               { method: "POST" });
+  },
   runStatus: (id: string) => req<RunStatus>(`/runs/${id}`),
   findings: (id: string) => req<Finding[]>(`/runs/${id}/findings`),
   mapData: (id: string) => req<MapData>(`/runs/${id}/map`),
@@ -165,11 +174,19 @@ export const api = {
   evidence: (id: string, eid: string) => req(`/runs/${id}/evidence/${eid}`),
   submitApproval: (id: string, body: ApprovalBody) =>
     req(`/runs/${id}/approval`, { method: "POST", body: JSON.stringify(body) }),
-  reaudit: (id: string, offline: boolean,
-            acknowledgeWarnings = false) =>
-    req(`/runs/${id}/reaudit?offline=${offline}` +
-        `&acknowledge_warnings=${acknowledgeWarnings}`,
-        { method: "POST" }),
+  reaudit: (
+    id: string,
+    offline: boolean,
+    acknowledgedManifestSha256?: string,
+  ) => {
+    const params = new URLSearchParams({ offline: String(offline) });
+    if (acknowledgedManifestSha256) {
+      params.set("acknowledged_manifest_sha256",
+                 acknowledgedManifestSha256);
+    }
+    return req(`/runs/${encodeURIComponent(id)}/reaudit?${params}`,
+               { method: "POST" });
+  },
   report: (id: string) => req<string>(`/runs/${id}/report`),
   reportPdf: (id: string, includePreciseLocations = false) =>
     reqBlob(`/runs/${encodeURIComponent(id)}/report.pdf` +
@@ -193,6 +210,17 @@ export const api = {
     req<DemoProjectResult>("/demo/projects", {
       method: "POST", body: JSON.stringify({ scenario }),
     }),
+  applyDemoCorrection: (project: string) =>
+    req<{
+      project: string;
+      scenario: string;
+      data_classification: string;
+      correction_applied: boolean;
+      corrected_at: string;
+      manifest_sha256: string;
+      files_replaced: string[];
+    }>(`/demo/projects/${encodeURIComponent(project)}/correct`,
+       { method: "POST" }),
 };
 
 export interface ProjectIn {
@@ -244,6 +272,8 @@ export interface RunRef {
   /** Internal ADK run id behind the API job ("" until ingested). */
   run_id: string;
   status: string;
+  /** When the run record was created (job record or runtime start). */
+  created_at?: string | null;
 }
 
 export interface RunStatus {
@@ -491,7 +521,13 @@ export interface ActionItem {
   depends_on?: string[];
   earliest_date?: string;
   closing_test?: string;
+  /** AI-proposed status — always "proposed" for generated actions; a model
+   *  cannot certify that remediation was carried out. */
   status?: string;
+  /** Latest human-recorded remediation progress. */
+  tracking_status?: string;
+  tracking_reviewer?: string | null;
+  tracking_note?: string | null;
 }
 
 export interface Challenges {
@@ -633,10 +669,18 @@ export interface DashboardRun {
   created_at?: string | null;
   updated_at?: string | null;
   finished_at?: string | null;
+  manifest_sha256?: string;
+  approval_timestamp?: string | null;
   findings: number;
   claims: number;
   severity_counts: Record<string, number>;
   verdict_counts?: Record<string, number>;
+  action_counts?: {
+    total: number;
+    proposed: number;
+    in_progress: number;
+    awaiting_reaudit: number;
+  };
   pending_reviews?: number;
   open_evidence_requests?: number;
 }
@@ -653,7 +697,12 @@ export interface DashboardProject {
   demo_scenario?: string;
   run_count: number;
   latest_run: DashboardRun | null;
+  latest_approved_run?: DashboardRun | null;
 }
+
+export type ClaimVerdictType =
+  "supported" | "partly_supported" | "not_supported" |
+  "contradicted" | "cannot_assess";
 
 export interface DashboardData {
   generated_at: string;
@@ -668,9 +717,26 @@ export interface DashboardData {
     pending_reviews: number;
     open_evidence_requests: number;
     severity_counts: Record<string, number>;
+    claim_verdict_counts: Record<ClaimVerdictType, number>;
+    remediation_counts: {
+      total: number;
+      proposed: number;
+      in_progress: number;
+      awaiting_reaudit: number;
+    };
+    pending_reaudits: number;
   };
   projects: DashboardProject[];
   recent_runs: DashboardRun[];
+  latest_approved_report: (DashboardRun & { project_name: string }) | null;
+  pending_reaudit_projects: Array<{
+    project: string;
+    project_name: string;
+    api_run_id: string;
+    run_id: string;
+    audited_manifest_sha256: string;
+    current_manifest_sha256: string;
+  }>;
 }
 
 /* ---- Guided demo (/demo/scenarios, /demo/projects) ---------------------- */

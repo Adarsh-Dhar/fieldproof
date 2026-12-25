@@ -42,6 +42,8 @@ export const REL_LABELS: Record<string, string> = {
   reviews_finding: "human review of finding",
   updates: "updates request",
   fulfilled_with: "fulfilled with",
+  reasoning_mentions:
+    "mentioned in model reasoning — not a structured citation",
 };
 
 export function nodeIndex(trace: TraceData | null): Map<string, TraceNode> {

@@ -30,12 +30,16 @@ def make_project(pid, meta=None):
 
 def add_run(pid, internal, *, findings=None, claims=None, verdicts=None,
             reviews=None, requests=None, approval=None, runtime=None,
+            actions=None, action_tracking=None, manifest_sha256=None,
             done=True):
     """Fabricate a stored audit run for project `pid`."""
     store.put(internal, "meta", "project",
               {"folder": pid, "name": f"Site {pid}"})
     store.put(internal, "meta", "runtime", runtime or {
         "mode": "offline", "started_at": "2026-12-20T10:00:00+00:00"})
+    if manifest_sha256 is not None:
+        store.put(internal, "meta", "evidence_manifest",
+                  {"manifest_sha256": manifest_sha256})
     for fid, sev in (findings or {}).items():
         store.put(internal, "finding", fid,
                   {"id": fid, "severity": sev, "message": "m"})
@@ -48,6 +52,11 @@ def add_run(pid, internal, *, findings=None, claims=None, verdicts=None,
     for rid, status in (requests or {}).items():
         store.put(internal, "evidence_request", rid,
                   {"id": rid, "status": status})
+    for fid, a in (actions or {}).items():
+        store.put(internal, "action", fid, {"finding_id": fid, **a})
+    for fid, t in (action_tracking or {}).items():
+        store.put(internal, "action_status_latest", fid,
+                  {"finding_id": fid, **t})
     if approval is not None:
         store.put(internal, "meta", "approval", approval)
     if done:
@@ -114,7 +123,11 @@ def test_completed_audit_aggregation(client):
     assert run["status"] == "finished" and run["mode"] == "offline"
     assert run["decision"] == "approve"
     assert run["findings"] == 4 and run["claims"] == 2
-    assert run["verdict_counts"] == {"supported": 1, "not_supported": 1}
+    # Every claim is counted exactly once across all verdict types.
+    assert run["verdict_counts"] == {
+        "supported": 1, "partly_supported": 0, "not_supported": 1,
+        "contradicted": 0, "cannot_assess": 0}
+    assert sum(run["verdict_counts"].values()) == run["claims"]
     assert run["pending_reviews"] == 3
     assert run["open_evidence_requests"] == 1
 
@@ -203,6 +216,98 @@ def test_demo_marker_and_malformed_project(client):
     d2 = dashboard(client)
     by_id2 = {p["id"]: p for p in d2["projects"]}
     assert by_id2["synth"]["is_demo"] is False
+
+
+def test_claim_verdict_counts_cover_every_claim(client):
+    make_project("p1")
+    # C3 has no stored verdict — it must count as cannot_assess.
+    add_run("p1", "r1", claims=["C1", "C2", "C3"],
+            verdicts={"C1": "supported", "C2": "bogus_verdict"})
+    add_job("j1", "p1", "r1", status="finished")
+    d = dashboard(client)
+    run = d["projects"][0]["latest_run"]
+    assert run["verdict_counts"] == {
+        "supported": 1, "partly_supported": 0, "not_supported": 0,
+        "contradicted": 0, "cannot_assess": 2}
+    assert sum(run["verdict_counts"].values()) == 3
+    s = d["summary"]["claim_verdict_counts"]
+    assert sum(s.values()) == 3
+
+
+def test_remediation_counts_track_human_status(client):
+    make_project("p1")
+    add_run("p1", "r1",
+            actions={"F1": {"status": "completed"},   # AI status ignored
+                     "F2": {"status": "proposed"},
+                     "F3": {"status": "proposed"}},
+            action_tracking={"F2": {"status": "in_progress"},
+                             "F3": {"status": "awaiting_reaudit"}})
+    add_job("j1", "p1", "r1", status="finished")
+    d = dashboard(client)
+    run = d["projects"][0]["latest_run"]
+    # F1's model-supplied 'completed' must not count as human progress.
+    assert run["action_counts"] == {
+        "total": 3, "proposed": 1, "in_progress": 1,
+        "awaiting_reaudit": 1}
+    assert d["summary"]["remediation_counts"]["in_progress"] == 1
+
+
+def test_latest_approved_report_points_to_approved_run(client):
+    make_project("p1")
+    make_project("p2")
+    add_run("p1", "r1", approval={"decision": "approve",
+                                 "reviewer": "ecol",
+                                 "timestamp": "2026-01-02T00:00:00+00:00"})
+    add_job("j1", "p1", "r1", status="finished", decision="approve")
+    add_run("p2", "r2", approval={"decision": "reject",
+                                  "reviewer": "ecol"})
+    add_job("j2", "p2", "r2", status="finished", decision="reject")
+    d = dashboard(client)
+    rep = d["latest_approved_report"]
+    assert rep is not None
+    assert rep["run_id"] == "r1" and rep["project"] == "p1"
+    assert rep["project_name"] == "Site p1"
+    by_id = {p["id"]: p for p in d["projects"]}
+    assert by_id["p1"]["latest_approved_run"]["run_id"] == "r1"
+    assert by_id["p2"]["latest_approved_run"] is None
+
+
+def test_pending_reaudit_detects_changed_manifest(client):
+    make_project("p1")
+    # Manifest matching the current project files → no pending re-audit.
+    from fieldproof.readiness import current_manifest_sha256
+    sha = current_manifest_sha256("p1")
+    add_run("p1", "r1", manifest_sha256=sha)
+    add_job("j1", "p1", "r1", status="finished")
+    d = dashboard(client)
+    assert d["summary"]["pending_reaudits"] == 0
+    assert d["pending_reaudit_projects"] == []
+    # Change evidence → manifest differs → pending re-audit appears.
+    (config.PROJECTS / "p1" / "extra.txt").write_text("new evidence")
+    d = dashboard(client)
+    assert d["summary"]["pending_reaudits"] == 1
+    pending = d["pending_reaudit_projects"][0]
+    assert pending["project"] == "p1"
+    assert pending["audited_manifest_sha256"] == sha
+    assert pending["current_manifest_sha256"] != sha
+    # A newer audit with the current manifest clears the pending state.
+    new_sha = current_manifest_sha256("p1")
+    add_run("p1", "r2", manifest_sha256=new_sha)
+    add_job("j2", "p1", "r2", status="finished")
+    d = dashboard(client)
+    assert d["summary"]["pending_reaudits"] == 0
+
+
+def test_pending_reaudit_skips_running_audit(client):
+    make_project("p1")
+    add_run("p1", "r1", manifest_sha256="old-sha")
+    add_job("j1", "p1", "r1", status="finished")
+    (config.PROJECTS / "p1" / "extra.txt").write_text("changed")
+    # Latest run still running → not flagged as pending.
+    add_run("p1", "r2", manifest_sha256="new-sha", done=False)
+    add_job("j2", "p1", "r2", status="running")
+    d = dashboard(client)
+    assert d["summary"]["pending_reaudits"] == 0
 
 
 def test_dashboard_is_read_only(client):

@@ -52,6 +52,8 @@ export default function DemoMode() {
     try {
       const meta = await api.projectMeta(s.project);
       next.projectExists = !!meta;
+      next.correctionApplied = !!meta.demo_correction_applied;
+      next.correctedAt = meta.demo_corrected_at ?? "";
     } catch {
       next.projectExists = false;
     }
@@ -72,15 +74,33 @@ export default function DemoMode() {
     if (latest?.api_run_id && latest.api_run_id !== s.latestRunId) {
       persist(updateSession(s, { latestRunId: latest.api_run_id }));
     }
+    // Runs created after the correction distinguish the re-audit from the
+    // first audit of the flawed evidence.
+    const afterCorrection = next.correctedAt
+      ? runs.filter((run) =>
+          !!run.created_at && run.created_at >= next.correctedAt!)
+      : [];
+    next.hasPostCorrectionRun = afterCorrection.some(
+      (run) => run.status === "finished" ||
+               run.status === "awaiting_approval");
     if (latest?.api_run_id) {
       try {
         const wb = await api.reviewWorkbench(latest.api_run_id);
+        const hasFindingReview = wb.review_events.length > 0;
+        const hasRequestActivity = wb.evidence_requests.some((request) =>
+          (request.events ?? []).some((event: any) =>
+            ["created", "fulfilled"].includes(String(event.event))));
+        const hasFinalDecision = ["approve", "reject"].includes(
+          String(wb.approval?.decision ?? ""));
         next.hasReviewActivity =
-          wb.review_events.length > 0 ||
-          wb.evidence_requests.length > 0 ||
-          ["approve", "reject"].includes(
-            String(wb.approval?.decision ?? ""));
+          hasFindingReview || hasRequestActivity || hasFinalDecision;
       } catch { /* run may have no review data yet */ }
+      try {
+        const comparison = await api.compare(latest.api_run_id);
+        next.hasComparison = !!comparison.has_comparison;
+      } catch {
+        next.hasComparison = false;
+      }
     }
     setCtx(next);
   }, [persist]);
@@ -116,6 +136,26 @@ export default function DemoMode() {
     }
   }
 
+  async function applyCorrection() {
+    if (!session || session.scenario !== "flawed") return;
+    setCreating(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await api.applyDemoCorrection(session.project);
+      setNotice(
+        `Corrected synthetic evidence applied. ` +
+        `${result.files_replaced.length} files replaced. ` +
+        `Run readiness again before re-auditing.`);
+      await refreshProgress(session);
+      navigate("/readiness");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e));
+    } finally {
+      setCreating(false);
+    }
+  }
+
   async function openStep(step: DemoStep) {
     if (!session) return;
     setProject(session.project);
@@ -123,13 +163,19 @@ export default function DemoMode() {
     if (step.viewMarksComplete) {
       s = markStepComplete(s, step.id);
     }
-    if (step.id === "readiness") {
+    if (step.id === "readiness" || step.id === "corrected_readiness") {
       // Record the manifest hash this readiness check ran against; a later
       // evidence change produces a different hash and re-opens the step.
       try {
         const r = await api.readiness(s.project);
         if (r.manifest_sha256) {
-          s = updateSession(s, { readinessManifestSha256: r.manifest_sha256 });
+          if (step.id === "readiness") {
+            s = updateSession(s,
+              { readinessManifestSha256: r.manifest_sha256 });
+          } else {
+            s = updateSession(s,
+              { correctedReadinessManifestSha256: r.manifest_sha256 });
+          }
           setManifestSha(r.manifest_sha256);
         }
       } catch { /* readiness endpoint unavailable — step stays open */ }
@@ -203,6 +249,26 @@ export default function DemoMode() {
             </p>
             <DemoStepper states={stepStates} onOpen={openStep}
                          busy={creating} />
+            {session.scenario === "flawed" && !ctx.correctionApplied && (
+              <div className="card">
+                <h3>Correct the synthetic evidence</h3>
+                <p>
+                  The flawed project contains seeded documentation and
+                  evidence defects. Apply the corrected synthetic evidence
+                  pack to replace the generated survey files, then check
+                  readiness and re-audit.
+                </p>
+                <p className="hint">
+                  This action is restricted to the current synthetic demo
+                  project. It does not modify real projects.
+                </p>
+                <button onClick={applyCorrection} disabled={creating}>
+                  {creating
+                    ? "Applying correction…"
+                    : "Apply corrected evidence pack"}
+                </button>
+              </div>
+            )}
             <p>
               <button className="link" onClick={() => persist(null)}>
                 Start a different scenario

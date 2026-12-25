@@ -113,13 +113,75 @@ describe("step completion", () => {
     expect(isStepComplete("report", sess, baseCtx)).toBe(true);
   });
 
-  it("review completes on backend review/approval activity", () => {
-    expect(isStepComplete("review", s(), baseCtx)).toBe(true);
-    expect(isStepComplete("review", s(),
-      { ...baseCtx, hasReviewActivity: false })).toBe(false);
-    const viewed = markStepComplete(s(), "review");
-    expect(isStepComplete("review", viewed,
-      { ...baseCtx, hasReviewActivity: false })).toBe(true);
+  it("review does not complete by visiting the page", () => {
+    const session = markStepComplete(s(), "review");
+    expect(
+      isStepComplete("review", session, {
+        ...baseCtx,
+        hasReviewActivity: false,
+      }),
+    ).toBe(false);
+  });
+
+  it("review completes after actual backend review activity", () => {
+    expect(
+      isStepComplete("review", s(), {
+        ...baseCtx,
+        hasReviewActivity: true,
+      }),
+    ).toBe(true);
+  });
+
+  it("review remains incomplete without a reviewer action", () => {
+    expect(
+      isStepComplete("review", s(), {
+        ...baseCtx,
+        hasReviewActivity: false,
+      }),
+    ).toBe(false);
+  });
+
+  it("correction steps track real backend state for flawed demos", () => {
+    const flawed = s(); // scenario "flawed"
+    const clean = updateSession(newDemoSession("demo_p", "clean"), {
+      readinessManifestSha256: "sha-current",
+    });
+    // Flawed: nothing applied yet.
+    expect(isStepComplete("correct", flawed, baseCtx)).toBe(false);
+    expect(isStepComplete("corrected_readiness", flawed, baseCtx))
+      .toBe(false);
+    expect(isStepComplete("reaudit", flawed, baseCtx)).toBe(false);
+    expect(isStepComplete("compare", flawed, baseCtx)).toBe(false);
+    // After the correction pack is applied.
+    const correctedCtx: DemoProgressContext = {
+      ...baseCtx, correctionApplied: true, correctedAt: "2026-01-01T00:00:00Z",
+    };
+    expect(isStepComplete("correct", flawed, correctedCtx)).toBe(true);
+    // Corrected readiness needs its own matching manifest hash.
+    const withHash = updateSession(flawed, {
+      correctedReadinessManifestSha256: "sha-current",
+    });
+    expect(isStepComplete("corrected_readiness", withHash, correctedCtx))
+      .toBe(true);
+    // Evidence changed again → hash mismatch → step re-opens.
+    expect(isStepComplete("corrected_readiness", withHash, {
+      ...correctedCtx, manifestSha256: "sha-newer",
+    })).toBe(false);
+    // Re-audit and comparison need post-correction backend state.
+    expect(isStepComplete("reaudit", flawed, correctedCtx)).toBe(false);
+    expect(isStepComplete("reaudit", flawed, {
+      ...correctedCtx, hasPostCorrectionRun: true,
+    })).toBe(true);
+    expect(isStepComplete("compare", flawed, correctedCtx)).toBe(false);
+    expect(isStepComplete("compare", flawed, {
+      ...correctedCtx, hasComparison: true,
+    })).toBe(true);
+    // Non-flawed scenarios have no correction workflow to perform.
+    expect(isStepComplete("correct", clean, baseCtx)).toBe(true);
+    expect(isStepComplete("corrected_readiness", clean, baseCtx))
+      .toBe(true);
+    expect(isStepComplete("reaudit", clean, baseCtx)).toBe(true);
+    expect(isStepComplete("compare", clean, baseCtx)).toBe(true);
   });
 
   it("markStepComplete is idempotent", () => {
@@ -131,10 +193,11 @@ describe("step completion", () => {
 });
 
 describe("walkthrough definition", () => {
-  it("defines seven ordered steps with real routes", () => {
-    expect(DEMO_STEPS).toHaveLength(7);
+  it("defines twelve ordered steps with real routes", () => {
+    expect(DEMO_STEPS).toHaveLength(12);
     expect(DEMO_STEPS.map((s) => s.id)).toEqual([
-      "create", "readiness", "audit", "results", "explore", "review",
+      "create", "readiness", "audit", "results", "explore", "trace",
+      "review", "correct", "corrected_readiness", "reaudit", "compare",
       "report",
     ]);
     const routes = DEMO_STEPS.filter((s) => s.route).map((s) => s.route);

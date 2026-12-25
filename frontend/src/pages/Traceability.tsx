@@ -9,6 +9,7 @@ import {
 import { useSelection } from "../api/selection";
 import EvidenceReference from "../components/EvidenceReference";
 import StatusBadge from "../components/StatusBadge";
+import TraceGraph from "../components/TraceGraph";
 
 function NodeBadge({ node }: { node: TraceNode }) {
   const b = nodeBadge(node);
@@ -307,6 +308,7 @@ export default function Traceability() {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("");
   const [selectedId, setSelectedId] = useState("");
+  const [view, setView] = useState<"list" | "graph">("list");
 
   useEffect(() => {
     setTrace(null); setSelectedId(""); setError(""); setQuery(""); setKind("");
@@ -359,6 +361,31 @@ export default function Traceability() {
             )}
           </div>
 
+          <div className="row" role="group" aria-label="Trace view">
+            <button type="button"
+                    className={view === "list" ? "" : "link"}
+                    onClick={() => setView("list")}>
+              List explorer
+            </button>
+            <button type="button"
+                    className={view === "graph" ? "" : "link"}
+                    onClick={() => setView("graph")}>
+              Graph view
+            </button>
+          </div>
+
+          {view === "graph" ? (
+            <>
+              <TraceGraph trace={trace} selectedId={selectedId}
+                          setSelectedId={setSelectedId} />
+              {selected && (
+                <div className="card">
+                  <NodeDetail node={selected} trace={trace}
+                              onSelect={setSelectedId} />
+                </div>
+              )}
+            </>
+          ) : (
           <div className="trace-layout">
             {/* Left: node browser */}
             <aside className="trace-side">
@@ -454,6 +481,7 @@ export default function Traceability() {
               </div>
             </aside>
           </div>
+          )}
         </>
       )}
     </section>

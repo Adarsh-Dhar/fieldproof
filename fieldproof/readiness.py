@@ -680,3 +680,15 @@ def inspect_project(project: str) -> dict:
         "files": [{"path": rel, **info}
                   for rel, info in sorted(files.items())],
     }
+
+
+def current_manifest_sha256(project: str) -> str:
+    """Return the current evidence manifest digest without starting an
+    audit or writing project/run state.
+
+    Uses the same inventory and hashing rules as inspect_project(), so the
+    digest matches what readiness and audit ingestion record.
+    """
+    d = project_dir(project)
+    _, _, digest = _inventory(d)
+    return digest

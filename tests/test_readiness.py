@@ -314,19 +314,40 @@ def test_ready_project_starts_without_acknowledgement(projects, client):
     assert r.json()["run_id"]
 
 
-def test_warning_level_project_can_start_audit(projects, client):
-    obs = OBS + "OBS-2,SV-99,Plecotus auritus,2026-06-24T23:10," \
-                "52.001,-1.498,10\n"
+def test_warning_project_requires_manifest_ack(projects, client):
+    obs = OBS + ("OBS-2,SV-99,Plecotus auritus,"
+                 "2026-06-24T23:10,52.001,-1.498,10\n")
     make_project(projects, name="warned-p", obs=obs)
-    # warnings require explicit acknowledgement
+    readiness = client.get("/projects/warned-p/readiness").json()
+    digest = readiness["manifest_sha256"]
+    # No acknowledgement.
     r = client.post("/projects/warned-p/runs", params={"offline": True})
     assert r.status_code == 409
     assert r.json()["detail"]["code"] == "READINESS_ACK_REQUIRED"
-    # acknowledged warnings allow the audit
-    r = client.post("/projects/warned-p/runs",
-                    params={"offline": True, "acknowledge_warnings": True})
-    assert r.status_code == 200, r.text
-    assert r.json()["run_id"]
-    job = next(j for j in api._JOBS.values()
-               if j.get("acknowledge_warnings"))
-    assert job["readiness"]["status"] == "ready_with_warnings"
+    # Exact hash acknowledgement.
+    r = client.post(
+        "/projects/warned-p/runs",
+        params={"offline": True,
+                "acknowledged_manifest_sha256": digest},
+    )
+    assert r.status_code == 200
+
+
+def test_stale_manifest_ack_is_rejected(projects, client):
+    obs = OBS + ("OBS-2,SV-99,Plecotus auritus,"
+                 "2026-06-24T23:10,52.001,-1.498,10\n")
+    d = make_project(projects, name="stale-p", obs=obs)
+    old_hash = client.get(
+        "/projects/stale-p/readiness").json()["manifest_sha256"]
+    # Change the evidence after acknowledgement.
+    with (d / "observations.csv").open("a") as f:
+        f.write("OBS-3,SV-1,Pipistrellus pipistrellus,"
+                "2026-06-24T23:30,52.001,-1.498,10\n")
+    r = client.post(
+        "/projects/stale-p/runs",
+        params={"offline": True,
+                "acknowledged_manifest_sha256": old_hash},
+    )
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "READINESS_ACK_REQUIRED"
+    assert r.json()["detail"]["reason"] == "manifest_changed"

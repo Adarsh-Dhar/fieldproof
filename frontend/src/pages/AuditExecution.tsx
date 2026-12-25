@@ -20,6 +20,7 @@ export default function AuditExecution() {
   const [status, setStatus] = useState<RunStatus | null>(null);
   const [readiness, setReadiness] = useState<ProjectReadiness | null>(null);
   const [ackWarnings, setAckWarnings] = useState(false);
+  const [ackManifestSha, setAckManifestSha] = useState("");
   const [err, setErr] = useState("");
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -54,9 +55,25 @@ export default function AuditExecution() {
   useEffect(() => {
     setReadiness(null);
     setAckWarnings(false);
+    setAckManifestSha("");
     if (!project) return;
     api.readiness(project).then(setReadiness).catch(() => setReadiness(null));
   }, [project]);
+
+  // The acknowledgement is bound to one evidence manifest: if the displayed
+  // readiness hash changes (evidence edited), the old acknowledgement is
+  // invalid and must be given again.
+  useEffect(() => {
+    if (ackManifestSha && readiness?.manifest_sha256 &&
+        ackManifestSha !== readiness.manifest_sha256) {
+      setAckWarnings(false);
+      setAckManifestSha("");
+    }
+  }, [readiness?.manifest_sha256, ackManifestSha]);
+
+  const warningsAcknowledged =
+    ackWarnings && !!readiness?.manifest_sha256 &&
+    ackManifestSha === readiness.manifest_sha256;
 
   async function start() {
     if (!project) return;
@@ -73,12 +90,18 @@ export default function AuditExecution() {
       setErr(startErrorMessage(undefined, r));
       return;
     }
-    if (warningsNeedAck(r) && !ackWarnings) {
-      setErr(startErrorMessage(undefined, r));
+    const validAck = ackWarnings && ackManifestSha === r.manifest_sha256;
+    if (warningsNeedAck(r) && !validAck) {
+      setAckWarnings(false);
+      setAckManifestSha("");
+      setErr(
+        "The evidence changed or readiness was refreshed. " +
+        "Review the current warnings and acknowledge them again.");
       return;
     }
     try {
-      const res: any = await api.startRun(project, offline, ackWarnings);
+      const res: any = await api.startRun(
+        project, offline, validAck ? r.manifest_sha256 : undefined);
       chooseRun(res.run_id);
     } catch (e: any) {
       if (e instanceof ApiError &&
@@ -111,7 +134,12 @@ export default function AuditExecution() {
         {readiness?.status === "ready_with_warnings" && (
           <label className="inline">
             <input type="checkbox" checked={ackWarnings}
-              onChange={(e) => setAckWarnings(e.target.checked)} />
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setAckWarnings(checked);
+                setAckManifestSha(
+                  checked ? readiness?.manifest_sha256 ?? "" : "");
+              }} />
             I have reviewed the readiness warnings and want to proceed.
           </label>
         )}
@@ -121,7 +149,8 @@ export default function AuditExecution() {
           Offline mode (scripted model — clearly labelled, not AI judgement)
         </label>
         <button onClick={start}
-                disabled={!project || startDisabled(readiness, ackWarnings)}>
+                disabled={!project ||
+                          startDisabled(readiness, warningsAcknowledged)}>
           Start audit
         </button>
         {err && <p className="error">{err}</p>}
