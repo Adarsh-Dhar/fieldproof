@@ -339,3 +339,47 @@ def build_dashboard() -> dict:
         "latest_approved_report": latest_approved_report,
         "pending_reaudit_projects": pending_reaudit_projects,
     }
+
+
+def build_reports(page: int = 1, page_size: int = 25) -> dict:
+    """Paginated report archive: every audit run across all projects,
+    newest first, with the fields the reports UI needs.
+
+    Same read-only aggregation rules as build_dashboard — stored records
+    only, no jobs, no model calls, no writes.
+    """
+    page = max(1, int(page))
+    page_size = min(100, max(1, int(page_size)))
+    items = []
+    if config.PROJECTS.is_dir():
+        for p in sorted(config.PROJECTS.iterdir()):
+            if not p.is_dir():
+                continue
+            pid = p.name
+            try:
+                meta = _project_meta(p)
+                entries = _run_entries(pid)
+            except Exception:
+                meta, entries = {}, []
+            is_demo = bool(meta.get("fieldproof_demo"))
+            project_name = meta.get("name") or pid
+            for aid, rid, rec, st in entries:
+                run = _run_payload(pid, aid, rid, rec, st)
+                items.append({
+                    **run,
+                    "project_name": project_name,
+                    "is_demo": is_demo,
+                    "demo_scenario": meta.get("demo_scenario") or "",
+                })
+    items.sort(key=lambda r: (r.get("started_at") or "",
+                              r.get("created_at") or ""), reverse=True)
+    total = len(items)
+    start = (page - 1) * page_size
+    return {
+        "generated_at": _utcnow(),
+        "items": items[start:start + page_size],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": (total + page_size - 1) // page_size if total else 0,
+    }

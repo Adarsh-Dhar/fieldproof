@@ -39,6 +39,17 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
+# Local convenience: uvicorn does not read .env itself, so load the
+# repo-root env file before `config` snapshots os.environ. Skipped under
+# pytest (tests set their own env) and when FIELDPROOF_NO_DOTENV=1.
+import sys as _sys
+if "pytest" not in _sys.modules and os.getenv("FIELDPROOF_NO_DOTENV") != "1":
+    try:
+        from dotenv import load_dotenv as _load_dotenv
+        _load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+    except Exception:
+        pass
+
 from fastapi import (Depends, FastAPI, File, Form, Header, HTTPException,
                      Request, UploadFile)
 from fastapi.middleware.cors import CORSMiddleware
@@ -197,6 +208,25 @@ class LoginIn(BaseModel):
     api_key: str
 
 
+@app.get("/auth/config")
+def auth_config():
+    """Public auth configuration for the frontend.
+
+    Tells the SPA whether SSO (Auth0) is enabled and which tenant/audience
+    to request tokens for. Contains no secrets — the Auth0 client ID and
+    domain are public by design.
+    """
+    return {
+        "api_key_auth": bool(API_KEY),
+        "auth0": {
+            "enabled": config.AUTH0_ENABLED,
+            "domain": config.AUTH0_DOMAIN,
+            "audience": config.AUTH0_AUDIENCE,
+            "client_id": config.AUTH0_CLIENT_ID,
+        } if config.AUTH0_ENABLED else {"enabled": False},
+    }
+
+
 @app.post("/auth/session")
 def login(body: LoginIn):
     """Exchange the shared API key for a short-lived bearer token."""
@@ -214,6 +244,33 @@ def login(body: LoginIn):
 class UserLoginIn(BaseModel):
     email: str
     password: str
+
+
+class UserRegisterIn(BaseModel):
+    full_name: str
+    email: str
+    password: str
+
+
+@app.post("/auth/register", status_code=201)
+def user_register(body: UserRegisterIn):
+    """Self-service sign-up.
+
+    Open registration always creates a `read_only_auditor` account with
+    unverified credentials — privileged roles can only be granted by an
+    administrator afterwards. Disable in hardened deployments by removing
+    "/auth/register" from AUTH_PUBLIC_PATHS.
+    """
+    try:
+        user = auth_users.create_user(
+            full_name=body.full_name, email=body.email,
+            password=body.password, role="read_only_auditor")
+    except ValueError as e:
+        msg = str(e)
+        raise HTTPException(409 if "already exists" in msg else 422, msg)
+    sess = auth_sessions.create_session(user)
+    return {"token": sess["token"], "expires_in": sess["expires_in"],
+            "expires_at": sess["expires_at"], "user": sess["user"]}
 
 
 @app.post("/auth/login")
@@ -400,7 +457,8 @@ def _output_writable() -> bool:
 
 
 # Paths reachable without credentials even when auth is enabled.
-AUTH_PUBLIC_PATHS = {"/auth/session", "/auth/login", "/healthz", "/readyz"}
+AUTH_PUBLIC_PATHS = {"/auth/session", "/auth/login", "/auth/register",
+                     "/auth/config", "/healthz", "/readyz"}
 
 
 def _auth(request: Request,
@@ -795,6 +853,17 @@ def get_dashboard():
     """
     from .dashboard import build_dashboard
     return build_dashboard()
+
+
+@app.get("/reports")
+def list_reports(page: int = 1, page_size: int = 25):
+    """Paginated audit-report archive across all projects.
+
+    Read-only aggregation of stored run records — powers the global
+    Reports page. `page` is 1-based; `page_size` is clamped to 1–100.
+    """
+    from .dashboard import build_reports
+    return build_reports(page=page, page_size=page_size)
 
 
 # ------------------------------------------------------- guided demo mode ----

@@ -31,6 +31,18 @@ UPLOAD_RATE_LIMIT_PER_MIN = int(os.getenv("FIELDPROOF_UPLOAD_RATE_LIMIT", "120")
 # themselves started — every such approval is flagged as a recorded
 # exception in the approval record. Default "0" blocks self-approval.
 ALLOW_SELF_APPROVAL = os.getenv("FIELDPROOF_ALLOW_SELF_APPROVAL", "0") == "1"
+# Optional Auth0 OIDC SSO. When both are set, bearer tokens issued by Auth0
+# (RS256 JWTs verified against the tenant JWKS) are accepted as user
+# identities; FieldProof still owns roles, permissions and credentials.
+AUTH0_DOMAIN = os.getenv("FIELDPROOF_AUTH0_DOMAIN", "").strip()
+AUTH0_AUDIENCE = os.getenv("FIELDPROOF_AUTH0_AUDIENCE", "").strip()
+# Public SPA client id — not a secret, exposed via /auth/config.
+AUTH0_CLIENT_ID = os.getenv("FIELDPROOF_AUTH0_CLIENT_ID", "").strip()
+# Namespaced claim an Auth0 Action can set to pre-assign a FieldProof role.
+AUTH0_ROLE_CLAIM = os.getenv(
+    "FIELDPROOF_AUTH0_ROLE_CLAIM", "https://fieldproof/role").strip()
+AUTH0_ENABLED = bool(AUTH0_DOMAIN and AUTH0_AUDIENCE
+                     and AUTH0_CLIENT_ID)
 TIMEZONE = "Europe/London"
 
 # Audit scope. FieldProof is an evidence audit, not a regulatory certification.

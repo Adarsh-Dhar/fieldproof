@@ -301,7 +301,7 @@ function NodeDetail({ node, trace, onSelect }: {
 }
 
 export default function Traceability() {
-  const { runId, Selectors } = useSelection();
+  const { project, runId, Selectors } = useSelection();
   const [trace, setTrace] = useState<TraceData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");

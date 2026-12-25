@@ -329,3 +329,56 @@ def test_recent_runs_sorted_newest_first(client):
     add_job("jnew", "p1", "new", status="finished", mode="live")
     d = dashboard(client)
     assert [r["run_id"] for r in d["recent_runs"]] == ["new", "old"]
+
+
+def reports(client, **params):
+    r = client.get("/reports", params=params)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_reports_empty(client):
+    d = reports(client)
+    assert d["items"] == [] and d["total"] == 0
+    assert d["total_pages"] == 0 and d["page"] == 1
+
+
+def test_reports_lists_runs_newest_first(client):
+    make_project("p1", {"name": "Alpha", "fieldproof_demo": True,
+                        "demo_scenario": "wetland"})
+    make_project("p2", {"name": "Beta"})
+    add_run("p1", "r-old", runtime={"mode": "offline",
+                                    "started_at": "2026-01-01T00:00:00+00:00"},
+            findings={"F1": "high"})
+    add_job("j-old", "p1", "r-old", status="finished")
+    add_run("p2", "r-new", runtime={"mode": "offline",
+                                    "started_at": "2026-12-01T00:00:00+00:00"},
+            findings={"F1": "low", "F2": "low"},
+            approval={"decision": "approve"})
+    add_job("j-new", "p2", "r-new", status="finished", decision="approve")
+    d = reports(client)
+    assert d["total"] == 2 and len(d["items"]) == 2
+    assert [i["run_id"] for i in d["items"]] == ["r-new", "r-old"]
+    new = d["items"][0]
+    assert new["project"] == "p2" and new["project_name"] == "Beta"
+    assert new["decision"] == "approve" and new["findings"] == 2
+    old = d["items"][1]
+    assert old["project_name"] == "Alpha" and old["is_demo"] is True
+    assert old["demo_scenario"] == "wetland"
+
+
+def test_reports_pagination(client):
+    make_project("p1")
+    for i in range(5):
+        add_run("p1", f"r{i}", runtime={
+            "mode": "offline",
+            "started_at": f"2026-01-0{i + 1}T00:00:00+00:00"})
+        add_job(f"j{i}", "p1", f"r{i}", status="finished")
+    d = reports(client, page=1, page_size=2)
+    assert d["total"] == 5 and d["total_pages"] == 3
+    assert len(d["items"]) == 2 and d["page"] == 1
+    d2 = reports(client, page=3, page_size=2)
+    assert len(d2["items"]) == 1 and d2["page"] == 3
+    # page_size is clamped to 100; page is clamped to >= 1.
+    d3 = reports(client, page=0, page_size=500)
+    assert d3["page"] == 1 and d3["page_size"] == 100

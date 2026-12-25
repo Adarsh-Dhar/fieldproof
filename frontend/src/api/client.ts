@@ -1,6 +1,8 @@
 // Thin API client for the FieldProof FastAPI backend. No business logic here —
 // the backend owns all audit state; this only transports it.
 
+import { getAuth0Token } from "../auth0";
+
 const BASE = (import.meta as any).env?.VITE_API_URL ?? "/api";
 // Bearer token minted by POST /auth/session. The shared API key itself is
 // never stored in or shipped with the frontend bundle.
@@ -89,8 +91,14 @@ function friendlyMessage(status: number, detail: any): { code: string; message: 
   return { code: `HTTP_${status}`, message: text || STATUS_MESSAGES[status] || `Request failed (${status}).` };
 }
 
+/** Bearer token for API calls: Auth0 SSO token when signed in via SSO,
+ *  otherwise the stored FieldProof session token. */
+async function accessToken(): Promise<string> {
+  return (await getAuth0Token()) ?? getToken();
+}
+
 async function req<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
-  const token = getToken();
+  const token = await accessToken();
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, {
@@ -126,7 +134,7 @@ async function req<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
 /** Binary variant of req(): same auth, error handling and 401 session
  *  clearing, but returns the raw Blob for downloads (e.g. PDF reports). */
 async function reqBlob(path: string, opts: RequestInit = {}): Promise<Blob> {
-  const token = getToken();
+  const token = await accessToken();
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, {
@@ -164,6 +172,10 @@ export const api = {
     req<{ token: string; expires_in: number; user: SessionUser }>(
       "/auth/login", { method: "POST",
         body: JSON.stringify({ email, password }) }),
+  register: (full_name: string, email: string, password: string) =>
+    req<{ token: string; expires_in: number; user: SessionUser }>(
+      "/auth/register", { method: "POST",
+        body: JSON.stringify({ full_name, email, password }) }),
   logout: () => req("/auth/logout", { method: "POST" }),
   me: () => req<SessionUser & { permissions: string[] }>("/auth/me"),
   listUsers: () => req<{ users: any[] }>("/auth/users"),
@@ -186,21 +198,21 @@ export const api = {
   listProjects: () => req<string[]>("/projects"),
   createProject: (p: ProjectIn) =>
     req("/projects", { method: "POST", body: JSON.stringify(p) }),
-  projectMeta: (p: string) => req(`/projects/${p}`),
+  projectMeta: (p: string) => req(`/projects/${encodeURIComponent(p)}`),
   updateProject: (p: string, body: ProjectIn) =>
-    req(`/projects/${p}`, { method: "PUT", body: JSON.stringify(body) }),
-  projectFiles: (p: string) => req<FileInfo[]>(`/projects/${p}/files`),
-  readiness: (p: string) => req<ProjectReadiness>(`/projects/${p}/readiness`),
-  projectRuns: (p: string) => req<RunRef[]>(`/projects/${p}/runs`),
+    req(`/projects/${encodeURIComponent(p)}`, { method: "PUT", body: JSON.stringify(body) }),
+  projectFiles: (p: string) => req<FileInfo[]>(`/projects/${encodeURIComponent(p)}/files`),
+  readiness: (p: string) => req<ProjectReadiness>(`/projects/${encodeURIComponent(p)}/readiness`),
+  projectRuns: (p: string) => req<RunRef[]>(`/projects/${encodeURIComponent(p)}/runs`),
   uploadFile: (p: string, file: File, path?: string,
                mode: "evidence" | "photos" = "evidence") => {
     const fd = new FormData();
     fd.append("file", file, path ?? file.name);
     fd.append("upload_mode", mode);
-    return req(`/projects/${p}/files`, { method: "POST", body: fd });
+    return req(`/projects/${encodeURIComponent(p)}/files`, { method: "POST", body: fd });
   },
   deleteFile: (p: string, path: string) =>
-    req<{ deleted: string }>(`/projects/${p}/files`, {
+    req<{ deleted: string }>(`/projects/${encodeURIComponent(p)}/files`, {
       method: "DELETE",
       body: JSON.stringify({ path, confirm: true }),
     }),
@@ -273,6 +285,8 @@ export const api = {
       `/runs/${id}/evidence-requests/${requestId}/fulfill`,
       { method: "POST", body: JSON.stringify(body) }),
   dashboard: () => req<DashboardData>("/dashboard"),
+  reports: (page = 1, pageSize = 25) =>
+    req<ReportsPage>(`/reports?page=${page}&page_size=${pageSize}`),
   demoScenarios: () => req<{ scenarios: DemoScenario[];
                             golden_path?: any }>("/demo/scenarios"),
   createDemoProject: (scenario: string) =>
@@ -876,6 +890,24 @@ export interface DashboardData {
     audited_manifest_sha256: string;
     current_manifest_sha256: string;
   }>;
+}
+
+/* ---- Report archive (/reports) ------------------------------------------- */
+
+export interface ReportRun extends DashboardRun {
+  project: string;
+  project_name: string;
+  is_demo: boolean;
+  demo_scenario?: string;
+}
+
+export interface ReportsPage {
+  generated_at: string;
+  items: ReportRun[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
 }
 
 /* ---- Guided demo (/demo/scenarios, /demo/projects) ---------------------- */

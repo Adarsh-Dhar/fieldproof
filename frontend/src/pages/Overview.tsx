@@ -10,12 +10,11 @@ import ProjectCard from "../components/dashboard/ProjectCard";
 import SeverityOverview from "../components/dashboard/SeverityOverview";
 import ClaimVerdictOverview from "../components/dashboard/ClaimVerdictOverview";
 import RecentAuditActivity from "../components/dashboard/RecentAuditActivity";
-import { isEmptyDashboard, metricCards, PROJECT_OPEN_ROUTE }
-  from "../api/dashboardUtils";
+import { isEmptyDashboard, metricCards } from "../api/dashboardUtils";
 
 export default function Overview() {
   const navigate = useNavigate();
-  const { setProject, chooseRun } = useSelection();
+  const { setProject } = useSelection();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -36,16 +35,20 @@ export default function Overview() {
 
   // Dashboard totals span multiple projects: a click opens the most
   // relevant project/run rather than pretending one page holds the
-  // cross-project total. Selectors stay available for switching.
-  function openRun(projectId: string, apiRunId: string, route: string) {
+  // cross-project total.
+  function openRun(projectId: string, apiRunId: string, section: string,
+                  qs = "") {
     setProject(projectId);
-    chooseRun(apiRunId);
-    navigate(route);
+    // The ?run= param lets the project workspace restore this exact run —
+    // setProject clears the selection, so URL state is the durable carrier.
+    const params = new URLSearchParams(qs.replace(/^\?/, ""));
+    params.set("run", apiRunId);
+    navigate(`/projects/${encodeURIComponent(projectId)}/${section}` +
+              `?${params.toString()}`);
   }
 
   function openProject(projectId: string) {
-    setProject(projectId);
-    navigate(PROJECT_OPEN_ROUTE);
+    navigate(`/projects/${encodeURIComponent(projectId)}`);
   }
 
   /** First recent run matching `pred`, or null. */
@@ -72,33 +75,33 @@ export default function Overview() {
         return;
       case "awaiting_approval": {
         const r = findRun((x) => x.status === "awaiting_approval");
-        if (r?.project) openRun(r.project, r.api_run_id, "/approval");
-        else navigate("/approval");
+        if (r?.project) openRun(r.project, r.api_run_id, "review/approval");
+        else navigate("/work");
         return;
       }
       case "latest_findings": {
         const r = completedRuns().find((x) => (x.findings ?? 0) > 0);
-        if (r?.project) openRun(r.project, r.api_run_id, "/findings");
-        else navigate("/findings");
+        if (r?.project) openRun(r.project, r.api_run_id, "audit/findings");
+        else navigate("/projects");
         return;
       }
       case "pending_reviews": {
         const r = completedRuns().find((x) => (x.pending_reviews ?? 0) > 0);
-        if (r?.project) openRun(r.project, r.api_run_id, "/workbench");
-        else navigate("/workbench");
+        if (r?.project) openRun(r.project, r.api_run_id, "review/queue");
+        else navigate("/work");
         return;
       }
       case "open_evidence_requests": {
         const r = completedRuns()
           .find((x) => (x.open_evidence_requests ?? 0) > 0);
-        if (r?.project) openRun(r.project, r.api_run_id, "/workbench");
-        else navigate("/workbench");
+        if (r?.project) openRun(r.project, r.api_run_id, "review/queue");
+        else navigate("/work");
         return;
       }
       case "pending_reaudits": {
         const p = data.pending_reaudit_projects?.[0];
-        if (p) openRun(p.project, p.api_run_id, "/reaudit");
-        else navigate("/reaudit");
+        if (p) openRun(p.project, p.api_run_id, "review/reaudit");
+        else navigate("/work");
         return;
       }
       default:
@@ -110,35 +113,35 @@ export default function Overview() {
     // Open the run whose completed audit actually produced the count.
     const r = completedRuns().find((x) =>
       (x.severity_counts?.[severity] ?? 0) > 0);
+    const qs = `?severity=${encodeURIComponent(severity)}`;
     if (r?.project) {
-      openRun(r.project, r.api_run_id,
-              `/findings?severity=${encodeURIComponent(severity)}`);
+      openRun(r.project, r.api_run_id, "audit/findings", qs);
     } else {
-      navigate(`/findings?severity=${encodeURIComponent(severity)}`);
+      navigate(`/projects${qs}`);
     }
   }
 
   function openVerdict(verdict: ClaimVerdictType) {
     const r = completedRuns().find((x) =>
       (x.verdict_counts?.[verdict] ?? 0) > 0);
-    const route = `/claims?verdict=${encodeURIComponent(verdict)}`;
+    const qs = `?verdict=${encodeURIComponent(verdict)}`;
     if (r?.project) {
-      openRun(r.project, r.api_run_id, route);
+      openRun(r.project, r.api_run_id, "audit/claims", qs);
     } else {
-      navigate(route);
+      navigate(`/projects${qs}`);
     }
   }
 
   function openRemediation(status?: string) {
     const r = completedRuns().find((x) =>
       (x.action_counts?.total ?? 0) > 0);
-    const route = status
-      ? `/findings?tracking=${encodeURIComponent(status)}`
-      : "/compare";
+    const qs = status
+      ? `?tracking=${encodeURIComponent(status)}` : "";
+    const section = status ? "audit/findings" : "review/comparison";
     if (r?.project) {
-      openRun(r.project, r.api_run_id, route);
+      openRun(r.project, r.api_run_id, section, qs);
     } else {
-      navigate(route);
+      navigate(status ? `/projects${qs}` : "/projects");
     }
   }
 
@@ -221,7 +224,7 @@ export default function Overview() {
                 <button type="button" className="link"
                         onClick={() => approved.project && openRun(
                           approved.project,
-                          approved.api_run_id, "/report")}>
+                          approved.api_run_id, "reports")}>
                   {approved.project_name}
                 </button>
                 {" — "}
@@ -244,7 +247,7 @@ export default function Overview() {
                   <li key={p.project}>
                     <button type="button" className="link"
                             onClick={() => openRun(
-                              p.project, p.api_run_id, "/reaudit")}>
+                              p.project, p.api_run_id, "review/reaudit")}>
                       {p.project_name}
                     </button>
                     <span className="hint">
@@ -259,13 +262,13 @@ export default function Overview() {
                                onOpen={(r) => {
                                  if (r.project) {
                                    openRun(r.project, r.api_run_id,
-                                           "/report");
+                                           "reports");
                                  }
                                }}
                                onOpenFindings={(r) => {
                                  if (r.project) {
                                    openRun(r.project, r.api_run_id,
-                                           "/findings");
+                                           "audit/findings");
                                  }
                                }} />
         </>

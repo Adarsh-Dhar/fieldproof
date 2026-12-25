@@ -1,2 +1,5 @@
 allowBuilds:
+  # Postinstall not needed — pure JS lock helper pulled in by
+  # @auth0/auth0-spa-js; skipping keeps the supply-chain policy happy.
+  browser-tabs-lock: false
   esbuild: true

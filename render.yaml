@@ -1,0 +1,60 @@
+# FieldProof backend on Render — blueprint.
+# Render dashboard → New → Blueprint → point at this repo.
+#
+# IMPORTANT: the free instance has an EPHEMERAL filesystem — SQLite DBs,
+# uploaded evidence and run output under /data would be lost on every
+# redeploy/restart. Use a paid plan (starter or higher) so the persistent
+# disk below is available.
+
+services:
+  - type: web
+    name: fieldproof-api
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn fieldproof.api:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /healthz
+    disk:
+      name: fieldproof-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: FIELDPROOF_ENV
+        value: production
+      # Persistent paths — the disk is mounted at /data.
+      - key: FIELDPROOF_OUTPUT
+        value: /data/runs
+      - key: FIELDPROOF_PROJECTS
+        value: /data/projects
+      - key: FIELDPROOF_MODEL
+        value: gemini-3.1-flash-lite
+      - key: FIELDPROOF_AGENT_MIN_INTERVAL
+        value: "6.5"
+      # Browser origins allowed to call the API. Set to your Vercel URL,
+      # e.g. https://fieldproof-zyrelix.vercel.app — no wildcards allowed
+      # in production (the app refuses to start otherwise).
+      - key: FIELDPROOF_CORS
+        sync: false
+      # Secrets — generate with `openssl rand -hex 32`, ≥32 chars, distinct.
+      - key: FIELDPROOF_API_KEY
+        sync: false
+      - key: FIELDPROOF_TOKEN_SECRET
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      # Optional Auth0 SSO — see ops/AUTH0.md. Leave unset to use
+      # self-hosted email/password accounts only.
+      - key: FIELDPROOF_AUTH0_DOMAIN
+        sync: false
+      - key: FIELDPROOF_AUTH0_AUDIENCE
+        sync: false
+      - key: FIELDPROOF_AUTH0_CLIENT_ID
+        sync: false
+      # Optional: namespaced claim an Auth0 Action sets to pre-assign a
+      # FieldProof role on first login (default read_only_auditor).
+      - key: FIELDPROOF_AUTH0_ROLE_CLAIM
+        value: https://fieldproof/role
+      # Optional: set to "1" only if the self-approval exception policy
+      # (MANUAL_STEPS.md §3.3) has been decided and documented.
+      - key: FIELDPROOF_ALLOW_SELF_APPROVAL
+        value: "0"

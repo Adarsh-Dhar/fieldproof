@@ -7,77 +7,22 @@
 > source endpoint, rule titles + glossary, report provenance, and the
 > golden-path demo preflight/reset. Operator scripts `scripts/backup.sh`
 > and `scripts/manage_user.py` (first-admin bootstrap) are included.
-> What remains below is genuinely manual: secrets, accounts, credentials
-> verification, domain/DNS, and rehearsal.
+> What remains below is genuinely manual: accounts, credentials
+> verification, deployment dashboards, and rehearsal.
+>
+> **Decisions so far:** secrets generated (`.env` + Render env vars);
+> identity = **Auth0 SSO** (implemented — `ops/AUTH0.md`) with
+> self-hosted Argon2 accounts as fallback; deployment = Render backend +
+> Vercel frontend; backups declined (§1.2); Docker hardening verified
+> (§1.3).
 
-Everything below is work that **cannot be done by the agent** — secrets, accounts,
-domains, credentials, and real-world decisions. The development plan (phases 1–4)
-is implemented in code; this document covers what you must do by hand to finish
-each phase and reach pre-UI-testing readiness.
+Everything below is work that **cannot be done by the agent** — accounts,
+credentials, dashboard configuration, and real-world decisions. The
+development plan (phases 1–4) is implemented in code; this document covers
+what you must do by hand to finish each phase and reach pre-UI-testing
+readiness.
 
 Legend: 🔴 blocking / 🟡 recommended / 🔵 demo & presentation
-
----
-
-## Phase 0 — Before any code is merged
-
-### 0.1 Decide the identity model (🔴 decision required)
-
-The plan offers two paths for individual user accounts. **You must pick one** —
-the code cannot choose for you:
-
-- **Option A — Self-hosted accounts (staging/demo):** Argon2 password hashing +
-  server-side revocable sessions in `fieldproof/auth/`. No external dependency,
-  works offline. Acceptable for the golden-path demo and internal testing.
-- **Option B — OIDC identity provider (production):** Keycloak, Authentik,
-  Entra ID, Google Workspace, etc. More work up front; required if this goes to
-  real clients.
-
-**Your action:**
-- [ ] Choose A or B (recommend: build A for the demo, design `sessions.py` so an
-      OIDC backend can replace it later).
-- [ ] If B: pick the provider, create the tenant/app registration, note the
-      issuer URL, client ID and client secret. These go in `.env` — never in code.
-
-### 0.2 Generate production secrets (🔴)
-
-The agent will implement fail-closed production auth, but **you** must generate
-the actual secret values:
-
-```bash
-# Generate a strong API key (shared secret for service-to-service/script access)
-openssl rand -hex 32
-
-# Generate a separate token-signing secret (session token HMAC)
-openssl rand -hex 32
-```
-
-**Your action:**
-- [ ] Run the two commands above.
-- [ ] Paste both into `.env` as `FIELDPROOF_API_KEY` and
-      `FIELDPROOF_TOKEN_SECRET` (do **not** reuse one for the other).
-- [ ] Confirm `.env` is in `.gitignore` and never committed.
-- [ ] Decide who holds a copy of these secrets (password manager, vault) and
-      who is allowed to rotate them.
-
-### 0.3 Model API key (🔴 for live-pipeline demo)
-
-The golden-path demo needs the live Gemini pipeline, not offline scripts.
-
-**Your action:**
-- [ ] Ensure `GOOGLE_API_KEY` in `.env` is a **paid-tier / sufficiently-quota'd**
-      key — free-tier Gemini keys hit rate limits mid-audit (~10–15 req/min) and
-      will make a live demo unreliable.
-- [ ] Verify quota headroom before demo day: run one full audit of
-      `demo/projects/flawed` end-to-end and time it.
-- [ ] Set `FIELDPROOF_AGENT_MIN_INTERVAL` in `.env` if pacing is needed
-      (e.g. `4` seconds between agent calls).
-- [ ] Keep `gemini_results*.json` as recorded offline fixtures only. Note:
-      offline mode does **not** replay these files — `fieldproof/offline.py`
-      uses a scripted `OfflineModel` with fixed text rules. The JSON files
-      are excluded from evidence uploads (`uploadPlan.ts`) and are not an
-      automatic fallback; label any offline output as scripted, never as a
-      live AI judgement.
 
 ---
 
@@ -85,41 +30,42 @@ The golden-path demo needs the live Gemini pipeline, not offline scripts.
 
 ### 1.1 Production environment configuration (🔴)
 
-**Your action:**
-- [ ] Decide where production runs (the compose stack, a VM, k8s, etc.).
-- [ ] Set in `.env`:
+**Decided:** backend on **Render**, frontend on **Vercel**.
 
-  ```env
-  FIELDPROOF_ENV=production
-  FIELDPROOF_CORS=https://<your-real-domain>
-  FIELDPROOF_VERSION=<release version>
-  FIELDPROOF_BUILD_SHA=<git sha>
-  ```
+- `render.yaml` (repo root) is a Render Blueprint for the backend — Python
+  web service, persistent disk at `/data`, `FIELDPROOF_ENV=production`.
+- `ops/DEPLOY.md` has the step-by-step for both platforms, including the
+  env vars to set in each dashboard.
 
-- [ ] Verify the app **refuses to start** in production without
-      `FIELDPROOF_API_KEY` + `FIELDPROOF_TOKEN_SECRET` (this is a test you run,
-      not code you write). Note: `.env` is read automatically by
-      `docker compose` (`env_file`), but a **local** `uvicorn` run does not
-      load `.env` — export the variables or prefix them inline as below:
+**Your action (dashboard work — cannot be done from the repo):**
+- [ ] Render → New → Blueprint → this repo; fill in the `sync: false`
+      env vars (`FIELDPROOF_API_KEY`, `FIELDPROOF_TOKEN_SECRET`,
+      `GOOGLE_API_KEY`, `FIELDPROOF_CORS`).
+- [ ] Vercel → import repo, Root Directory `frontend`, env
+      `VITE_API_URL=https://<render-service>.onrender.com`.
+- [ ] After the Vercel URL is known, set `FIELDPROOF_CORS` on Render to
+      that exact origin and restart the backend.
+- [ ] Run the post-deploy checks in `ops/DEPLOY.md` §3.
 
-  ```bash
-  FIELDPROOF_ENV=production FIELDPROOF_API_KEY= FIELDPROOF_TOKEN_SECRET= \
-    .venv/bin/python -m uvicorn fieldproof.api:app --port 8000   # expect startup failure
-  ```
+Production still requires `FIELDPROOF_API_KEY` ≥ 32 chars and
+`FIELDPROOF_TOKEN_SECRET` ≥ 32 chars and **different** from the API key —
+the generated `openssl rand -hex 32` values satisfy this. To verify the
+fail-closed behaviour locally:
 
-  Production also requires `FIELDPROOF_API_KEY` ≥ 32 chars and
-  `FIELDPROOF_TOKEN_SECRET` ≥ 32 chars and **different** from the API key —
-  `openssl rand -hex 32` (64 hex chars) satisfies this.
+```bash
+FIELDPROOF_ENV=production FIELDPROOF_API_KEY= FIELDPROOF_TOKEN_SECRET= \
+  .venv/bin/python -m uvicorn fieldproof.api:app --port 8000   # expect startup failure
+```
 
-- [ ] Set `FIELDPROOF_CORS` to your real domain only — no wildcards.
+### 1.2 Database backup schedule (🟡) — skipped by owner decision
 
-### 1.2 Database backup schedule (🟡)
+**Decision:** no backup schedule for this deployment. Consequence: on
+Render the SQLite stores and evidence live on the service's persistent
+disk — if the disk or service is lost, project history, review events
+and uploaded evidence are gone. `store.backup_all` and
+`scripts/backup.sh` remain available if this changes.
 
-The backup routine is implemented: `store.backup_all(dest_dir)` uses the
-SQLite backup API for `fieldproof.db` and `adk_sessions.db` and copies the
-project-evidence and run-output directories into a timestamped folder.
-`scripts/backup.sh` is a ready-made wrapper — **you** own the schedule,
-the destination and the restore drill.
+<details><summary>Original checklist (not required)</summary>
 
 **Your action:**
 - [ ] Decide backup destination (separate volume, S3, off-site) — pass it
@@ -162,26 +108,26 @@ the destination and the restore drill.
 
 - [ ] Document the restore procedure in your runbook (commands + expected output).
 
-### 1.3 Docker network hardening (🟡)
+</details>
 
-`docker-compose.yml` already keeps the backend off the host network — only
-nginx publishes `8080:80`; the backend port is commented out with a
-localhost-only binding (`127.0.0.1:8000:8000`) left as a debugging option.
+### 1.3 Docker network hardening (🟡) — done
 
-**Your action:**
-- [ ] After redeploy, verify `curl http://<host>:8000/healthz` from **outside**
-      the docker network fails, while `http://<host>:8080/api/healthz` (via
-      nginx) works.
-- [ ] If you run scripts against the API from the host, exec them inside the
-      backend container instead (`docker compose exec backend python ...`).
+Verified: only nginx publishes a port (`8080:80`); the backend is
+reachable solely over the internal compose network. Not applicable to
+the Render/Vercel deployment — Render exposes only the web service's
+HTTP port, and the SPA calls the API directly with bearer auth.
 
 ### 1.4 Structured logging / monitoring (🟡)
 
+Runbook created: **`ops/LOGGING.md`** covers Render log streams,
+`/readyz` vs `/healthz` uptime monitoring, and retention.
+
 **Your action:**
-- [ ] Decide where logs go (stdout → your log aggregator, or a file you rotate).
-- [ ] If you have uptime monitoring, point it at `/readyz` (not `/healthz` —
-      readiness fails on degraded state, liveness shouldn't).
-- [ ] Set log retention policy.
+- [ ] In Render, decide whether dashboard logs are enough or add a Log
+      Stream to an aggregator (see `ops/LOGGING.md`).
+- [ ] Point uptime monitoring at `https://<service>.onrender.com/readyz`
+      with a ≥60 s timeout (Render cold starts).
+- [ ] Set the log retention policy per `ops/LOGGING.md`.
 
 ---
 
@@ -248,31 +194,26 @@ people:
   | Reviewing ecologist | `ecologist_reviewer` |
   | External auditor / observer | `read_only_auditor` |
 
-- [ ] For Option A (self-hosted): create each account with
-      `scripts/manage_user.py` (below), hand out initial credentials via a
-      secure channel. **Note:** the app does NOT force a password change on
-      first login — passwords must be ≥ 12 characters and are stored as
-      Argon2id hashes. If you need forced rotation, change passwords via
-      `set-password` after first login and treat the initial credential as
-      single-use.
+- [ ] Auth0 SSO is implemented (`fieldproof/auth/auth0.py` + SPA login).
+      Follow `ops/AUTH0.md` to create the tenant app + API and set the
+      three `FIELDPROOF_AUTH0_*` env vars on Render. Users are
+      **auto-provisioned on first SSO login** (role from the
+      `https://fieldproof/role` claim, else `read_only_auditor`).
+- [ ] Assign each person's real role in the app after first login
+      (admin → users), and verify ecologist credentials per §3.2.
+- [ ] Self-hosted accounts remain available as a fallback — create them
+      with `scripts/manage_user.py` if needed (on Render, run via the
+      service shell; the script honours `FIELDPROOF_OUTPUT`, which is
+      `/data/runs` there):
 
   ```bash
-  # Bootstrap the FIRST administrator (the /auth/users API requires an
-  # existing admin, so the first account can only be created this way):
-  .venv/bin/python scripts/manage_user.py create \
+  python scripts/manage_user.py create \
       --name "Ada Admin" --email ada@example.com --role administrator
-
-  # Subsequent accounts can be created the same way, or by an admin via
-  # POST /auth/users / the frontend once logged in:
-  .venv/bin/python scripts/manage_user.py list
-  .venv/bin/python scripts/manage_user.py set-password someone@example.com
+  python scripts/manage_user.py list
+  python scripts/manage_user.py set-password someone@example.com
   ```
 
-  Inside Docker: `docker compose exec backend python scripts/manage_user.py ...`
-  (the script honours `FIELDPROOF_OUTPUT`, so it hits the same database).
-
-- [ ] For Option B (OIDC): create the accounts/groups in your IdP and map
-      groups → FieldProof roles.
+  Locally: `.venv/bin/python scripts/manage_user.py ...`.
 
 ### 3.2 Verify professional credentials (🔴 — cannot be automated)
 
@@ -306,8 +247,9 @@ record is flagged `self_approval_exception: true`.
 **Your action:**
 - [ ] Decide whether exceptions are allowed at all (recommend: allowed only for
       the administrator, always recorded). If yes, set
-      `FIELDPROOF_ALLOW_SELF_APPROVAL=1` in the deployment `.env` — it is a
-      deployment-wide switch, there is no per-user grant.
+      `FIELDPROOF_ALLOW_SELF_APPROVAL=1` as a Render env var (it is already
+      `"0"` in `render.yaml`) — it is a deployment-wide switch, there is no
+      per-user grant.
 - [ ] Write the policy down (who may grant, what must be recorded)
       so the exception trail is auditable.
 
@@ -317,8 +259,9 @@ record is flagged `self_approval_exception: true`.
 - [ ] Decide retention period for review events and audit runs.
 - [ ] Decide who can export the full review history (probably admin +
       auditor roles only).
-- [ ] Confirm append-only review events are covered by your backup schedule
-      (Phase 1.2) — losing review history defeats the purpose.
+- [ ] Note: backups were declined (§1.2), so review events and audit runs
+      have no off-box copy — losing the Render disk loses the audit trail.
+      Revisit if this deployment ever holds real client data.
 
 ---
 
@@ -376,11 +319,11 @@ Maintain a list (password manager entry) of:
 
 | Secret | Where it lives | Who can rotate |
 |---|---|---|
-| `GOOGLE_API_KEY` | `.env`, Google Cloud console | you |
-| `FIELDPROOF_API_KEY` | `.env`, deployment env | you |
-| `FIELDPROOF_TOKEN_SECRET` | `.env`, deployment env | you |
-| OIDC client secret (if Option B) | IdP console + `.env` | you |
-| DB backups | backup destination | you |
+| `GOOGLE_API_KEY` | `.env` (local), Render env vars, Google Cloud console | you |
+| `FIELDPROOF_API_KEY` | `.env` (local), Render env vars | you |
+| `FIELDPROOF_TOKEN_SECRET` | `.env` (local), Render env vars | you |
+| Auth0 tenant domain / API identifier / SPA client ID | Auth0 console + Render env vars (all public values, no secret) | you |
+| DB backups | none — backups declined (§1.2) | — |
 
 ### 5.2 Data protection & confidentiality (🔴 — legal, not code)
 
@@ -395,9 +338,11 @@ Maintain a list (password manager entry) of:
 ### 5.3 Release & deployment (🟡)
 
 - [ ] Tag the release (`git tag vX.Y.Z`) once pre-UI checklist is green.
-- [ ] Decide deployment target and who performs deploys.
-- [ ] If using a container registry, create the repo and credentials.
-- [ ] Update `README.md` deploy instructions with the real domain and env vars.
+- [x] Deployment target decided: **Render** (backend, `render.yaml`) +
+      **Vercel** (frontend, Root Directory `frontend`) — see `ops/DEPLOY.md`.
+- [ ] No container registry needed — Render builds from the repo directly.
+- [ ] Deploy instructions live in `ops/DEPLOY.md`; mirror the key steps
+      into `README.md` if you want them in the repo front door.
 
 ### 5.4 Test coordination (🟡)
 
@@ -415,10 +360,8 @@ Maintain a list (password manager entry) of:
 
 Before UI testing starts, these manual items are non-negotiable:
 
-- [ ] 0.2 Secrets generated and stored safely
-- [ ] 0.3 Live-model quota verified with a full rehearsal audit
-- [ ] 1.1 `.env` has `FIELDPROOF_ENV=production` values for the target deploy
-- [ ] 1.2 One backup **restored successfully** at least once
+- [ ] 1.1 Render + Vercel deployed per `ops/DEPLOY.md`; `FIELDPROOF_CORS`
+      set to the Vercel origin; post-deploy checks pass
 - [ ] 3.1 All demo/user accounts created with correct roles
 - [ ] 3.2 At least one reviewer credential actually verified by you
 - [ ] 4.1 Full golden path rehearsed live, end to end

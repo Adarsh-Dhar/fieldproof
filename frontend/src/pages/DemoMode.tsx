@@ -157,7 +157,7 @@ export default function DemoMode() {
       setNotice(
         `Created synthetic demo project ${result.project} ` +
         `(${result.file_count} files). All data is synthetic.`);
-      navigate("/readiness");
+      navigate(`/projects/${encodeURIComponent(result.project)}/evidence/quality`);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e));
     } finally {
@@ -177,7 +177,7 @@ export default function DemoMode() {
         `${result.files_replaced.length} files replaced. ` +
         `Run readiness again before re-auditing.`);
       await refreshProgress(session);
-      navigate("/readiness");
+      navigate(`/projects/${encodeURIComponent(session.project)}/evidence/quality`);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e));
     } finally {

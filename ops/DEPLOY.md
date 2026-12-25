@@ -1,0 +1,81 @@
+# FieldProof — Render (backend) + Vercel (frontend) deployment
+
+Architecture: Vite/React SPA on Vercel calls the FastAPI backend on Render
+directly via `VITE_API_URL`. The backend runs in `FIELDPROOF_ENV=production`
+mode — it refuses to start without strong, distinct `FIELDPROOF_API_KEY` /
+`FIELDPROOF_TOKEN_SECRET` and an explicit `FIELDPROOF_CORS` origin.
+
+## 1. Backend — Render
+
+Option A (recommended): **Blueprint**
+
+1. Push this repo to GitHub/GitLab.
+2. Render dashboard → **New → Blueprint** → select the repo.
+   `render.yaml` creates a Python web service `fieldproof-api` with a
+   1 GB persistent disk mounted at `/data`.
+3. Fill in the `sync: false` env vars when prompted (or later under
+   service → Environment):
+
+   | Var | Value |
+   |---|---|
+   | `FIELDPROOF_API_KEY` | `openssl rand -hex 32` output (≥32 chars) |
+   | `FIELDPROOF_TOKEN_SECRET` | a *different* `openssl rand -hex 32` output |
+   | `GOOGLE_API_KEY` | paid/quota'd Gemini key |
+   | `FIELDPROOF_CORS` | `https://<your-app>.vercel.app` (exact origin) |
+   | `FIELDPROOF_AUTH0_DOMAIN` / `_AUDIENCE` / `_CLIENT_ID` | optional — Auth0 SSO, see `ops/AUTH0.md` |
+
+Option B: manual web service
+
+- Runtime: Python 3.12 · Build: `pip install -r requirements.txt` ·
+  Start: `uvicorn fieldproof.api:app --host 0.0.0.0 --port $PORT --workers 1`
+- Health check path: `/healthz`
+- Add a **persistent disk** (paid plans only) mounted at `/data`, and set
+  `FIELDPROOF_OUTPUT=/data/runs`, `FIELDPROOF_PROJECTS=/data/projects`.
+  Without the disk, SQLite stores and uploaded evidence are wiped on
+  every redeploy — do not run production on the free tier.
+
+After deploy, verify:
+
+```bash
+curl https://<service>.onrender.com/healthz   # {"status":"ok",...}
+curl https://<service>.onrender.com/readyz    # readiness incl. degraded state
+```
+
+## 2. Frontend — Vercel
+
+1. Import the repo in Vercel. Set **Root Directory** to `frontend`.
+2. Framework preset: **Vite** (auto-detected). Build command `pnpm build`
+   or `npm run build`; output `dist`.
+3. Environment variable (Production):
+
+   | Var | Value |
+   |---|---|
+   | `VITE_API_URL` | `https://<service>.onrender.com` (no `/api` suffix — the backend serves routes at root) |
+
+4. Deploy. The SPA fallback is handled by Vercel's Vite preset.
+
+5. Copy the deployment URL (e.g. `https://fieldproof-zyrelix.vercel.app`)
+   into `FIELDPROOF_CORS` on Render and redeploy/restart the backend —
+   production CORS rejects unlisted origins.
+
+## 3. Post-deploy checks
+
+- [ ] Open the Vercel URL → sign in (service key via `/auth/session`, or
+      user login) → Projects list loads.
+- [ ] Browser devtools: API calls go to the Render origin with an
+      `Authorization: Bearer` header; no CORS errors.
+- [ ] `GET /healthz` on Render returns ok; `/readyz` returns ready.
+- [ ] Upload a small evidence file to a demo project and confirm it
+      persists across a backend restart (validates the disk mount).
+
+## Notes
+
+- Auth: with `FIELDPROOF_API_KEY` set, all API routes require a bearer
+  token minted via `POST /auth/session` (service key) or `/auth/login`
+  (user accounts). The key itself is never shipped to the browser.
+- Cold starts: Render free/starter services sleep when idle; the first
+  request after idle can take ~30–60 s. For demos, keep the service warm
+  or use a higher plan.
+- Uploads: Vercel serverless functions are not involved — uploads go
+  straight to Render, so the 50 MB `FIELDPROOF_MAX_FILE_MB` limit applies
+  end-to-end.

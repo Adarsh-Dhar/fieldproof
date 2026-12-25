@@ -1,23 +1,37 @@
 import { useEffect, useState } from "react";
-import { HashRouter, Route, Routes } from "react-router-dom";
+import {
+  HashRouter, Navigate, Route, Routes, useSearchParams,
+} from "react-router-dom";
 import { api, setToken, setCurrentUser, signOut,
-         getCurrentUser } from "./api/client";
-import Sidebar from "./components/Sidebar";
+         getCurrentUser, SessionUser } from "./api/client";
+import { auth0Config, auth0Login, auth0Logout, getAuth0User,
+         handleAuth0Redirect } from "./auth0";
+import { AuthContext } from "./context/AuthContext";
+import { ProjectSelectionProvider } from "./context/ProjectSelectionContext";
+import { useSelection } from "./api/selection";
+import AppShell from "./components/layout/AppShell";
 import Overview from "./pages/Overview";
 import Projects from "./pages/Projects";
+import MyWork from "./pages/MyWork";
+import GlobalReports from "./pages/GlobalReports";
+import Settings from "./pages/Settings";
 import DemoMode from "./pages/DemoMode";
 import NewProject from "./pages/NewProject";
+import ProjectLayout from "./layouts/ProjectLayout";
+import ProjectOverview from "./pages/ProjectOverview";
 import EvidenceUpload from "./pages/EvidenceUpload";
 import EvidenceReadiness from "./pages/EvidenceReadiness";
 import EvidenceMap from "./pages/EvidenceMap";
 import Traceability from "./pages/Traceability";
-import Compare from "./pages/Compare";
 import AuditExecution from "./pages/AuditExecution";
+import AuditHistory from "./pages/AuditHistory";
 import Findings from "./pages/Findings";
-import ReviewWorkbench from "./pages/ReviewWorkbench";
 import ClaimReview from "./pages/ClaimReview";
-import Approval from "./pages/Approval";
+import ReviewWorkbench from "./pages/ReviewWorkbench";
+import RemediationBoard from "./pages/RemediationBoard";
 import ReAudit from "./pages/ReAudit";
+import Compare from "./pages/Compare";
+import Approval from "./pages/Approval";
 import Report from "./pages/Report";
 
 /** Gate the UI behind the backend session token when auth is enabled.
@@ -25,25 +39,55 @@ import Report from "./pages/Report";
  *  renders the app directly. */
 function AuthGate({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<"checking" | "login" | "ok">("checking");
-  const [mode, setMode] = useState<"user" | "key">("user");
+  const [mode, setMode] = useState<"user" | "key" | "register">("user");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
   const [key, setKey] = useState("");
   const [err, setErr] = useState("");
   const [who, setWho] = useState(getCurrentUser());
+  const [sso, setSso] = useState(false);
 
   useEffect(() => {
-    api.listProjects()
-      .then(() => setState("ok"))
-      .catch((e) => setState(
-        String(e?.message ?? e).includes("401") || e?.status === 401
-          ? "login" : "ok"));
+    (async () => {
+      // Complete an Auth0 redirect callback first, if present.
+      await handleAuth0Redirect();
+      const ssoOn = !!(await auth0Config());
+      setSso(ssoOn);
+      // Signed in via SSO? /auth/me provisions the FieldProof user record
+      // and returns role/credential status — use it as the identity.
+      if (ssoOn && (await getAuth0User())) {
+        try {
+          const me = await api.me();
+          setCurrentUser(me as SessionUser);
+          setWho(me as SessionUser);
+          setState("ok");
+          return;
+        } catch { /* fall through to the normal gate */ }
+      }
+      api.listProjects()
+        .then(() => setState("ok"))
+        .catch((e) => setState(
+          String(e?.message ?? e).includes("401") || e?.status === 401
+            ? "login" : "ok"));
+    })();
   }, []);
 
   async function submitUser(e: React.FormEvent) {
     e.preventDefault(); setErr("");
     try {
       const r = await api.loginUser(email, password);
+      setToken(r.token);
+      setCurrentUser(r.user);
+      setWho(r.user);
+      setState("ok");
+    } catch (ex: any) { setErr(String(ex?.message ?? ex)); }
+  }
+
+  async function submitRegister(e: React.FormEvent) {
+    e.preventDefault(); setErr("");
+    try {
+      const r = await api.register(fullName, email, password);
       setToken(r.token);
       setCurrentUser(r.user);
       setWho(r.user);
@@ -63,6 +107,9 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
   async function logout() {
     try { await api.logout(); } catch { /* session may already be gone */ }
+    if (await getAuth0User()) {
+      try { await auth0Logout(); } catch { /* already signed out */ }
+    }
     signOut();
     setWho(null);
     setState("login");
@@ -71,11 +118,41 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   if (state === "checking") return <p className="hint">Connecting…</p>;
   if (state === "login") {
     return (
-      <section>
-        <h1>FieldProof</h1>
-        <form className="card" onSubmit={mode === "user" ? submitUser : submitKey}
-              style={{ maxWidth: 420 }}>
-          {mode === "user" ? (
+      <section className="auth-wrap">
+        <form className="card auth-card"
+              onSubmit={mode === "user" ? submitUser
+                       : mode === "register" ? submitRegister : submitKey}>
+          <div className="brand">
+            <strong>FieldProof</strong>
+            <span>Ecological audit platform</span>
+          </div>
+          {sso && (
+            <p>
+              <button type="button" className="btn btn-secondary"
+                      onClick={() => auth0Login()}>
+                Continue with SSO
+              </button>
+            </p>
+          )}
+          {mode === "register" ? (
+            <>
+              <p>Create a FieldProof account. New accounts start as
+                read-only auditors — an administrator assigns elevated
+                roles and verifies professional credentials.</p>
+              <label>Full name
+                <input type="text" required autoFocus value={fullName}
+                  onChange={(e) => setFullName(e.target.value)} />
+              </label>
+              <label>Email
+                <input type="email" required value={email}
+                  onChange={(e) => setEmail(e.target.value)} />
+              </label>
+              <label>Password <span className="hint">(min 12 characters)</span>
+                <input type="password" required minLength={12} value={password}
+                  onChange={(e) => setPassword(e.target.value)} />
+              </label>
+            </>
+          ) : mode === "user" ? (
             <>
               <p>Sign in with your FieldProof account. Review decisions are
                 recorded against your authenticated identity.</p>
@@ -101,13 +178,25 @@ function AuthGate({ children }: { children: React.ReactNode }) {
             </>
           )}
           {err && <p className="error">{err}</p>}
-          <button>{mode === "user" ? "Sign in" : "Sign in with API key"}</button>
+          <button className="btn btn-primary btn-md btn-block">
+            {mode === "user" ? "Sign in"
+              : mode === "register" ? "Create account" : "Sign in with API key"}
+          </button>
           <p className="hint">
+            {mode !== "key" && (
+              <a href="#" onClick={(e) => { e.preventDefault();
+                setMode(mode === "register" ? "user" : "register"); setErr(""); }}>
+                {mode === "register"
+                  ? "Back to sign in"
+                  : "Create a new account"}
+              </a>
+            )}
+            {" · "}
             <a href="#" onClick={(e) => { e.preventDefault();
-              setMode(mode === "user" ? "key" : "user"); setErr(""); }}>
-              {mode === "user"
-                ? "Use an API key instead"
-                : "Sign in with an account instead"}
+              setMode(mode === "key" ? "user" : "key"); setErr(""); }}>
+              {mode === "key"
+                ? "Sign in with an account instead"
+                : "Use an API key instead"}
             </a>
           </p>
         </form>
@@ -115,47 +204,85 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     );
   }
   return (
-    <>
-      {who?.is_user && (
-        <div className="hint" style={{ position: "fixed", top: 8, right: 12,
-                                      zIndex: 50 }}>
-          Signed in as {who.full_name} ({who.role}){" "}
-          <a href="#" onClick={(e) => { e.preventDefault(); logout(); }}>
-            sign out</a>
-        </div>
-      )}
+    <AuthContext.Provider value={{ user: who, logout }}>
       {children}
-    </>
+    </AuthContext.Provider>
   );
+}
+
+/** Old flat routes → project workspace sections. The currently selected
+ *  project is used; when none exists the user is sent to the project
+ *  directory with a notice. All query params (?run, ?severity, ?verdict,
+ *  ?tracking, ?finding …) are preserved. */
+function LegacyRedirect({ section }: { section: string }) {
+  const { project, projectsLoaded } = useSelection();
+  const [params] = useSearchParams();
+  const qs = params.toString();
+  const suffix = qs ? `?${qs}` : "";
+  if (!projectsLoaded) return <p className="hint">Loading…</p>;
+  if (!project) {
+    return <Navigate to={`/projects${qs ? `?${qs}&` : "?"}need_project=1`}
+                     replace />;
+  }
+  return <Navigate
+    to={`/projects/${encodeURIComponent(project)}/${section}${suffix}`}
+    replace />;
 }
 
 export default function App() {
   return (
     <AuthGate>
       <HashRouter>
-        <div className="layout">
-          <Sidebar />
-          <main>
-            <Routes>
+        <ProjectSelectionProvider>
+          <Routes>
+            <Route element={<AppShell />}>
               <Route path="/" element={<Overview />} />
               <Route path="/projects" element={<Projects />} />
-              <Route path="/demo" element={<DemoMode />} />
+              <Route path="/work" element={<MyWork />} />
+              <Route path="/reports" element={<GlobalReports />} />
+              <Route path="/settings" element={<Settings />} />
               <Route path="/new" element={<NewProject />} />
-              <Route path="/upload" element={<EvidenceUpload />} />
-              <Route path="/readiness" element={<EvidenceReadiness />} />
-              <Route path="/map" element={<EvidenceMap />} />
-              <Route path="/trace" element={<Traceability />} />
-              <Route path="/compare" element={<Compare />} />
-              <Route path="/audit" element={<AuditExecution />} />
-              <Route path="/findings" element={<Findings />} />
-              <Route path="/workbench" element={<ReviewWorkbench />} />
-              <Route path="/claims" element={<ClaimReview />} />
-              <Route path="/approval" element={<Approval />} />
-              <Route path="/reaudit" element={<ReAudit />} />
-              <Route path="/report" element={<Report />} />
-            </Routes>
-          </main>
-        </div>
+              <Route path="/demo" element={<DemoMode />} />
+
+              <Route path="/projects/:projectId" element={<ProjectLayout />}>
+                <Route index element={<ProjectOverview />} />
+                <Route path="evidence" element={<Navigate to="files" replace />} />
+                <Route path="evidence/files" element={<EvidenceUpload />} />
+                <Route path="evidence/quality" element={<EvidenceReadiness />} />
+                <Route path="evidence/map" element={<EvidenceMap />} />
+                <Route path="evidence/sources" element={<Traceability />} />
+                <Route path="audit" element={<Navigate to="summary" replace />} />
+                <Route path="audit/summary" element={<AuditExecution />} />
+                <Route path="audit/findings" element={<Findings />} />
+                <Route path="audit/claims" element={<ClaimReview />} />
+                <Route path="audit/history" element={<AuditHistory />} />
+                <Route path="review" element={<Navigate to="queue" replace />} />
+                <Route path="review/queue" element={<ReviewWorkbench />} />
+                <Route path="review/remediation" element={<RemediationBoard />} />
+                <Route path="review/reaudit" element={<ReAudit />} />
+                <Route path="review/comparison" element={<Compare />} />
+                <Route path="review/approval" element={<Approval />} />
+                <Route path="reports" element={<Report />} />
+              </Route>
+
+              {/* Legacy flat routes — redirect into the project workspace. */}
+              <Route path="/upload" element={<LegacyRedirect section="evidence/files" />} />
+              <Route path="/readiness" element={<LegacyRedirect section="evidence/quality" />} />
+              <Route path="/map" element={<LegacyRedirect section="evidence/map" />} />
+              <Route path="/trace" element={<LegacyRedirect section="evidence/sources" />} />
+              <Route path="/audit" element={<LegacyRedirect section="audit/summary" />} />
+              <Route path="/findings" element={<LegacyRedirect section="audit/findings" />} />
+              <Route path="/claims" element={<LegacyRedirect section="audit/claims" />} />
+              <Route path="/workbench" element={<LegacyRedirect section="review/queue" />} />
+              <Route path="/reaudit" element={<LegacyRedirect section="review/reaudit" />} />
+              <Route path="/compare" element={<LegacyRedirect section="review/comparison" />} />
+              <Route path="/approval" element={<LegacyRedirect section="review/approval" />} />
+              <Route path="/report" element={<LegacyRedirect section="reports" />} />
+
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </ProjectSelectionProvider>
       </HashRouter>
     </AuthGate>
   );

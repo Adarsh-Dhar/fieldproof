@@ -16,8 +16,10 @@ export default function NewProject() {
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
     try {
-      await api.createProject({ ...f, required_seasons: f.required_seasons ?? [] });
-      nav("/");
+      const r: any = await api.createProject(
+        { ...f, required_seasons: f.required_seasons ?? [] });
+      const id = r?.project ?? f.name;
+      nav(`/projects/${encodeURIComponent(id)}/evidence/files`);
     } catch (ex: any) { setErr(String(ex.message ?? ex)); }
     finally { setBusy(false); }
   }

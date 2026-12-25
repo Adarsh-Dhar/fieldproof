@@ -1,244 +1,172 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { api, type FileInfo, type ProjectIn } from "../api/client";
-import { useSelection } from "../api/selection";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  api, ApiError, type DashboardData, type DashboardProject,
+} from "../api/client";
+import PageHeader from "../components/ui/PageHeader";
+import Card from "../components/ui/Card";
+import Badge from "../components/ui/Badge";
+import Button from "../components/ui/Button";
+import SearchInput from "../components/ui/SearchInput";
+import Select from "../components/ui/Select";
+import EmptyState from "../components/ui/EmptyState";
+import LoadingState from "../components/ui/LoadingState";
+import ErrorState from "../components/ui/ErrorState";
+import { formatDateTime, projectLocation, runStatusLabel }
+  from "../api/dashboardUtils";
 
-const SEASONS = ["spring", "summer", "autumn", "winter"];
+type SortKey = "recent" | "name" | "status";
 
+/** Project directory: every project with its classification, latest audit
+ *  and outstanding work. Metadata editing lives in the project workspace
+ *  (Overview → Project details); file management lives under Evidence →
+ *  Files. */
 export default function Projects() {
-  const { projects, project, setProject } = useSelection();
-  const [meta, setMeta] = useState<any>(null);
-  const [files, setFiles] = useState<FileInfo[]>([]);
+  const [params] = useSearchParams();
+  const needProject = params.get("need_project") === "1";
+  const [data, setData] = useState<DashboardData | null>(null);
   const [err, setErr] = useState("");
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [deleting, setDeleting] = useState(false);
-  const [delMsg, setDelMsg] = useState("");
-  const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState<ProjectIn | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saveMsg, setSaveMsg] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [classFilter, setClassFilter] = useState("all");
+  const [sort, setSort] = useState<SortKey>("recent");
 
-  const refreshFiles = () => {
-    if (!project) return;
-    api.projectFiles(project).then(setFiles)
-      .catch((e) => setErr(`Could not load files: ${e.message}`));
-  };
-
-  useEffect(() => {
-    setMeta(null); setFiles([]); setErr("");
-    setSelected(new Set()); setDelMsg("");
-    setEditing(false); setForm(null); setSaveMsg("");
-    if (project) {
-      api.projectMeta(project).then(setMeta)
-        .catch((e) => setErr(`Could not load project: ${e.message}`));
-      refreshFiles();
-    }
-  }, [project]); // eslint-disable-line
-
-  const deletable = files.filter((f) => f.path !== "project.json");
-  const allSelected = deletable.length > 0 && selected.size === deletable.length;
-
-  function toggle(path: string) {
-    setSelected((s) => {
-      const next = new Set(s);
-      if (next.has(path)) next.delete(path); else next.add(path);
-      return next;
-    });
-  }
-
-  function toggleAll() {
-    setSelected(allSelected ? new Set()
-      : new Set(deletable.map((f) => f.path)));
-  }
-
-  async function removeSelected() {
-    if (!project || selected.size === 0) return;
-    const paths = [...selected];
-    if (!window.confirm(
-      `Delete ${paths.length} file${paths.length === 1 ? "" : "s"} from ` +
-      `project "${project}"? This cannot be undone.`)) return;
-    setDeleting(true); setDelMsg(""); setErr("");
-    const failed: { path: string; message: string }[] = [];
-    let removed = 0;
-    for (const path of paths) {
-      try {
-        await api.deleteFile(project, path);
-        removed++;
-      } catch (e: any) {
-        failed.push({ path, message: String(e?.message ?? e) });
-      }
-    }
-    setDeleting(false);
-    setSelected(new Set(failed.map((f) => f.path)));
-    setDelMsg(`Deleted ${removed} file${removed === 1 ? "" : "s"}.` +
-      (failed.length ? ` ${failed.length} could not be deleted.` : ""));
-    if (failed.length) setErr(failed.map((f) => `${f.path}: ${f.message}`).join("\n"));
-    refreshFiles();
-  }
-
-  function startEdit() {
-    if (!meta) return;
-    setForm({
-      name: meta.name ?? project ?? "",
-      lat: meta.lat, lon: meta.lon,
-      jurisdiction: meta.jurisdiction ?? "England",
-      survey_type: meta.survey_type ?? "NBW",
-      timezone: meta.timezone ?? "Europe/London",
-      as_of: meta.as_of ?? "",
-      required_seasons: meta.required_seasons ?? [],
-      data_classification: meta.data_classification ?? "unspecified",
-    });
-    setEditing(true); setSaveMsg(""); setErr("");
-  }
-
-  async function saveEdit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!project || !form) return;
-    setSaving(true); setErr(""); setSaveMsg("");
+  const load = useCallback(async () => {
+    setLoading(true); setErr("");
     try {
-      const updated = await api.updateProject(project,
-        { ...form, required_seasons: form.required_seasons ?? [] });
-      setMeta(updated);
-      setEditing(false); setForm(null);
-      setSaveMsg("Metadata saved.");
-    } catch (ex: any) {
-      setErr(String(ex?.message ?? ex));
+      setData(await api.dashboard());
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : String(e));
     } finally {
-      setSaving(false);
+      setLoading(false);
     }
-  }
+  }, []);
 
-  const setField = (k: keyof ProjectIn, v: any) =>
-    setForm((f) => (f ? { ...f, [k]: v } : f));
+  useEffect(() => { load(); }, [load]);
+
+  const projects = useMemo(() => {
+    let list = data?.projects ?? [];
+    if (query.trim()) {
+      const q = query.trim().toLowerCase();
+      list = list.filter((p) =>
+        (p.name ?? "").toLowerCase().includes(q) ||
+        p.id.toLowerCase().includes(q) ||
+        (p.jurisdiction ?? "").toLowerCase().includes(q) ||
+        (p.survey_type ?? "").toLowerCase().includes(q));
+    }
+    if (classFilter !== "all") {
+      list = list.filter((p) => p.data_classification === classFilter);
+    }
+    const sorted = [...list];
+    if (sort === "name") {
+      sorted.sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id));
+    } else if (sort === "status") {
+      sorted.sort((a, b) =>
+        (a.latest_run?.status ?? "").localeCompare(b.latest_run?.status ?? ""));
+    } else {
+      sorted.sort((a, b) => {
+        const ta = a.latest_run?.started_at ?? a.latest_run?.created_at ?? "";
+        const tb = b.latest_run?.started_at ?? b.latest_run?.created_at ?? "";
+        return ta < tb ? 1 : ta > tb ? -1 : 0;
+      });
+    }
+    return sorted;
+  }, [data, query, classFilter, sort]);
+
+  const classes = useMemo(() =>
+    [...new Set((data?.projects ?? [])
+      .map((p) => p.data_classification).filter(Boolean))],
+    [data]);
 
   return (
-    <section>
-      <h1>Projects</h1>
-      <div className="card">
-        <h2>Project folders <Link className="link" to="/new">+ new</Link></h2>
-        <ul className="plain">
-          {projects.map((p) => (
-            <li key={p}>
-              <button className="link" onClick={() => setProject(p)}>{p}</button>
-              {p === project && " ← selected"}
-            </li>
-          ))}
-          {!projects.length && <li>No projects yet.</li>}
-        </ul>
-      </div>
-      {err && <p className="error">{err}</p>}
-      {meta && (
-        <div className="card">
-          <h2>{project} — metadata {" "}
-            {!editing && (
-              <button className="link" onClick={startEdit}>edit</button>
-            )}
-          </h2>
-          {saveMsg && <p className="ok">{saveMsg}</p>}
-          {editing && form ? (
-            <form onSubmit={saveEdit}>
-              <label>Name <input required value={form.name}
-                onChange={(e) => setField("name", e.target.value)} /></label>
-              <div className="row">
-                <label>Latitude <input required type="number" step="any"
-                  value={form.lat}
-                  onChange={(e) => setField("lat", +e.target.value)} /></label>
-                <label>Longitude <input required type="number" step="any"
-                  value={form.lon}
-                  onChange={(e) => setField("lon", +e.target.value)} /></label>
-              </div>
-              <div className="row">
-                <label>Jurisdiction <input value={form.jurisdiction ?? "England"} disabled /></label>
-                <label>Survey type <input value={form.survey_type ?? "NBW"} disabled /></label>
-                <label>Timezone <input value={form.timezone ?? "Europe/London"} disabled /></label>
-              </div>
-              <label>Assessment date (optional) <input type="date" value={form.as_of}
-                onChange={(e) => setField("as_of", e.target.value)} /></label>
-              <fieldset>
-                <legend>Required seasons</legend>
-                {SEASONS.map((s) => (
-                  <label key={s} className="inline">
-                    <input type="checkbox"
-                      checked={(form.required_seasons ?? []).includes(s)}
-                      onChange={(e) => setField("required_seasons",
-                        e.target.checked
-                          ? [...(form.required_seasons ?? []), s]
-                          : (form.required_seasons ?? []).filter((x) => x !== s))} />
-                    {s}
-                  </label>
-                ))}
-              </fieldset>
-              <label>Data classification
-                <select value={form.data_classification}
-                  onChange={(e) => setField("data_classification", e.target.value)}>
-                  <option value="synthetic">synthetic</option>
-                  <option value="real">real</option>
-                  <option value="unspecified">unspecified</option>
-                </select>
-              </label>
-              <button disabled={saving}>{saving ? "Saving…" : "Save changes"}</button>{" "}
-              <button type="button" className="link" disabled={saving}
-                onClick={() => { setEditing(false); setForm(null); setErr(""); }}>
-                Cancel
-              </button>
-            </form>
-          ) : (
-            <dl className="meta">
-              <dt>Name</dt><dd>{meta.name}</dd>
-              <dt>Location</dt><dd>{meta.lat}, {meta.lon}</dd>
-              <dt>Jurisdiction</dt><dd>{meta.jurisdiction}</dd>
-              <dt>Survey type</dt><dd>{meta.survey_type}</dd>
-              <dt>Timezone</dt><dd>{meta.timezone}</dd>
-              <dt>As of</dt><dd>{meta.as_of || "—"}</dd>
-              <dt>Required seasons</dt><dd>{(meta.required_seasons ?? []).join(", ") || "—"}</dd>
-              <dt>Data classification</dt><dd>{meta.data_classification ?? "—"}</dd>
-            </dl>
-          )}
-          <h3>Files ({files.length})</h3>
-          {files.length > 0 && deletable.length > 0 && (
-            <p>
-              <label className="inline">
-                <input type="checkbox" checked={allSelected}
-                  onChange={toggleAll} disabled={deleting} />
-                Select all ({deletable.length})
-              </label>{" "}
-              <button onClick={removeSelected}
-                disabled={deleting || selected.size === 0}>
-                {deleting ? "Deleting…" : `Delete selected (${selected.size})`}
-              </button>{" "}
-              {selected.size > 0 && !deleting && (
-                <button className="link" onClick={() => setSelected(new Set())}>
-                  Clear selection
-                </button>
-              )}
-            </p>
-          )}
-          {delMsg && <p className="ok">{delMsg}</p>}
-          <table>
-            <thead>
-              <tr>
-                <th style={{ width: "2em" }}></th>
-                <th>Path</th><th>Bytes</th><th>SHA-256</th>
-              </tr>
-            </thead>
-            <tbody>
-              {files.map((f) => (
-                <tr key={f.path}>
-                  <td>
-                    <input type="checkbox" checked={selected.has(f.path)}
-                      onChange={() => toggle(f.path)}
-                      disabled={deleting || f.path === "project.json"}
-                      aria-label={`Select ${f.path}`} />
-                  </td>
-                  <td><code>{f.path}</code>{f.path === "project.json" && " (protected)"}</td>
-                  <td>{f.bytes}</td>
-                  <td><code>{f.sha256.slice(0, 16)}…</code></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+    <div>
+      <PageHeader title="Projects"
+        subtitle="All ecological audit projects on this workspace."
+        actions={<Link to="/new"><Button>New project</Button></Link>} />
+
+      {needProject && (
+        <p className="approval-msg">
+          That page needs a project context. Choose a project below, or open
+          a project directly — the old links now live inside each project's
+          workspace.
+        </p>
       )}
-    </section>
+      {err && <ErrorState message={err} onRetry={load} />}
+      {loading && !data && <LoadingState label="Loading projects…" />}
+
+      {data && (
+        <>
+          <div className="toolbar">
+            <SearchInput placeholder="Search projects…"
+              value={query} onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search projects" />
+            <Select value={classFilter} aria-label="Filter by classification"
+              onChange={(e) => setClassFilter(e.target.value)}>
+              <option value="all">All classifications</option>
+              {classes.map((c) => <option key={c} value={c}>{c}</option>)}
+            </Select>
+            <Select value={sort} aria-label="Sort projects"
+              onChange={(e) => setSort(e.target.value as SortKey)}>
+              <option value="recent">Recently active</option>
+              <option value="name">Name</option>
+              <option value="status">Status</option>
+            </Select>
+          </div>
+
+          {projects.length === 0 && (
+            <Card><EmptyState
+              title={data.projects.length === 0 ? "No projects yet" : "No matches"}
+              message={data.projects.length === 0
+                ? "Create a project or try the guided demo."
+                : "Try a different search or filter."}
+              action={data.projects.length === 0 &&
+                <Link to="/new"><Button>New project</Button></Link>} />
+            </Card>
+          )}
+
+          <div className="project-grid">
+            {projects.map((p) => <ProjectCardView key={p.id} p={p} />)}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ProjectCardView({ p }: { p: DashboardProject }) {
+  const outstanding =
+    (p.latest_completed_run?.pending_reviews ?? 0) +
+    (p.latest_completed_run?.open_evidence_requests ?? 0);
+  const status = p.latest_run?.status ?? "no audits";
+  const updated = p.latest_run?.started_at ?? p.latest_run?.created_at;
+  return (
+    <Link to={`/projects/${encodeURIComponent(p.id)}`}
+          className="project-card ui-card project-card-link">
+      <div className="project-card-head">
+        <strong>{p.name || p.id}</strong>
+        {p.is_demo && <Badge tone="accent">Demo</Badge>}
+        {p.data_classification === "synthetic" &&
+          <Badge tone="warning">Synthetic</Badge>}
+      </div>
+      <p className="hint" style={{ margin: "6px 0" }}>
+        {projectLocation(p)}
+        {p.survey_type ? ` · ${p.survey_type}` : ""}
+        {p.jurisdiction ? ` · ${p.jurisdiction}` : ""}
+      </p>
+      <p style={{ margin: "4px 0" }}>
+        <Badge tone={status === "awaiting_approval" ? "warning"
+          : status.includes("fail") ? "danger"
+          : status === "completed" || status === "finished" ? "success"
+          : "neutral"}>
+          {runStatusLabel(p.latest_run)}
+        </Badge>
+      </p>
+      <p className="hint" style={{ margin: "4px 0" }}>
+        {outstanding > 0
+          ? `${outstanding} outstanding item${outstanding === 1 ? "" : "s"}`
+          : p.run_count > 0 ? "No outstanding items" : "No audits yet"}
+        {updated ? ` · ${formatDateTime(updated)}` : ""}
+      </p>
+    </Link>
   );
 }

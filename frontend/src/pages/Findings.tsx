@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, type ActionItem, type Finding } from "../api/client";
 import { useSelection } from "../api/selection";
 import EvidenceReference from "../components/EvidenceReference";
 import StatusBadge from "../components/StatusBadge";
+import Drawer from "../components/ui/Drawer";
+import Badge from "../components/ui/Badge";
 
 const DETERMINISTIC = new Set(["coverage", "timing", "methodology", "integrity"]);
 
 export default function Findings() {
   const { runId, chooseRun, Selectors } = useSelection();
+  const { projectId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const wantedRun = searchParams.get("run") ?? "";
   const wantedFinding = searchParams.get("finding") ?? "";
@@ -20,6 +23,7 @@ export default function Findings() {
   const [severity, setSeverity] = useState("");
   const [err, setErr] = useState("");
   const [highlight, setHighlight] = useState("");
+  const [selected, setSelected] = useState<Finding | null>(null);
   const runParamApplied = useRef("");
   const findingParamApplied = useRef("");
 
@@ -125,7 +129,15 @@ export default function Findings() {
             const isHighlight = highlight === f.id;
             return (
               <div key={f.id} id={`finding-${f.id}`}
-                   className={`finding${isHighlight ? " highlight" : ""}`}>
+                   className={`finding finding-clickable${isHighlight ? " highlight" : ""}`}
+                   role="button" tabIndex={0}
+                   aria-label={`Open details for finding ${f.id}`}
+                   onClick={() => setSelected(f)}
+                   onKeyDown={(e) => {
+                     if (e.key === "Enter" || e.key === " ") {
+                       e.preventDefault(); setSelected(f);
+                     }
+                   }}>
                 <div className="finding-head">
                   <code>{f.id}</code> <StatusBadge value={f.severity} />{" "}
                   <StatusBadge value={f.status} />{" "}
@@ -152,7 +164,8 @@ export default function Findings() {
                   </p>
                 )}
                 <p className="hint">
-                  <Link to={`/workbench?run=${encodeURIComponent(runId)}&finding=${encodeURIComponent(f.id)}`}>
+                  <Link to={reviewLink(runId, f.id, projectId)}
+                        onClick={(e) => e.stopPropagation()}>
                     Review this finding</Link>
                 </p>
               </div>
@@ -161,6 +174,85 @@ export default function Findings() {
           {!shown.length && <p>No findings.</p>}
         </div>
       )}
+      {selected && runId && (
+        <FindingDrawer finding={selected}
+                       action={actionFor(selected.id)}
+                       runId={runId}
+                       reviewTo={reviewLink(runId, selected.id, projectId)}
+                       onClose={() => setSelected(null)} />
+      )}
     </section>
+  );
+}
+
+function reviewLink(runId: string, findingId: string, projectId?: string) {
+  const qs = `run=${encodeURIComponent(runId)}` +
+    `&finding=${encodeURIComponent(findingId)}`;
+  return projectId
+    ? `/projects/${encodeURIComponent(projectId)}/review/queue?${qs}`
+    : `/workbench?${qs}`;
+}
+
+/** Right-side detail drawer: full finding record without leaving the
+ *  findings list. All data comes from the already-loaded run payload. */
+function FindingDrawer({ finding: f, action: a, runId, reviewTo, onClose }: {
+  finding: Finding; action?: ActionItem; runId: string;
+  reviewTo: string; onClose: () => void;
+}) {
+  const deterministic = DETERMINISTIC.has(f.node);
+  return (
+    <Drawer open onClose={onClose}
+            title={<><code>{f.id}</code> — finding detail</>}>
+      <div className="finding-head" style={{ marginBottom: 10 }}>
+        <StatusBadge value={f.severity} />{" "}
+        <StatusBadge value={f.status} />{" "}
+        <Badge tone={deterministic ? "info" : "accent"}>
+          {deterministic ? "deterministic check" : "agent-generated"}
+        </Badge>
+      </div>
+      <h3>{f.rule_title || f.rule}</h3>
+      <p>{f.message}</p>
+      <dl className="meta">
+        <dt>Rule</dt><dd><code>{f.rule}</code></dd>
+        <dt>Node</dt><dd>{f.node}</dd>
+        <dt>Subject</dt><dd>{f.subject}</dd>
+        <dt>Severity</dt><dd>{f.severity}</dd>
+        <dt>Status</dt><dd>{f.status}</dd>
+      </dl>
+      {f.evidence?.length > 0 && (
+        <>
+          <h3>Evidence</h3>
+          <div className="evidence">
+            {f.evidence.map((e) => (
+              <EvidenceReference key={e} runId={runId} id={e} />
+            ))}
+          </div>
+        </>
+      )}
+      {a && (
+        <>
+          <h3>Suggested action</h3>
+          <dl className="meta">
+            <dt>Type</dt><dd>{a.type}</dd>
+            <dt>Priority</dt><dd>{a.priority}</dd>
+            <dt>Status</dt><dd><StatusBadge value={a.status ?? "proposed"} /></dd>
+            <dt>Tracking</dt>
+            <dd><StatusBadge value={a.tracking_status ?? "proposed"} /></dd>
+            {a.tracking_reviewer &&
+              <><dt>Updated by</dt><dd>{a.tracking_reviewer}</dd></>}
+            {a.tracking_timestamp &&
+              <><dt>Updated</dt><dd>{a.tracking_timestamp}</dd></>}
+            {a.tracking_note &&
+              <><dt>Note</dt><dd>{a.tracking_note}</dd></>}
+            {a.closing_test &&
+              <><dt>Closes when</dt><dd>{a.closing_test}</dd></>}
+          </dl>
+          <p>{a.description}</p>
+        </>
+      )}
+      <p>
+        <Link to={reviewTo}>Open in review queue →</Link>
+      </p>
+    </Drawer>
   );
 }

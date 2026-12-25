@@ -81,6 +81,57 @@ def create_user(*, full_name: str, email: str, password: str,
     return _public(user)
 
 
+def upsert_external_user(*, external_sub: str, email: str,
+                        full_name: str, role: str) -> dict:
+    """Find-or-create a user authenticated by an external IdP (e.g. Auth0).
+
+    External users have no password — `password_hash` stays empty so
+    password login can never succeed for them. `external_sub` links the
+    record to the IdP subject; role defaults are only applied on creation —
+    afterwards roles/credentials are managed in FieldProof as usual.
+    """
+    email = (email or "").strip().lower()
+    user = None
+    for rec in store.all_(_AUTH_RUN, "user").values():
+        if rec.get("external_sub") == external_sub or \
+                (email and rec.get("email") == email):
+            user = rec
+            break
+    if user is None:
+        if role not in perms.ROLES:
+            role = "read_only_auditor"
+        user = {
+            "user_id": uuid.uuid4().hex,
+            "full_name": (full_name or email or external_sub).strip(),
+            "email": email,
+            "role": role,
+            "status": "active",
+            "credentials_status": "unverified",
+            "credentials_verified_by": "",
+            "credentials_verified_at": "",
+            "external_sub": external_sub,
+            "external_provider": "auth0",
+            "created_at": _now(),
+            "last_login_at": "",
+            "password_hash": "",
+        }
+        store.put(_AUTH_RUN, "user", user["user_id"], user)
+    else:
+        changed = False
+        if external_sub and user.get("external_sub") != external_sub:
+            user["external_sub"] = external_sub
+            user["external_provider"] = "auth0"
+            changed = True
+        if full_name and not user.get("full_name"):
+            user["full_name"] = full_name.strip()
+            changed = True
+        if changed:
+            store.put(_AUTH_RUN, "user", user["user_id"], user)
+    user["last_login_at"] = _now()
+    store.put(_AUTH_RUN, "user", user["user_id"], user)
+    return _public(user)
+
+
 def authenticate(email: str, password: str):
     """Return the public user record on success, else None."""
     user = get_user_by_email(email)

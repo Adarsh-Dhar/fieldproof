@@ -1,6 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { api, ApiError, type ProjectReadiness, type ReadinessCheck }
   from "./client";
+
+// SSO is not under test here — keep getAuth0Token from issuing its own
+// /auth/config fetch ahead of the API call being asserted.
+vi.mock("../auth0", () => ({
+  getAuth0Token: vi.fn(async () => null),
+}));
 import { STATUS_LABEL, groupChecksByCategory, corrections }
   from "../pages/EvidenceReadiness";
 import { auditBlocked, startDisabled, startErrorMessage,

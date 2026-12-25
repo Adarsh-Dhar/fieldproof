@@ -21,7 +21,7 @@ import time
 from fastapi import Header, HTTPException, Request
 
 from .. import config
-from . import permissions as perms
+from . import auth0, permissions as perms
 from . import sessions, users
 
 ANONYMOUS_IDENTITY = {
@@ -90,6 +90,10 @@ def resolve_identity(request: Request, *, x_api_key: str | None = None,
             raise HTTPException(401, "session is no longer valid")
         if api_key and _legacy_token_valid(token, api_key):
             return dict(SERVICE_IDENTITY)
+        # Auth0-issued JWTs authenticate as individual users.
+        sso = auth0.resolve_auth0_identity(token)
+        if sso:
+            return sso
         raise HTTPException(401, "invalid or expired token")
 
     if x_api_key:
