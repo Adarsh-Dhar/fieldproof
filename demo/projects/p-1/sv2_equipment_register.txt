@@ -1,0 +1,6 @@
+SV-2 Night Bat Walkover — Equipment Register
+Date: 2026-12-20
+Detector: Pettersson D240x, S/N FP-0042
+Recorder: SM4, S/N SM4-1187
+Calibration: annual service completed 2026-11-14 by Acoustic Instruments Ltd; next due 2027-11-14.
+Microphone windscreen replaced 2026-10-02.

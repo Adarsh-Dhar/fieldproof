@@ -51,9 +51,42 @@ def _status_key(node: str) -> str:
 CLOSING_VERIFIERS: dict = {}
 
 # Human dispositions that count as an explicit resolution decision. Stored
-# as kind 'disposition', id = finding id, e.g. {"decision": "resolved",
-# "reviewer": "...", "note": "..."}.
-_DISPOSITION_RESOLVED = {"resolved", "accepted", "closed"}
+# as kind 'disposition', id = finding id. Accepting a finding is NOT a
+# resolution — only an explicit resolved/closed judgement counts.
+_DISPOSITION_RESOLVED = {"resolved", "closed"}
+_DISPOSITION_NOT_APPLICABLE = "not_applicable"
+_DISPOSITION_DECISIONS = _DISPOSITION_RESOLVED | {_DISPOSITION_NOT_APPLICABLE}
+
+
+def _valid_disposition(run: str, fid: str):
+    """Return the stored human disposition for a disappeared finding, or
+    None when it is absent or fails validation.
+
+    A usable disposition needs a recognised decision, a named reviewer, an
+    explanatory note, a timestamp, and evidence IDs that all resolve inside
+    this run's snapshot (resolved/closed additionally require at least one).
+    """
+    d = store.get(run, "disposition", fid)
+    if not isinstance(d, dict):
+        return None
+    decision = str(d.get("decision", "")).strip().lower()
+    if decision not in _DISPOSITION_DECISIONS:
+        return None
+    if not str(d.get("reviewer", "")).strip():
+        return None
+    if not str(d.get("note", "")).strip():
+        return None
+    if not str(d.get("timestamp", "")).strip():
+        return None
+    ev = d.get("evidence_ids")
+    if not isinstance(ev, list):
+        return None
+    if decision in _DISPOSITION_RESOLVED and not ev:
+        return None
+    for eid in ev:
+        if not isinstance(eid, str) or store.lookup(run, eid) is None:
+            return None
+    return {**d, "decision": decision}
 
 
 def _api_run_id(internal: str) -> str:
@@ -122,11 +155,15 @@ def _closing_test_result(run: str, finding: dict, action: dict,
             rec["error"] = f"closing verifier failed: {e}"
     else:
         # AI-only finding: no deterministic check can verify closure. Only an
-        # explicit human disposition resolves it; otherwise a human must
-        # review the disappearance.
-        disposition = store.get(run, "disposition", fid) or {}
-        if str(disposition.get("decision", "")).lower() in _DISPOSITION_RESOLVED:
+        # explicit, validated human disposition resolves it (or marks it not
+        # applicable); otherwise a human must review the disappearance.
+        disposition = _valid_disposition(run, fid)
+        if disposition and disposition["decision"] in _DISPOSITION_RESOLVED:
             rec["result"] = "passed"
+            rec["basis"] = "human_disposition"
+            rec["disposition"] = disposition
+        elif disposition and disposition["decision"] == _DISPOSITION_NOT_APPLICABLE:
+            rec["result"] = "not_applicable"
             rec["basis"] = "human_disposition"
             rec["disposition"] = disposition
         else:
@@ -170,6 +207,10 @@ def _diff_reason(outcome: str, f: dict, closing: dict | None,
     if outcome == "new":
         return ("This finding first appears in the current run and has no "
                 "counterpart in the baseline audit.")
+    if outcome == "not_applicable":
+        return ("A reviewer recorded a not-applicable disposition for this "
+                "AI-only finding; it is reported separately and is not "
+                "counted as resolved.")
     if outcome == "unverified":
         return (f"The check that produced this finding "
                 f"({node_check}) did not run in the current audit, so its "
@@ -242,6 +283,7 @@ def compare(run: str, project: str) -> dict:
     done = store.get(prev, "done", "done") or {}
 
     resolved, still_open, new_items, unverified, requires_review = [], [], [], [], []
+    not_applicable_items = []
     action_outcomes, finding_diffs = [], []
     check_cache = {}
     for fid, f in old.items():
@@ -288,16 +330,17 @@ def compare(run: str, project: str) -> dict:
             # Resolution requires the closing test to actually pass —
             # a recorded closing-test description alone proves nothing.
             closing = _closing_test_result(run, f, action, check_cache)
-            if touched_all:
-                result = "requires_review"
-            elif closing["result"] != "passed":
+            if closing["result"] == "not_applicable":
+                result = "not_applicable"
+            elif touched_all or closing["result"] != "passed":
                 result = "requires_review"
             else:
                 result = "resolved"
         touched = touched_all
         {"resolved": resolved, "still_open": still_open,
          "new": new_items, "unverified": unverified,
-         "requires_review": requires_review}[result].append(f["message"])
+         "requires_review": requires_review,
+         "not_applicable": not_applicable_items}[result].append(f["message"])
         finding_diffs.append({**base, "outcome": result,
                               "evidence": sorted(f.get("evidence", [])),
                               "changed_evidence_files": touched,
@@ -356,6 +399,7 @@ def compare(run: str, project: str) -> dict:
             "new": new_items,
             "unverified": unverified,
             "requires_review": requires_review,
+            "not_applicable": not_applicable_items,
             "disputed": disputed,
             "changed_files": changed,
             "changed_file_details": changed_file_details,
@@ -527,12 +571,57 @@ def build(run: str) -> str:
     else:
         lines.append("Pending — this is a draft, not an approved audit.")
 
+    lines += ["", "## 12. Human finding reviews and evidence requests", ""]
+    latest_reviews = store.all_(run, "human_review_latest")
+    review_events = store.all_(run, "human_review_event")
+    evidence_requests = store.all_(run, "evidence_request")
+    if not latest_reviews and not evidence_requests:
+        lines.append("No human finding reviews or evidence requests recorded.")
+    if latest_reviews:
+        lines += ["Latest reviewer decision per finding "
+                  "(roles are self-declared, not verified):", ""]
+        for fid, e in sorted(latest_reviews.items()):
+            role = e.get("declared_role") or "role not declared"
+            lines.append(f"- `{fid}`: **{e.get('decision')}** by "
+                         f"{e.get('reviewer')} ({role}) at "
+                         f"{e.get('timestamp') or '—'}")
+            if e.get("rationale"):
+                lines.append(f"  - rationale: {e['rationale']}")
+            for ev in e.get("evidence_ids") or []:
+                lines.append(f"  - evidence: {_describe(run, ev)}")
+    if review_events:
+        lines += ["", f"Review event history: {len(review_events)} event(s) "
+                      "(append-only; earlier decisions are preserved)."]
+    if evidence_requests:
+        lines += ["", "Evidence requests:", ""]
+        for r in sorted(evidence_requests.values(),
+                        key=lambda r: r.get("created_at", "")):
+            status = r.get("status", "open")
+            lines.append(f"- `{r.get('id', '?')}` [{status}] "
+                         f"{r.get('request_type', 'other')} for finding "
+                         f"`{r.get('finding_id', '?')}` — "
+                         f"{r.get('description', '')} "
+                         f"(requested by {r.get('reviewer', '—')})")
+            if status == "fulfilled":
+                lines.append(f"  - fulfilled by {r.get('fulfilled_by', '—')} "
+                             f"at {r.get('fulfilled_at', '—')} from run "
+                             f"`{r.get('submission_run_id', '—')}` with "
+                             f"evidence {', '.join(r.get('evidence_ids') or [])}")
+    unreviewed = [f["id"] for f in findings if f["id"] not in latest_reviews]
+    lines.append("")
+    lines.append(f"Findings without a human review decision: "
+                 f"{len(unreviewed)}"
+                 + (f" ({', '.join(unreviewed)})" if unreviewed else ""))
+    lines.append("Finding-level reviews never approve the audit itself; "
+                 "whole-audit approval is recorded separately.")
+
     if diff := compare(run, project.get("folder", "")):
-        lines += ["", f"## 12. Re-audit comparison (vs run {diff['previous_run']}, "
+        lines += ["", f"## 13. Re-audit comparison (vs run {diff['previous_run']}, "
                   f"previous decision: {diff['previous_decision']})", ""]
         for key, label in (("resolved", "Resolved"), ("still_open", "Still open"),
                            ("new", "New"), ("unverified", "Unverified"),
                            ("requires_review", "Requires review"),
+                           ("not_applicable", "Not applicable"),
                            ("disputed", "Disputed")):
             items = diff[key]
             lines.append(f"- {label}: {len(items)}")
@@ -554,7 +643,7 @@ def build(run: str) -> str:
                              f"[action: {o.get('action_type') or '—'}, "
                              f"closing test: {o.get('closing_test') or '—'}]{extra}")
 
-    lines += ["", "## 13. Limitations and disclaimers", "",
+    lines += ["", "## 14. Limitations and disclaimers", "",
               "- This is an evidence audit of submitted documents, not a scientific "
               "certification, regulatory approval or ecological sign-off.",
               "- Deterministic checks verify documentation completeness, internal "

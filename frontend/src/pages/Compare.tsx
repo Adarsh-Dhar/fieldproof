@@ -63,7 +63,8 @@ export default function Compare() {
             </div>
           ) : (
             <>
-              <FindingDiffList diffs={cmp.finding_diffs ?? []} />
+              <FindingDiffList diffs={cmp.finding_diffs ?? []}
+                workbenchRun={cmp.baseline?.current?.api_run_id} />
               <FileChangeTable
                 files={cmp.changed_file_details ?? cmp.changed_files.map(
                   (f) => ({ filename: f, change_type: "modified",

@@ -65,7 +65,8 @@ describe("summarize", () => {
       disputed: ["C01"], changed_files: ["a.csv"],
     }));
     expect(s).toEqual({ resolved: 2, still_open: 1, new: 1,
-      requires_review: 1, unverified: 1, disputed: 1, changed_files: 1 });
+      requires_review: 1, unverified: 1, not_applicable: 0,
+      disputed: 1, changed_files: 1 });
   });
   it("falls back to legacy string arrays without diffs", () => {
     const s = summarize(cmp({

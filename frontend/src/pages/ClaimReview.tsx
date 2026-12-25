@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api, type ClaimVerdictPair, type Challenges } from "../api/client";
 import { useSelection } from "../api/selection";
 import EvidenceReference from "../components/EvidenceReference";
@@ -34,7 +35,9 @@ export default function ClaimReview() {
                 <strong>{c.claim_id}</strong> <StatusBadge value={v.verdict} />{" "}
                 <span className="node">{c.type} · {c.source_locator || `page ${c.page}`}</span>
                 {v.disputed && <> <StatusBadge value="disputed" /></>}
-                {v.human_review_required && <> <StatusBadge value="review_required" /></>}
+                {v.human_review_required && <> <StatusBadge value="review_required" />{" "}
+                  <Link to={`/workbench?run=${encodeURIComponent(runId)}&claim=${encodeURIComponent(c.claim_id)}`}>
+                    review in workbench</Link></>}
               </div>
               <blockquote>{c.quote}</blockquote>
               {v.reasoning && <p className="reasoning">{v.reasoning}</p>}

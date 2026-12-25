@@ -168,6 +168,59 @@ function NodeDetail({ node, trace, onSelect }: {
         </>
       )}
 
+      {node.kind === "human_review_event" && (
+        <>
+          <dl className="meta">
+            <dt>Decision</dt><dd><StatusBadge value={node.decision} /></dd>
+            <dt>Reviewer</dt><dd>{node.reviewer ?? "—"}</dd>
+            <dt>Declared role</dt>
+            <dd>{node.declared_role || "not declared (self-declared roles are not verified)"}</dd>
+            <dt>Finding</dt><dd><code>{node.finding_id ?? "—"}</code></dd>
+            <dt>Timestamp</dt><dd>{node.timestamp ?? "—"}</dd>
+            {!!node.evidence_ids?.length &&
+              <><dt>Cites</dt><dd>{node.evidence_ids.join(", ")}</dd></>}
+          </dl>
+          {node.rationale && <p className="reasoning">{node.rationale}</p>}
+          <p className="hint">Human finding review — separate from the AI
+            adversarial review records.</p>
+        </>
+      )}
+
+      {node.kind === "evidence_request" && (
+        <>
+          <dl className="meta">
+            <dt>Type</dt><dd>{String(node.request_type ?? "").replace(/_/g, " ")}</dd>
+            <dt>Status</dt><dd><StatusBadge value={node.status} /></dd>
+            <dt>Finding</dt><dd><code>{node.finding_id ?? "—"}</code></dd>
+            <dt>Requested by</dt><dd>{node.reviewer ?? "—"}</dd>
+            <dt>From</dt><dd>{node.requested_from || "—"}</dd>
+            <dt>Due</dt><dd>{node.due_date || "—"}</dd>
+            <dt>Created</dt><dd>{node.created_at ?? "—"}</dd>
+            {node.status === "fulfilled" && <>
+              <dt>Fulfilled by</dt><dd>{node.fulfilled_by ?? "—"}</dd>
+              <dt>Submission run</dt>
+              <dd><code>{node.submission_run_id ?? "—"}</code></dd>
+              <dt>Fulfilled at</dt><dd>{node.fulfilled_at ?? "—"}</dd>
+            </>}
+          </dl>
+          <p>{node.description}</p>
+        </>
+      )}
+
+      {node.kind === "evidence_request_event" && (
+        <dl className="meta">
+          <dt>Event</dt><dd>{node.event ?? "—"}</dd>
+          <dt>Request</dt><dd><code>{node.request_id ?? "—"}</code></dd>
+          <dt>Reviewer</dt><dd>{node.reviewer ?? "—"}</dd>
+          <dt>Submission run</dt>
+          <dd><code>{node.submission_run_id ?? "—"}</code></dd>
+          <dt>Timestamp</dt><dd>{node.timestamp ?? "—"}</dd>
+          {!!node.evidence_ids?.length &&
+            <><dt>Evidence</dt><dd>{node.evidence_ids.join(", ")}</dd></>}
+          {node.note && <><dt>Note</dt><dd>{node.note}</dd></>}
+        </dl>
+      )}
+
       {(node.kind === "action" || node.kind === "review"
         || node.kind === "challenge") && (
         <dl className="meta">

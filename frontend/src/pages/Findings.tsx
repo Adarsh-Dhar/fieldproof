@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, type ActionItem, type Finding } from "../api/client";
 import { useSelection } from "../api/selection";
 import EvidenceReference from "../components/EvidenceReference";
@@ -104,6 +104,10 @@ export default function Findings() {
                     {a.closing_test ? ` · closes when: ${a.closing_test}` : ""}
                   </p>
                 )}
+                <p className="hint">
+                  <Link to={`/workbench?run=${encodeURIComponent(runId)}&finding=${encodeURIComponent(f.id)}`}>
+                    Review this finding</Link>
+                </p>
               </div>
             );
           })}

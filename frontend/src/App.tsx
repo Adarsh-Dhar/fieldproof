@@ -11,6 +11,7 @@ import Traceability from "./pages/Traceability";
 import Compare from "./pages/Compare";
 import AuditExecution from "./pages/AuditExecution";
 import Findings from "./pages/Findings";
+import ReviewWorkbench from "./pages/ReviewWorkbench";
 import ClaimReview from "./pages/ClaimReview";
 import Approval from "./pages/Approval";
 import ReAudit from "./pages/ReAudit";
@@ -77,6 +78,7 @@ export default function App() {
               <Route path="/compare" element={<Compare />} />
               <Route path="/audit" element={<AuditExecution />} />
               <Route path="/findings" element={<Findings />} />
+              <Route path="/workbench" element={<ReviewWorkbench />} />
               <Route path="/claims" element={<ClaimReview />} />
               <Route path="/approval" element={<Approval />} />
               <Route path="/reaudit" element={<ReAudit />} />

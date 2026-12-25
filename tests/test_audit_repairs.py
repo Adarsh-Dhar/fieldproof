@@ -1062,9 +1062,13 @@ def test_claim_finding_uses_claim_audit_status(projects):
     assert "Claim C01 is contradicted" in diff["requires_review"]
     assert diff["unverified"] == []
     assert diff["resolved"] == []
-    # an explicit human disposition resolves the AI-only finding
+    # an explicit human disposition resolves the AI-only finding — it must
+    # carry reviewer, note, timestamp and evidence resolving in this run
+    store.put("newCl", "evidence", "EV-1", {"kind": "evidence"})
     store.put("newCl", "disposition", "F-cl",
-              {"decision": "resolved", "reviewer": "ecologist"})
+              {"decision": "resolved", "reviewer": "ecologist",
+               "note": "verified against resurvey", "evidence_ids": ["EV-1"],
+               "timestamp": "2026-01-02T00:00:00+00:00"})
     diff = report_mod.compare("newCl", "pcl")
     assert "Claim C01 is contradicted" in diff["resolved"]
 

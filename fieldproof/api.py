@@ -34,6 +34,7 @@ import time
 import uuid
 from collections import deque
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
 from fastapi import (Depends, FastAPI, File, Form, Header, HTTPException,
@@ -46,6 +47,8 @@ from starlette.responses import JSONResponse
 from . import cli, config, store
 from .ingest import project_dir
 from .readiness import inspect_project
+from .schemas import (EvidenceRequestFulfilIn, EvidenceRequestIn,
+                      FindingReviewIn)
 
 API_KEY = config.API_KEY
 CORS_ORIGINS = [o.strip() for o in os.getenv(
@@ -1033,3 +1036,346 @@ def run_report(run_id: str):
     from . import report as report_mod
     path = report_mod.build(run)
     return Path(path).read_text(encoding="utf-8")
+
+
+# ------------------------------------------------- review workbench (human) ----
+# Human finding review, evidence requests and dispositions. These records are
+# append-only and never modify the original finding; they are also separate
+# from the AI adversarial 'review' records. Reviewer roles are self-declared.
+
+def _utcnow() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _project_folder(run: str) -> str:
+    return (store.get(run, "meta", "project") or {}).get("folder") or ""
+
+
+def _approval_decision(run: str):
+    return (store.get(run, "meta", "approval") or {}).get("decision")
+
+
+def _manifest_sha(run: str) -> str:
+    man = store.get(run, "meta", "evidence_manifest") or {}
+    proj = store.get(run, "meta", "project") or {}
+    return (man.get("manifest_sha256")
+            or proj.get("evidence_manifest_sha256") or "")
+
+
+def _review_locked(run: str) -> bool:
+    """Finding-review decisions lock once the audit has a final decision."""
+    return _approval_decision(run) in ("approve", "reject")
+
+
+def _comparison(run: str, project: str) -> dict:
+    from . import report as report_mod
+    return report_mod.compare(run, project) if project else {}
+
+
+def _finding_diff(run: str, project: str, finding_id: str):
+    """(diff entry, full comparison) for a finding id, or (None, comparison)."""
+    cmp_ = _comparison(run, project)
+    for d in cmp_.get("finding_diffs", []):
+        if d["finding_id"] == finding_id:
+            return d, cmp_
+    return None, cmp_
+
+
+def _is_deterministic_finding(node: str) -> bool:
+    from . import checks
+    return node in checks.CHECKS
+
+
+def _resolve_eligibility(run: str, project: str, finding_id: str):
+    """Classify a finding for review decisions.
+
+    Returns (current_finding, diff, previous_run). `diff` is the structured
+    comparison entry when the finding comes from the approved baseline.
+    """
+    current = store.get(run, "finding", finding_id)
+    prev = store.previous_run(project, run) if project else None
+    diff, _ = _finding_diff(run, project, finding_id)
+    return current, diff, prev
+
+
+def _evidence_ok(run: str, prev: str | None, evidence_ids: list[str],
+                 current_only: bool = False) -> list[str]:
+    """Evidence IDs that resolve in neither the current nor baseline run."""
+    bad = []
+    for eid in evidence_ids:
+        if store.lookup(run, eid) is not None:
+            continue
+        if not current_only and prev and store.lookup(prev, eid) is not None:
+            continue
+        bad.append(eid)
+    return bad
+
+
+@app.get("/runs/{run_id}/review-workbench")
+def review_workbench(run_id: str):
+    """Everything the human review workbench needs for one audit run."""
+    run = _resolve(run_id)
+    project = _project_folder(run)
+    findings = store.all_(run, "finding")
+    actions = store.all_(run, "action")
+    claims = store.all_(run, "claim")
+    verdicts = store.all_(run, "verdict")
+    latest = store.all_(run, "human_review_latest")
+    events = sorted(store.all_(run, "human_review_event").values(),
+                    key=lambda e: (e.get("timestamp") or "", e.get("event_id") or ""))
+    requests = store.all_(run, "evidence_request")
+    req_events = store.all_(run, "evidence_request_event")
+    by_request: dict[str, list] = {}
+    for ev in sorted(req_events.values(),
+                     key=lambda e: (e.get("timestamp") or "",
+                                    e.get("event_id") or "")):
+        by_request.setdefault(ev.get("request_id"), []).append(ev)
+    request_list = []
+    for r in sorted(requests.values(),
+                    key=lambda r: (r.get("created_at") or "", r.get("id") or "")):
+        request_list.append({**r, "events": by_request.get(r.get("id"), [])})
+    comparison = _comparison(run, project)
+    pending = [d for d in comparison.get("finding_diffs", [])
+               if d.get("outcome") in ("requires_review", "unverified")]
+    awaiting = [f["id"] for f in findings.values() if f["id"] not in latest]
+    decisions = {}
+    for e in latest.values():
+        d = e.get("decision")
+        decisions[d] = decisions.get(d, 0) + 1
+    return {
+        "run_id": run,
+        "project": project,
+        "locked": _review_locked(run),
+        "approval": store.get(run, "meta", "approval") or {"decision": "pending"},
+        "findings": list(findings.values()),
+        "actions": list(actions.values()),
+        "claims": [{"claim": c, "verdict": verdicts.get(cid, {})}
+                   for cid, c in claims.items()],
+        "latest_reviews": latest,
+        "review_events": events,
+        "evidence_requests": request_list,
+        "dispositions": store.all_(run, "disposition"),
+        "has_comparison": bool(comparison),
+        "comparison": comparison,
+        "baseline": comparison.get("baseline"),
+        "pending_comparison": pending,
+        "claims_requiring_review": sorted(
+            cid for cid, v in verdicts.items()
+            if v.get("human_review_required") or v.get("disputed")),
+        "summary": {
+            "awaiting_review": len(awaiting) + len(pending),
+            "confirmed": decisions.get("confirm", 0),
+            "disputed": decisions.get("dispute", 0),
+            "not_applicable": decisions.get("not_applicable", 0),
+            "resolved": decisions.get("resolve", 0),
+            "evidence_requests_open": sum(
+                1 for r in request_list if r.get("status") == "open"),
+            "comparison_requires_review": len(
+                comparison.get("requires_review", [])),
+        },
+        "evidence_manifest_sha256": _manifest_sha(run),
+    }
+
+
+@app.post("/runs/{run_id}/finding-reviews")
+def submit_finding_review(run_id: str, body: FindingReviewIn):
+    """Record a human reviewer's decision on a finding.
+
+    confirm / dispute / not_applicable annotate a finding without changing
+    it. resolve applies only to an AI-only finding that existed in the
+    approved baseline, disappeared in this run, and is classified
+    requires_review by report.compare() — it writes a validated disposition
+    that the comparison engine honours. Deterministic findings can never be
+    manually resolved.
+    """
+    run = _resolve(run_id)
+    if _review_locked(run):
+        raise HTTPException(409, "this audit already has a final "
+                                 "approve/reject decision; start a re-audit "
+                                 "to change finding reviews")
+    if not body.acknowledge:
+        raise HTTPException(400, "evidence-review acknowledgement is required")
+    project = _project_folder(run)
+    decision = body.decision
+    rationale = body.rationale
+    if decision in ("dispute", "not_applicable", "resolve") \
+            and len(rationale) < 10:
+        raise HTTPException(
+            400, f"decision '{decision}' requires a substantive written "
+                 "rationale (at least 10 characters)")
+
+    current, diff, prev = _resolve_eligibility(run, project, body.finding_id)
+    if current is None and diff is None:
+        raise HTTPException(404, "finding not found in this run or its "
+                                 "approved-baseline comparison")
+
+    disappeared_baseline = current is None and diff is not None \
+        and diff.get("current_finding") is None
+    if decision == "resolve":
+        if current is not None:
+            raise HTTPException(
+                400, "resolve applies only to findings that disappeared "
+                     "from the approved baseline; a finding still present "
+                     "in this run cannot be manually resolved")
+        if not disappeared_baseline or diff.get("outcome") != "requires_review":
+            raise HTTPException(
+                400, "resolve requires a baseline AI finding whose "
+                     "disappearance report.compare() classifies as "
+                     "requires_review")
+        node = (diff.get("previous_finding") or {}).get("node", "")
+        if _is_deterministic_finding(node):
+            raise HTTPException(
+                400, "deterministic findings cannot be manually resolved; "
+                     "they require a passing deterministic closing test")
+        if diff.get("outcome") == "unverified":
+            raise HTTPException(400, "unverified findings cannot be resolved")
+        if not body.evidence_ids:
+            raise HTTPException(
+                400, "resolve requires at least one evidence ID from the "
+                     "current audit snapshot")
+        bad = _evidence_ok(run, prev, body.evidence_ids, current_only=True)
+        if bad:
+            raise HTTPException(
+                400, f"evidence IDs do not resolve in the current audit "
+                     f"snapshot: {', '.join(bad)}")
+
+    # not_applicable on a disappeared baseline finding also records a human
+    # disposition so report.compare() reports the distinct outcome.
+    write_disposition = False
+    disposition_decision = None
+    if disappeared_baseline and decision in ("resolve", "not_applicable"):
+        node = (diff.get("previous_finding") or {}).get("node", "")
+        eligible = diff.get("outcome") == "requires_review" \
+            and not _is_deterministic_finding(node)
+        if decision == "resolve":
+            write_disposition = eligible
+        elif eligible:
+            write_disposition = True
+            disposition_decision = "not_applicable"
+    if decision == "resolve":
+        disposition_decision = "resolved"
+
+    if body.evidence_ids:
+        bad = _evidence_ok(run, prev, body.evidence_ids)
+        if bad:
+            raise HTTPException(
+                400, f"evidence IDs do not resolve in this audit snapshot: "
+                     f"{', '.join(bad)}")
+
+    now = _utcnow()
+    event = {
+        "event_id": uuid.uuid4().hex,
+        "finding_id": body.finding_id,
+        "run_id": run,
+        "reviewer": body.reviewer,
+        "declared_role": body.declared_role,
+        "decision": decision,
+        "rationale": rationale,
+        "evidence_ids": list(body.evidence_ids),
+        "timestamp": now,
+        "evidence_manifest_sha256": _manifest_sha(run),
+    }
+    store.put(run, "human_review_event", event["event_id"], event)
+    store.put(run, "human_review_latest", body.finding_id, event)
+    if write_disposition:
+        store.put(run, "disposition", body.finding_id, {
+            "decision": disposition_decision,
+            "reviewer": body.reviewer,
+            "declared_role": body.declared_role,
+            "note": rationale,
+            "evidence_ids": list(body.evidence_ids),
+            "timestamp": now,
+            "run_id": run,
+        })
+    return {"event": event}
+
+
+@app.post("/runs/{run_id}/evidence-requests")
+def create_evidence_request(run_id: str, body: EvidenceRequestIn):
+    """Open an evidence request against a finding (status: open)."""
+    run = _resolve(run_id)
+    project = _project_folder(run)
+    if store.get(run, "finding", body.finding_id) is None:
+        prev = store.previous_run(project, run) if project else None
+        if not prev or store.get(prev, "finding", body.finding_id) is None:
+            raise HTTPException(404, "finding not found in this run or its "
+                                     "approved-baseline comparison")
+    req_id = uuid.uuid4().hex
+    now = _utcnow()
+    rec = {
+        "id": req_id,
+        "run_id": run,
+        "finding_id": body.finding_id,
+        "request_type": body.request_type,
+        "description": body.description,
+        "requested_item": body.description,
+        "instructions": body.description,
+        "requested_from": body.requested_from,
+        "due_date": body.due_date,
+        "reviewer": body.reviewer,
+        "created_at": now,
+        "status": "open",
+    }
+    store.put(run, "evidence_request", req_id, rec)
+    event = {
+        "event_id": uuid.uuid4().hex,
+        "request_id": req_id,
+        "event": "created",
+        "run_id": run,
+        "reviewer": body.reviewer,
+        "timestamp": now,
+        "evidence_manifest_sha256": _manifest_sha(run),
+    }
+    store.put(run, "evidence_request_event", event["event_id"], event)
+    return {"request": {**rec, "events": [event]}}
+
+
+@app.post("/runs/{run_id}/evidence-requests/{request_id}/fulfill")
+def fulfill_evidence_request(run_id: str, request_id: str,
+                             body: EvidenceRequestFulfilIn):
+    """Fulfil an open evidence request with evidence from a later run.
+
+    The submission run must belong to the same project and actually contain
+    every supplied evidence ID. Fulfilment never resolves the finding itself.
+    """
+    run = _resolve(run_id)
+    req = store.get(run, "evidence_request", request_id)
+    if req is None:
+        raise HTTPException(404, "evidence request not found")
+    if req.get("status") != "open":
+        raise HTTPException(409, "evidence request already fulfilled")
+    project = _project_folder(run)
+    sub = _resolve(body.submission_run_id)
+    sub_project = _project_folder(sub)
+    if project and sub_project != project:
+        raise HTTPException(
+            400, "submission run belongs to a different project")
+    bad = [e for e in body.evidence_ids if store.lookup(sub, e) is None]
+    if bad:
+        raise HTTPException(
+            400, f"evidence IDs not present in submission run "
+                 f"{body.submission_run_id}: {', '.join(bad)}")
+    now = _utcnow()
+    req.update({
+        "status": "fulfilled",
+        "submission_run_id": sub,
+        "submission_api_run_id": body.submission_run_id,
+        "evidence_ids": list(body.evidence_ids),
+        "fulfilled_by": body.reviewer,
+        "fulfil_note": body.note,
+        "fulfilled_at": now,
+    })
+    store.put(run, "evidence_request", request_id, req)
+    event = {
+        "event_id": uuid.uuid4().hex,
+        "request_id": request_id,
+        "event": "fulfilled",
+        "run_id": run,
+        "reviewer": body.reviewer,
+        "note": body.note,
+        "submission_run_id": sub,
+        "evidence_ids": list(body.evidence_ids),
+        "timestamp": now,
+    }
+    store.put(run, "evidence_request_event", event["event_id"], event)
+    return {"request": req}

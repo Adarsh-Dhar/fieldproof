@@ -1,0 +1,17 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {"type": "Feature",
+     "geometry": {"type": "Point", "coordinates": [-1.5, 52.0]},
+     "properties": {
+       "kind": "equipment_register",
+       "survey_id": "SV-2",
+       "description": "SV-2 detector/recorder equipment register",
+       "detector": "Pettersson D240x S/N FP-0042",
+       "recorder": "SM4 S/N SM4-1187",
+       "calibration_due": "2027-11-14",
+       "calibration_provider": "Acoustic Instruments Ltd",
+       "last_service": "2026-11-14"
+     }}
+  ]
+}

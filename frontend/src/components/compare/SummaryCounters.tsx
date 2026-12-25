@@ -6,6 +6,7 @@ const ITEMS: { key: keyof ComparisonSummary; label: string; cls?: string }[] = [
   { key: "new", label: "new", cls: "error" },
   { key: "requires_review", label: "requires review", cls: "error" },
   { key: "unverified", label: "unverified" },
+  { key: "not_applicable", label: "not applicable" },
   { key: "disputed", label: "disputed", cls: "error" },
   { key: "changed_files", label: "files changed" },
 ];

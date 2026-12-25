@@ -1,7 +1,8 @@
 """Structured outputs that agents must return, plus stored-record models."""
+from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 # Deterministic check / stage statuses. Distinct from claim verdicts.
 CheckStatus = Literal["passed", "failed", "not_recorded", "unknown",
@@ -160,3 +161,104 @@ class Approval(BaseModel):
     timestamp: str = ""
     comment: str = ""
     evidence_review_acknowledged: bool = False
+
+
+# ---- Human review workbench (ecologist finding review) --------------------
+# These are HUMAN decisions recorded alongside — never inside — the AI
+# adversarial review records (kind 'review'). Reviewer roles are
+# self-declared; nothing here verifies professional qualifications.
+
+ReviewDecision = Literal["confirm", "dispute", "not_applicable", "resolve"]
+
+EvidenceRequestType = Literal["supply_documentation", "correct_record",
+                              "provide_clarification", "additional_survey",
+                              "other"]
+
+
+class FindingReviewIn(BaseModel):
+    """A human reviewer's decision on one finding."""
+    finding_id: str = Field(min_length=1, max_length=200)
+    decision: ReviewDecision
+    reviewer: str = Field(min_length=1, max_length=200)
+    declared_role: str = Field(default="", max_length=200)
+    rationale: str = Field(default="", max_length=4000)
+    evidence_ids: list[str] = Field(default_factory=list, max_length=50)
+    acknowledge: bool = False
+
+    @field_validator("finding_id", "reviewer", "declared_role", "rationale")
+    @classmethod
+    def _strip_text(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("reviewer")
+    @classmethod
+    def _reviewer_required(cls, v):
+        if not v:
+            raise ValueError("reviewer identity is required")
+        return v
+
+    @field_validator("evidence_ids")
+    @classmethod
+    def _evidence_ids(cls, v):
+        return [e.strip() for e in v if isinstance(e, str) and e.strip()]
+
+
+class EvidenceRequestIn(BaseModel):
+    """A request for additional evidence related to a finding."""
+    finding_id: str = Field(min_length=1, max_length=200)
+    request_type: EvidenceRequestType
+    description: str = Field(min_length=1, max_length=4000)
+    requested_from: str = Field(default="", max_length=200)
+    due_date: str = Field(default="", max_length=40)
+    reviewer: str = Field(min_length=1, max_length=200)
+
+    @field_validator("finding_id", "description", "requested_from",
+                     "due_date", "reviewer")
+    @classmethod
+    def _strip_text(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("reviewer", "description")
+    @classmethod
+    def _nonempty(cls, v):
+        if not v:
+            raise ValueError("value must not be blank")
+        return v
+
+    @field_validator("due_date")
+    @classmethod
+    def _due_date(cls, v):
+        if v:
+            try:
+                date.fromisoformat(v)
+            except ValueError:
+                raise ValueError("due_date must be an ISO date (YYYY-MM-DD)")
+        return v
+
+
+class EvidenceRequestFulfilIn(BaseModel):
+    """Fulfil an open evidence request with evidence from a later run."""
+    submission_run_id: str = Field(min_length=1, max_length=200)
+    evidence_ids: list[str] = Field(min_length=1, max_length=50)
+    reviewer: str = Field(min_length=1, max_length=200)
+    note: str = Field(min_length=1, max_length=4000)
+
+    @field_validator("submission_run_id", "reviewer", "note")
+    @classmethod
+    def _strip_text(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("reviewer", "note", "submission_run_id")
+    @classmethod
+    def _nonempty(cls, v):
+        if not v:
+            raise ValueError("value must not be blank")
+        return v
+
+    @field_validator("evidence_ids")
+    @classmethod
+    def _evidence_ids(cls, v):
+        ids = [e.strip() for e in v if isinstance(e, str) and e.strip()]
+        if not ids:
+            raise ValueError("at least one evidence id is required")
+        return ids

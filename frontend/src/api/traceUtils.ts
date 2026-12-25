@@ -4,6 +4,7 @@ import type { DanglingRef, TraceData, TraceLink, TraceNode } from "./client";
 export const NODE_KINDS = [
   "file", "page", "observation", "survey", "weather",
   "geo", "geo_feature", "claim", "finding", "challenge", "review", "action",
+  "human_review_event", "evidence_request", "evidence_request_event",
 ] as const;
 
 export const KIND_LABELS: Record<string, string> = {
@@ -19,6 +20,9 @@ export const KIND_LABELS: Record<string, string> = {
   challenge: "Challenge",
   review: "Review",
   action: "Action",
+  human_review_event: "Human review",
+  evidence_request: "Evidence request",
+  evidence_request_event: "Request event",
 };
 
 export const REL_LABELS: Record<string, string> = {
@@ -33,6 +37,9 @@ export const REL_LABELS: Record<string, string> = {
   reviews: "reviews",
   questions: "questions",
   remediates: "remediates",
+  reviews_finding: "human review of finding",
+  updates: "updates request",
+  fulfilled_with: "fulfilled with",
 };
 
 export function nodeIndex(trace: TraceData | null): Map<string, TraceNode> {
@@ -96,5 +103,7 @@ export function nodeBadge(node: TraceNode): string {
   if (node.kind === "finding") return node.severity ?? "";
   if (node.kind === "action") return node.priority ?? "";
   if (node.kind === "review" || node.kind === "challenge") return node.result ?? "";
+  if (node.kind === "human_review_event") return node.decision ?? "";
+  if (node.kind === "evidence_request") return node.status ?? "";
   return "";
 }

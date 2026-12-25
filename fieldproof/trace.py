@@ -51,6 +51,11 @@ def build_trace(run: str) -> dict:
     reviews = store.all_(run, "review")
     challenges = store.all_(run, "challenge")
     actions = store.all_(run, "action")
+    # Human review workbench records — deliberately separate kinds from the
+    # AI adversarial 'review' records above.
+    human_reviews = store.all_(run, "human_review_event")
+    evidence_requests = store.all_(run, "evidence_request")
+    request_events = store.all_(run, "evidence_request_event")
 
     nodes: dict[str, dict] = {}
     links: list[dict] = []
@@ -243,6 +248,56 @@ def build_trace(run: str) -> dict:
         if a.get("finding_id") in findings:
             link(nid, a["finding_id"], "remediates")
 
+    # ---- human finding reviews + evidence requests -------------------------
+    for eid, e in human_reviews.items():
+        nid = f"hre:{eid}"
+        add(_node(nid, "human_review_event",
+                  f"{e.get('decision', '?')} by {e.get('reviewer') or '?'}",
+                  event_id=eid, finding_id=e.get("finding_id"),
+                  run_id=e.get("run_id"), reviewer=e.get("reviewer"),
+                  declared_role=e.get("declared_role"),
+                  decision=e.get("decision"), rationale=e.get("rationale"),
+                  evidence_ids=e.get("evidence_ids") or [],
+                  timestamp=e.get("timestamp"),
+                  evidence_manifest_sha256=e.get("evidence_manifest_sha256")))
+        if e.get("finding_id"):
+            link(nid, e["finding_id"], "reviews_finding")
+        for evid in e.get("evidence_ids") or []:
+            link(nid, evid, "cites")
+    for rid_, r in evidence_requests.items():
+        nid = f"evreq:{rid_}"
+        add(_node(nid, "evidence_request",
+                  f"{r.get('request_type', 'other')}: "
+                  f"{(r.get('description') or '')[:120]}",
+                  request_id=rid_, finding_id=r.get("finding_id"),
+                  request_type=r.get("request_type"),
+                  description=r.get("description"),
+                  requested_from=r.get("requested_from"),
+                  due_date=r.get("due_date"), reviewer=r.get("reviewer"),
+                  status=r.get("status"), created_at=r.get("created_at"),
+                  submission_run_id=r.get("submission_run_id"),
+                  evidence_ids=r.get("evidence_ids") or [],
+                  fulfilled_by=r.get("fulfilled_by"),
+                  fulfilled_at=r.get("fulfilled_at")))
+        if r.get("finding_id"):
+            link(nid, r["finding_id"], "about")
+        for evid in r.get("evidence_ids") or []:
+            link(nid, evid, "fulfilled_with")
+    for eid, ev in request_events.items():
+        nid = f"evreqev:{eid}"
+        add(_node(nid, "evidence_request_event",
+                  f"{ev.get('event', 'event')} on {ev.get('request_id', '?')}",
+                  event_id=eid, request_id=ev.get("request_id"),
+                  event=ev.get("event"), run_id=ev.get("run_id"),
+                  reviewer=ev.get("reviewer"), note=ev.get("note"),
+                  submission_run_id=ev.get("submission_run_id"),
+                  evidence_ids=ev.get("evidence_ids") or [],
+                  timestamp=ev.get("timestamp")))
+        if ev.get("request_id"):
+            link(nid, f"evreq:{ev['request_id']}", "updates")
+        for evid in ev.get("evidence_ids") or []:
+            link(nid, evid, "cites")
+
     # ---- dangling references ----------------------------------------------
     # Drop links whose source never became a node (defensive; all callers
     # pass real record/node ids).
@@ -268,7 +323,8 @@ def build_trace(run: str) -> dict:
 
     kind_order = ["file", "page", "observation", "survey", "weather", "geo",
                   "geo_feature", "claim", "finding", "challenge", "review",
-                  "action"]
+                  "action", "human_review_event", "evidence_request",
+                  "evidence_request_event"]
     ordered = sorted(nodes.values(),
                      key=lambda n: (kind_order.index(n["kind"])
                                     if n["kind"] in kind_order else 99,
@@ -292,5 +348,8 @@ def build_trace(run: str) -> dict:
             "geo_layers": len(geo_node_of_layer),
             "links": len(links),
             "dangling": len(dedup),
+            "human_review_events": len(human_reviews),
+            "evidence_requests": len(evidence_requests),
+            "evidence_request_events": len(request_events),
         },
     }

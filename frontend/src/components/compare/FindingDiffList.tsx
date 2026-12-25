@@ -3,9 +3,11 @@ import type { FindingDiff } from "../../api/client";
 import {
   findingHref, outcomeBadgeValue, outcomeLabel,
 } from "../../api/compareUtils";
+import { resolveEligible, workbenchHref } from "../../api/reviewUtils";
 import StatusBadge from "../StatusBadge";
 
-function DiffCard({ d }: { d: FindingDiff }) {
+function DiffCard({ d, workbenchRun }: { d: FindingDiff;
+                                      workbenchRun?: string }) {
   return (
     <div className={`finding compare-diff diff-${d.outcome}`}>
       <div className="finding-head">
@@ -51,6 +53,11 @@ function DiffCard({ d }: { d: FindingDiff }) {
         opens in run{" "}
         <code>{d.outcome === "new" || d.outcome === "still_open"
           ? d.current_run : d.previous_run}</code>
+        {workbenchRun && resolveEligible(d) && (
+          <>{" · "}
+            <Link to={workbenchHref(workbenchRun,
+                                    { finding: d.finding_id })}>
+              Review disposition</Link></>)}
       </p>
     </div>
   );
@@ -61,8 +68,8 @@ const SEV_RANK: Record<string, number> = {
 };
 
 /** Section C — structured per-finding differences. */
-export default function FindingDiffList({ diffs }:
-  { diffs: FindingDiff[] }) {
+export default function FindingDiffList({ diffs, workbenchRun }:
+  { diffs: FindingDiff[]; workbenchRun?: string }) {
   if (!diffs?.length) {
     return (
       <div className="card">
@@ -71,8 +78,8 @@ export default function FindingDiffList({ diffs }:
       </div>
     );
   }
-  const order = ["requires_review", "unverified", "new", "still_open",
-    "resolved"];
+  const order = ["requires_review", "unverified", "not_applicable", "new",
+    "still_open", "resolved"];
   const sorted = [...diffs].sort((a, b) =>
     (order.indexOf(a.outcome) - order.indexOf(b.outcome)) ||
     ((SEV_RANK[a.severity] ?? 9) - (SEV_RANK[b.severity] ?? 9)) ||
@@ -85,7 +92,8 @@ export default function FindingDiffList({ diffs }:
         needs review. Links open the exact finding in the audit run it
         belongs to.
       </p>
-      {sorted.map((d) => <DiffCard key={d.finding_id} d={d} />)}
+      {sorted.map((d) => <DiffCard key={d.finding_id} d={d}
+                                   workbenchRun={workbenchRun} />)}
     </div>
   );
 }

@@ -139,6 +139,19 @@ export const api = {
         `&acknowledge_warnings=${acknowledgeWarnings}`,
         { method: "POST" }),
   report: (id: string) => req<string>(`/runs/${id}/report`),
+  reviewWorkbench: (id: string) =>
+    req<ReviewWorkbenchData>(`/runs/${id}/review-workbench`),
+  submitFindingReview: (id: string, body: FindingReviewIn) =>
+    req<{ event: HumanReviewEvent }>(`/runs/${id}/finding-reviews`,
+      { method: "POST", body: JSON.stringify(body) }),
+  createEvidenceRequest: (id: string, body: EvidenceRequestIn) =>
+    req<{ request: EvidenceRequest }>(`/runs/${id}/evidence-requests`,
+      { method: "POST", body: JSON.stringify(body) }),
+  fulfillEvidenceRequest: (id: string, requestId: string,
+                           body: EvidenceRequestFulfilIn) =>
+    req<{ request: EvidenceRequest }>(
+      `/runs/${id}/evidence-requests/${requestId}/fulfill`,
+      { method: "POST", body: JSON.stringify(body) }),
 };
 
 export interface ProjectIn {
@@ -320,7 +333,8 @@ export interface VerdictChange {
 }
 
 export type FindingOutcome =
-  "resolved" | "still_open" | "new" | "requires_review" | "unverified";
+  "resolved" | "still_open" | "new" | "requires_review" | "unverified"
+  | "not_applicable";
 
 export interface FindingDiff {
   finding_id: string;
@@ -379,6 +393,7 @@ export interface RunComparison {
   new: string[];
   unverified: string[];
   requires_review: string[];
+  not_applicable?: string[];
   disputed: string[];
   changed_files: string[];
   changed_file_details?: ChangedFileDetail[];
@@ -450,4 +465,116 @@ export interface ApprovalBody {
   reviewer: string;
   comment?: string;
   acknowledge: boolean;
+}
+
+/* ---- Human review workbench (/runs/{id}/review-workbench) ---------------- */
+
+export type ReviewDecision = "confirm" | "dispute" | "not_applicable" | "resolve";
+
+export interface FindingReviewIn {
+  finding_id: string;
+  decision: ReviewDecision;
+  reviewer: string;
+  declared_role?: string;
+  rationale?: string;
+  evidence_ids?: string[];
+  acknowledge: boolean;
+}
+
+export interface HumanReviewEvent {
+  event_id: string;
+  finding_id: string;
+  run_id: string;
+  reviewer: string;
+  declared_role: string;
+  decision: ReviewDecision | string;
+  rationale: string;
+  evidence_ids: string[];
+  timestamp: string;
+  evidence_manifest_sha256?: string;
+}
+
+export type EvidenceRequestType =
+  "supply_documentation" | "correct_record" | "provide_clarification"
+  | "additional_survey" | "other";
+
+export interface EvidenceRequest {
+  id: string;
+  run_id?: string;
+  finding_id: string;
+  request_type: EvidenceRequestType | string;
+  description: string;
+  requested_item?: string;
+  instructions?: string;
+  requested_from?: string;
+  due_date?: string;
+  reviewer: string;
+  created_at: string;
+  status: "open" | "fulfilled" | string;
+  submission_run_id?: string;
+  submission_api_run_id?: string;
+  evidence_ids?: string[];
+  fulfilled_by?: string;
+  fulfil_note?: string;
+  fulfilled_at?: string;
+  events?: EvidenceRequestEvent[];
+}
+
+export interface EvidenceRequestEvent {
+  event_id: string;
+  request_id: string;
+  event: string;               // created | fulfilled
+  run_id?: string;
+  reviewer?: string;
+  note?: string;
+  submission_run_id?: string;
+  evidence_ids?: string[];
+  timestamp: string;
+}
+
+export interface EvidenceRequestIn {
+  finding_id: string;
+  request_type: EvidenceRequestType;
+  description: string;
+  requested_from?: string;
+  due_date?: string;
+  reviewer: string;
+}
+
+export interface EvidenceRequestFulfilIn {
+  submission_run_id: string;
+  evidence_ids: string[];
+  reviewer: string;
+  note: string;
+}
+
+export interface ReviewSummary {
+  awaiting_review: number;
+  confirmed: number;
+  disputed: number;
+  not_applicable: number;
+  resolved: number;
+  evidence_requests_open: number;
+  comparison_requires_review: number;
+}
+
+export interface ReviewWorkbenchData {
+  run_id: string;
+  project: string;
+  locked: boolean;
+  approval: { decision?: string; reviewer?: string };
+  findings: Finding[];
+  actions: ActionItem[];
+  claims: ClaimVerdictPair[];
+  latest_reviews: Record<string, HumanReviewEvent>;
+  review_events: HumanReviewEvent[];
+  evidence_requests: EvidenceRequest[];
+  dispositions: Record<string, any>;
+  has_comparison: boolean;
+  comparison: RunComparison | Record<string, never>;
+  baseline?: ComparisonBaseline;
+  pending_comparison: FindingDiff[];
+  claims_requiring_review: string[];
+  summary: ReviewSummary;
+  evidence_manifest_sha256: string;
 }

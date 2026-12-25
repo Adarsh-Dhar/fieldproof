@@ -7,6 +7,7 @@ import type {
 
 export const OUTCOME_ORDER: FindingOutcome[] = [
   "resolved", "still_open", "new", "requires_review", "unverified",
+  "not_applicable",
 ];
 
 export const OUTCOME_LABELS: Record<string, string> = {
@@ -15,6 +16,7 @@ export const OUTCOME_LABELS: Record<string, string> = {
   new: "New",
   requires_review: "Requires review",
   unverified: "Unverified",
+  not_applicable: "Not applicable",
 };
 
 /** Badge value understood by StatusBadge for a finding outcome. */
@@ -25,6 +27,7 @@ export function outcomeBadgeValue(outcome: string): string {
     case "new": return "new";
     case "requires_review": return "review_required";
     case "unverified": return "unknown";
+    case "not_applicable": return "not_applicable";
     default: return "unknown";
   }
 }
@@ -39,6 +42,7 @@ export interface ComparisonSummary {
   new: number;
   requires_review: number;
   unverified: number;
+  not_applicable: number;
   disputed: number;
   changed_files: number;
 }
@@ -48,7 +52,7 @@ export interface ComparisonSummary {
 export function summarize(cmp: RunComparison | null | undefined): ComparisonSummary {
   const empty: ComparisonSummary = {
     resolved: 0, still_open: 0, new: 0, requires_review: 0,
-    unverified: 0, disputed: 0, changed_files: 0,
+    unverified: 0, not_applicable: 0, disputed: 0, changed_files: 0,
   };
   if (!cmp) return empty;
   const s = { ...empty };
@@ -64,6 +68,7 @@ export function summarize(cmp: RunComparison | null | undefined): ComparisonSumm
     s.new = cmp.new?.length ?? 0;
     s.requires_review = cmp.requires_review?.length ?? 0;
     s.unverified = cmp.unverified?.length ?? 0;
+    s.not_applicable = (cmp as any).not_applicable?.length ?? 0;
   }
   s.disputed = cmp.disputed?.length ?? 0;
   s.changed_files = cmp.changed_files?.length ?? 0;
@@ -78,7 +83,7 @@ export function isEmptyComparison(cmp: RunComparison | null | undefined): boolea
     && !cmp.changed_files?.length
     && !cmp.disputed?.length
     && s.resolved + s.still_open + s.new
-       + s.requires_review + s.unverified === 0;
+       + s.requires_review + s.unverified + s.not_applicable === 0;
 }
 
 /** Classify a changed-file entry. Prefers the backend's change_type; falls

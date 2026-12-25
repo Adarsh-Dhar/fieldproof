@@ -737,3 +737,161 @@ missing optional fields, verdict-change formatting.
   lists; it was left unchanged for compatibility.
 - Live re-audit browser verification against a real Gemini run was not
   re-executed in this pass; verification is at API/unit/build level.
+
+---
+
+# Feature 5 — Ecologist Review Workbench (2026-12-24)
+
+Human finding-review and evidence-request workflow added on top of the
+existing audit pipeline. AI adversarial review, human finding review,
+evidence requests, finding resolution and whole-audit approval remain
+distinct; a finding-level decision can never approve the audit.
+
+## Files created
+
+- `fieldproof/` — no new modules; endpoints added to `api.py`.
+- `tests/test_review_workbench.py` — 25 backend tests.
+- `tests/conftest.py` — autouse fixture resetting the shared API rate
+  limiter between tests (fixes cross-test 429 flakes).
+- `frontend/src/pages/ReviewWorkbench.tsx` — workbench page (`/workbench`).
+- `frontend/src/components/review/EvidenceRequestForm.tsx`
+- `frontend/src/components/review/EvidenceRequestList.tsx`
+- `frontend/src/api/reviewUtils.ts` + `reviewUtils.test.ts` — 20 unit tests.
+
+## Files modified
+
+- `fieldproof/schemas.py` — `FindingReviewIn`, `EvidenceRequestIn`,
+  `EvidenceRequestFulfilIn` (validated literals, lengths, ISO due date,
+  non-empty reviewer/note, evidence-id normalization).
+- `fieldproof/api.py` — `GET /runs/{id}/review-workbench`,
+  `POST /runs/{id}/finding-reviews`,
+  `POST /runs/{id}/evidence-requests`,
+  `POST /runs/{id}/evidence-requests/{rid}/fulfill`.
+- `fieldproof/report.py` — `_DISPOSITION_RESOLVED` is now
+  `{resolved, closed}` (`accepted` removed — acceptance ≠ resolution);
+  `_valid_disposition()` validates decision/reviewer/note/timestamp and
+  requires evidence IDs to resolve in the run snapshot; new distinct
+  `not_applicable` comparison outcome (never counted as resolved);
+  report §12 "Human finding reviews and evidence requests" added
+  (comparison renumbered to §13, limitations §14).
+- `fieldproof/trace.py` — `human_review_event`, `evidence_request`,
+  `evidence_request_event` node kinds with `reviews_finding` / `cites` /
+  `about` / `updates` / `fulfilled_with` links; kept separate from AI
+  `review` nodes.
+- `frontend/src/api/client.ts` — workbench types + 4 API methods.
+- `frontend/src/api/compareUtils.ts` — `not_applicable` outcome support.
+- `frontend/src/api/traceUtils.ts` — new node kinds, labels, rel labels,
+  badges.
+- `frontend/src/pages/{Findings,Compare,ClaimReview,Traceability}.tsx`,
+  `components/Sidebar.tsx`, `App.tsx`,
+  `components/compare/{FindingDiffList,SummaryCounters}.tsx`.
+
+## Endpoint contracts
+
+- `GET /runs/{run_id}/review-workbench` → `{run_id, project, locked,
+  approval, findings[], actions[], claims[], latest_reviews{},
+  review_events[], evidence_requests[] (each with `events[]`),
+  dispositions{}, has_comparison, comparison, baseline,
+  pending_comparison[], claims_requiring_review[], summary{awaiting_review,
+  confirmed, disputed, not_applicable, resolved, evidence_requests_open,
+  comparison_requires_review}, evidence_manifest_sha256}`.
+- `POST /runs/{run_id}/finding-reviews` body `FindingReviewIn` →
+  `{event}`. Decisions: `confirm`, `dispute`, `not_applicable`, `resolve`.
+  409 once the audit has a final approve/reject; 400 on missing
+  acknowledgement, thin rationale (dispute/n-a/resolve), unresolvable
+  evidence IDs, or ineligible resolve; 404 unknown finding.
+- `POST /runs/{run_id}/evidence-requests` body `EvidenceRequestIn` →
+  `{request}` (status `open`, append-only `created` event).
+- `POST /runs/{run_id}/evidence-requests/{request_id}/fulfill` body
+  `EvidenceRequestFulfilIn` → `{request}` (status `fulfilled`); 409 on
+  duplicate fulfilment, 400 cross-project submission or evidence IDs not
+  present in the submission run. Fulfilment never resolves the finding.
+
+## Storage kinds (existing SQLite doc store)
+
+`human_review_event` (UUID, append-only, carries evidence manifest hash),
+`human_review_latest` (per finding_id), `evidence_request` (UUID, mutable
+status), `evidence_request_event` (UUID, append-only), `disposition`
+(per finding_id, written only for eligible disappeared AI-only findings).
+
+## Test counts
+
+| Suite | Command | Result |
+|---|---|---|
+| Review workbench | `pytest tests/test_review_workbench.py -q` | **25 passed** |
+| Full backend | `pytest tests -q` | **168 passed**, 0 failed |
+| Frontend unit | `npm test -- --run` | **85 passed** (7 files) |
+| Frontend build | `npm run build` | clean `tsc -b` + vite build |
+
+Backend coverage includes: workbench retrieval/404s, confirm/dispute/
+not_applicable events, reviewer/rationale/acknowledgement/evidence
+validation, finding immutability, append-only history + latest
+derivation, approval-lock 409, AI-only disappearance → requires_review,
+valid resolve disposition → resolved, deterministic/current/unverified
+resolve rejections, not_applicable ≠ resolved, evidence request
+create/fulfil/invalid-evidence/cross-project/duplicate, trace graph
+inclusion, report section content.
+
+## Manual verification (project p-1, run `924e5944` / internal `b55ea022`)
+
+The in-flight audit was an **offline-mode** run paused at approval, so the
+"fresh live audit" step was exercised against it instead (a second live
+audit was blocked by `AUDIT_ALREADY_RUNNING`).
+
+1. `GET /runs/924e5944/review-workbench` → 40 findings, summary counters,
+   pending comparison, claims-requiring-review all populated.
+2. Confirmed `F-f83a77d7` (SV-2 equipment documentation) with evidence
+   `SV-2` → `confirm` event `fe32bf94`.
+3. Disputed `F-0c8df50e` (route-gap finding) → `dispute` event.
+4. Opened `supply_documentation` request `2a266cc8…` for SV-2 equipment,
+   due 2027-01-31.
+5. Uploaded `sv2_equipment_register.txt` + `sv2_equipment.geojson`
+   (synthetic equipment register).
+6. Approved run 1 (approve, "Manual verification"), re-audited offline →
+   run `ff11b8df` / `9dd69f1b`; approved it, re-audited again →
+   `94d6ec04` / `f7c99365`.
+7. Fulfilled the request against `94d6ec04` with real evidence ID
+   `GEO-sv2_equipment` → status `fulfilled`, submission run resolved to
+   internal `f7c99365`, fulfil event appended.
+8. Deterministic closing tests: run 3 vs run 2 comparison shows all 40
+   findings `still_open` — deterministic findings were not overridden.
+9. Lock check: POST review after approval → **409**.
+10. Report §12 lists both reviewer decisions (self-declared role labelled
+    as such), the evidence request lifecycle, and the count of
+    unreviewed findings.
+11. Traceability on run 1 shows `human_review_event` ×2,
+    `evidence_request`, `evidence_request_event` ×2 (created + fulfilled)
+    with `reviews_finding` / `about` / `updates` links — separate from AI
+    review nodes.
+
+### Reviewer decision examples
+
+- `confirm` F-f83a77d7 — "SV-2 equipment documentation is genuinely
+  absent", citing survey record `SV-2`.
+- `dispute` F-0c8df50e — GPS drift may explain the 45 m route gap;
+  correction requested before accepting.
+
+### Evidence request lifecycle
+
+`open` (created event) → `fulfilled` (submission run `f7c99365`,
+evidence `GEO-sv2_equipment`, reviewer + note, fulfilled event). The
+fulfilment did not resolve `F-f83a77d7` — it remains `still_open` in the
+comparison because the deterministic methodology check still emits it.
+
+## Remaining limitations
+
+- Reviewer roles are self-declared strings; nothing verifies ecological
+  qualifications (labelled as such in UI and report).
+- The eligible-disappeared-AI-finding resolve path is covered by
+  automated tests but was not reproducible in the manual run: offline
+  re-audits emit identical findings, so no AI-only finding disappeared.
+  A live-model re-audit producing a changed claim set is needed for a
+  live demo of `resolve`/`not_applicable` dispositions.
+- Evidence IDs cited from the approved baseline run resolve in the
+  trace graph as cross-run references (may appear under unresolved
+  references when viewed on the current run).
+- Evidence requests have no external notification; fulfilment is manual
+  via the workbench.
+- The pending approval on the pre-existing `:8000` server instance is a
+  separate older process; verification ran against a fresh `:8017`
+  instance sharing the same store.

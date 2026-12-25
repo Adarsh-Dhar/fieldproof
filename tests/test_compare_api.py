@@ -244,9 +244,14 @@ def test_ai_only_finding_requires_review(client):
     diff = {d["finding_id"]: d for d in c["finding_diffs"]}["F-ai"]
     assert diff["outcome"] == "requires_review"
     assert diff["closing_test_result"] == "requires_review"
-    # a human disposition resolves it on a subsequent comparison
+    # a human disposition resolves it on a subsequent comparison — the
+    # disposition must carry reviewer, note, timestamp and resolvable
+    # evidence IDs in the current run's snapshot
+    store.put("ai-new", "evidence", "EV-1", {"kind": "evidence"})
     store.put("ai-new", "disposition", "F-ai",
-              {"decision": "resolved", "reviewer": "ecologist"})
+              {"decision": "resolved", "reviewer": "ecologist",
+               "note": "verified on site", "timestamp": "2026-01-02T00:00:00+00:00",
+               "evidence_ids": ["EV-1"]})
     c = client.get("/runs/ai-new/compare").json()["comparison"]
     assert "claim overstates evidence" in c["resolved"]
 
