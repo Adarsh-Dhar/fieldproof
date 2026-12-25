@@ -3,6 +3,7 @@ import { api, ApiError, currentReviewerName,
          type RunStatus } from "../api/client";
 import { useSelection } from "../api/selection";
 import StatusBadge from "../components/StatusBadge";
+import PageHeader from "../components/ui/PageHeader";
 
 export default function Approval() {
   const { runId, Selectors } = useSelection();
@@ -52,7 +53,7 @@ export default function Approval() {
 
   return (
     <section>
-      <h1>Human approval</h1>
+      <PageHeader title="Human approval" />
       <Selectors />
       {!runId && <p>Select an audit run.</p>}
       {runId && status && (

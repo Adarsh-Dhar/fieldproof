@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   api, ApiError,
   type ClaimVerdictType, type DashboardData, type DashboardRun,
@@ -10,6 +10,8 @@ import ProjectCard from "../components/dashboard/ProjectCard";
 import SeverityOverview from "../components/dashboard/SeverityOverview";
 import ClaimVerdictOverview from "../components/dashboard/ClaimVerdictOverview";
 import RecentAuditActivity from "../components/dashboard/RecentAuditActivity";
+import Card from "../components/ui/Card";
+import Button from "../components/ui/Button";
 import { isEmptyDashboard, metricCards } from "../api/dashboardUtils";
 
 export default function Overview() {
@@ -157,10 +159,19 @@ export default function Overview() {
   return (
     <section>
       <div className="overview-head">
-        <h1>Overview</h1>
-        <button onClick={load} disabled={loading}>
-          {loading ? "Refreshing…" : "Refresh"}
-        </button>
+        <div>
+          <h1>Overview</h1>
+          <p className="page-subtitle">
+            Welcome — your ecological audit workspace. Outstanding work is
+            shown first; analytics follow below.
+          </p>
+        </div>
+        <div className="row">
+          <Link to="/new"><Button>New project</Button></Link>
+          <button onClick={load} disabled={loading}>
+            {loading ? "Refreshing…" : "Refresh"}
+          </button>
+        </div>
       </div>
       {error && <p className="error">{error}</p>}
       {loading && !data && <p className="hint">Loading dashboard…</p>}
@@ -173,23 +184,101 @@ export default function Overview() {
       )}
       {data && !isEmptyDashboard(data) && (
         <>
+          {/* 2. Outstanding work first — pending actions outrank analytics. */}
+          <div className="overview-grid">
+            <Card title="My work"
+              actions={<Link className="link" to="/work">Open My Work →</Link>}>
+              <div className="metric-grid" style={{ marginBottom: 0 }}>
+                {metricCards(data)
+                  .filter((m) => ["awaiting_approval", "pending_reviews",
+                                   "open_evidence_requests",
+                                   "pending_reaudits"].includes(m.key))
+                  .map((m) => (
+                    <MetricCard key={m.key} label={m.label} value={m.value}
+                      onClick={() => navigate(`/work?filter=${m.key}`)} />
+                  ))}
+              </div>
+              {pendingReaudits.length > 0 && (
+                <ul className="plain" style={{ marginTop: 10 }}>
+                  {pendingReaudits.map((p) => (
+                    <li key={p.project}>
+                      <button type="button" className="link"
+                        onClick={() => openRun(
+                          p.project, p.api_run_id, "review/reaudit")}>
+                        {p.project_name}
+                      </button>
+                      <span className="hint">
+                        {" "}— evidence manifest changed since the last audit
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
+
+          {/* 3. Active projects */}
+          <h2>Active projects</h2>
+          <div className="project-grid">
+            {data.projects.map((p) => (
+              <ProjectCard key={p.id} project={p} onOpen={openProject} />
+            ))}
+          </div>
+
+          {/* 4. Latest approved report */}
+          {approved && (
+            <div className="card">
+              <h2>Latest reviewer-approved report</h2>
+              <p>
+                <button type="button" className="link"
+                        onClick={() => approved.project && openRun(
+                          approved.project,
+                          approved.api_run_id, "reports")}>
+                  {approved.project_name}
+                </button>
+                {" — "}
+                {approved.decision ?? "approved"}
+                {approved.finished_at || approved.started_at
+                  ? ` · ${approved.finished_at ?? approved.started_at}`
+                  : ""}
+              </p>
+              <p className="hint">Latest audit with an approve decision —
+                not regulatory approval or ecological certification.</p>
+            </div>
+          )}
+
+          {/* 5. Recent activity */}
+          <RecentAuditActivity runs={data.recent_runs}
+                               onOpen={(r) => {
+                                 if (r.project) {
+                                   openRun(r.project, r.api_run_id,
+                                           "reports");
+                                 }
+                               }}
+                               onOpenFindings={(r) => {
+                                 if (r.project) {
+                                   openRun(r.project, r.api_run_id,
+                                           "audit/findings");
+                                 }
+                               }} />
+
+          {/* 6. Audit analytics + severity distribution */}
+          <h2>Audit analytics</h2>
           <div className="metric-grid">
             {metricCards(data).map((m) => (
               <MetricCard key={m.key} label={m.label} value={m.value}
                           onClick={() => metricClick(m.key)} />
             ))}
           </div>
-          <h2>Projects</h2>
-          <div className="project-grid">
-            {data.projects.map((p) => (
-              <ProjectCard key={p.id} project={p} onOpen={openProject} />
-            ))}
-          </div>
           <SeverityOverview counts={data.summary.severity_counts}
                             onSelect={openSeverity} />
+
+          {/* 7. Claim verdicts */}
           <ClaimVerdictOverview
             counts={data.summary.claim_verdict_counts}
             onSelect={openVerdict} />
+
+          {/* 8. Remediation analytics */}
           {remediation && remediation.total > 0 && (
             <div className="card">
               <h2>Remediation tracking</h2>
@@ -217,60 +306,6 @@ export default function Overview() {
               </p>
             </div>
           )}
-          {approved && (
-            <div className="card">
-              <h2>Latest reviewer-approved report</h2>
-              <p>
-                <button type="button" className="link"
-                        onClick={() => approved.project && openRun(
-                          approved.project,
-                          approved.api_run_id, "reports")}>
-                  {approved.project_name}
-                </button>
-                {" — "}
-                {approved.decision ?? "approved"}
-                {approved.finished_at || approved.started_at
-                  ? ` · ${approved.finished_at ?? approved.started_at}`
-                  : ""}
-              </p>
-              <p className="hint">Latest audit with an approve decision —
-                not regulatory approval or ecological certification.</p>
-            </div>
-          )}
-          {pendingReaudits.length > 0 && (
-            <div className="card">
-              <h2>Pending re-audits</h2>
-              <p className="hint">Evidence changed since the latest
-                completed audit — the manifest hash no longer matches.</p>
-              <ul className="plain">
-                {pendingReaudits.map((p) => (
-                  <li key={p.project}>
-                    <button type="button" className="link"
-                            onClick={() => openRun(
-                              p.project, p.api_run_id, "review/reaudit")}>
-                      {p.project_name}
-                    </button>
-                    <span className="hint">
-                      {" "}— evidence manifest changed since the last audit
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <RecentAuditActivity runs={data.recent_runs}
-                               onOpen={(r) => {
-                                 if (r.project) {
-                                   openRun(r.project, r.api_run_id,
-                                           "reports");
-                                 }
-                               }}
-                               onOpenFindings={(r) => {
-                                 if (r.project) {
-                                   openRun(r.project, r.api_run_id,
-                                           "audit/findings");
-                                 }
-                               }} />
         </>
       )}
     </section>

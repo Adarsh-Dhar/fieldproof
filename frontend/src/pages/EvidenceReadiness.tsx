@@ -5,6 +5,8 @@ import {
 import { api, ApiError, type ProjectReadiness, type ReadinessCheck,
          type ReadinessStatus } from "../api/client";
 import { useSelection } from "../api/selection";
+import PageHeader from "../components/ui/PageHeader";
+import Button from "../components/ui/Button";
 
 const TILE_URL = (import.meta as any).env?.VITE_MAP_TILE_URL
   ?? "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
@@ -139,7 +141,7 @@ function SpatialPreviewCard({ preview }: {
 }
 
 export default function EvidenceReadiness() {
-  const { projects, project, setProject } = useSelection();
+  const { project } = useSelection();
   const [data, setData] = useState<ProjectReadiness | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
@@ -165,21 +167,13 @@ export default function EvidenceReadiness() {
 
   return (
     <section>
-      <h1>Evidence readiness</h1>
-      <div className="selectors">
-        <label>Project
-          <select value={project} onChange={(e) => setProject(e.target.value)}>
-            <option value="">— choose —</option>
-            {projects.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
-        </label>
-        <label className="inline" style={{ alignSelf: "end" }}>
-          <button type="button" onClick={load}
-                  disabled={!project || loading}>
+      <PageHeader title="Evidence readiness"
+        actions={
+          <Button variant="secondary" onClick={load}
+            disabled={!project || loading}>
             {loading ? "Checking…" : "Recheck evidence"}
-          </button>
-        </label>
-      </div>
+          </Button>
+        } />
 
       {!project && (
         <div className="card"><p className="hint">

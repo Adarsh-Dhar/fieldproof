@@ -5,6 +5,7 @@ import { api, ApiError, type ProjectReadiness, type RunStatus }
 import { useSelection } from "../api/selection";
 import AgentProgress from "../components/AgentProgress";
 import StatusBadge from "../components/StatusBadge";
+import PageHeader from "../components/ui/PageHeader";
 import { auditBlocked, startDisabled, startErrorMessage,
          warningsNeedAck } from "./auditGate";
 
@@ -116,7 +117,7 @@ export default function AuditExecution() {
 
   return (
     <section>
-      <h1>Audit execution</h1>
+      <PageHeader title="Audit execution" />
       <Selectors />
       <div className="card">
         {project && readiness && (

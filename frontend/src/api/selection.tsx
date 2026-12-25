@@ -7,8 +7,8 @@ import {
  *  (isolated tests). Pages mounted in the app always get live context. */
 const FALLBACK: ProjectSelection = {
   projects: [], projectsLoaded: true, project: "",
-  setProject: () => {}, runId: "", runs: [], chooseRun: () => {},
-  loadError: "",
+  setProject: () => {}, runId: "", runs: [], runsLoaded: true,
+  runsProject: "", chooseRun: () => {}, loadError: "",
 };
 
 /** Project + audit-run selectors. Hidden automatically inside a project

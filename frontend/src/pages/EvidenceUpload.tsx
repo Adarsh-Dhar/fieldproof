@@ -5,6 +5,7 @@ import {
   planSelection, MIN_UPLOAD_GAP_MS,
   type PickedFile, type SelectionPlan, type UploadMode,
 } from "../api/uploadPlan";
+import PageHeader from "../components/ui/PageHeader";
 
 interface FailedUpload { path: string; message: string }
 interface Progress {
@@ -208,7 +209,7 @@ export default function EvidenceUpload() {
 
   return (
     <section>
-      <h1>Evidence upload</h1>
+      <PageHeader title="Evidence upload" />
       <Selectors />
       {!project && <p>Select a project first.</p>}
       {project && (

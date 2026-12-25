@@ -1,19 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { api, type ActionItem, type Finding } from "../api/client";
+import { api, type ActionItem, type Finding, type FindingDiff,
+         type ReviewWorkbenchData } from "../api/client";
 import { useSelection } from "../api/selection";
 import EvidenceReference from "../components/EvidenceReference";
 import StatusBadge from "../components/StatusBadge";
 import Drawer from "../components/ui/Drawer";
 import Badge from "../components/ui/Badge";
+import PageHeader from "../components/ui/PageHeader";
 
 const DETERMINISTIC = new Set(["coverage", "timing", "methodology", "integrity"]);
 
+/** Review-workbench payloads cached per run so reopening the drawer (or
+ *  another finding in the same run) does not refetch. */
+const workbenchCache = new Map<string, ReviewWorkbenchData>();
+
 export default function Findings() {
-  const { runId, chooseRun, Selectors } = useSelection();
+  const { runId, Selectors } = useSelection();
   const { projectId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const wantedRun = searchParams.get("run") ?? "";
   const wantedFinding = searchParams.get("finding") ?? "";
   const wantedSeverity = searchParams.get("severity") ?? "";
   const wantedTracking = searchParams.get("tracking") ?? "";
@@ -24,26 +29,21 @@ export default function Findings() {
   const [err, setErr] = useState("");
   const [highlight, setHighlight] = useState("");
   const [selected, setSelected] = useState<Finding | null>(null);
-  const runParamApplied = useRef("");
   const findingParamApplied = useRef("");
 
-  // Deep link from the comparison explorer: ?run=<api run>&finding=<id>
-  // selects that exact audit run, then highlights and scrolls to the finding.
+  // The active run is owned by ProjectLayout (?run= → shared context);
+  // this page only consumes it. ?severity= deep links pre-select the
+  // severity filter and follow the param when it is cleared.
   useEffect(() => {
-    if (wantedRun && runParamApplied.current !== wantedRun) {
-      runParamApplied.current = wantedRun;
-      chooseRun(wantedRun);
-    }
-  }, [wantedRun, chooseRun]);
-
-  // Deep link from the dashboard severity overview: ?severity=critical
-  // pre-selects the corresponding severity filter.
-  useEffect(() => {
-    if (wantedSeverity) setSeverity(wantedSeverity);
+    setSeverity(wantedSeverity);
   }, [wantedSeverity]);
 
   useEffect(() => {
     setFindings([]); setActions([]); setErr(""); setHighlight("");
+    setFilter("all"); setSelected(null);
+    // Run-scoped filters must not leak into the newly selected run; a
+    // surviving ?severity= param is re-applied by the effect above.
+    setSeverity(wantedSeverity);
     if (runId) {
       api.findings(runId).then(setFindings)
         .catch((e) => setErr(`Could not load findings: ${e.message}`));
@@ -80,7 +80,7 @@ export default function Findings() {
 
   return (
     <section>
-      <h1>Findings</h1>
+      <PageHeader title="Findings" />
       <Selectors />
       {!runId && <p>Select an audit run.</p>}
       {runId && (
@@ -200,6 +200,31 @@ function FindingDrawer({ finding: f, action: a, runId, reviewTo, onClose }: {
   reviewTo: string; onClose: () => void;
 }) {
   const deterministic = DETERMINISTIC.has(f.node);
+  const [wb, setWb] = useState<ReviewWorkbenchData | null>(
+    () => workbenchCache.get(runId) ?? null);
+  const [wbErr, setWbErr] = useState("");
+
+  // Human review history, evidence requests and re-audit outcomes all
+  // live in the review-workbench payload — load it once per run.
+  useEffect(() => {
+    const cached = workbenchCache.get(runId);
+    if (cached) { setWb(cached); setWbErr(""); return; }
+    let live = true;
+    setWb(null); setWbErr("");
+    api.reviewWorkbench(runId)
+      .then((d) => { workbenchCache.set(runId, d); if (live) setWb(d); })
+      .catch((e) => { if (live) setWbErr(e?.message ?? String(e)); });
+    return () => { live = false; };
+  }, [runId]);
+
+  const events = (wb?.review_events ?? [])
+    .filter((ev) => ev.finding_id === f.id);
+  const latest = wb?.latest_reviews?.[f.id];
+  const requests = (wb?.evidence_requests ?? [])
+    .filter((r) => r.finding_id === f.id);
+  const diff = ((wb?.comparison as any)?.finding_diffs as
+                FindingDiff[] | undefined)?.find((d) => d.finding_id === f.id);
+  const disposition = (wb?.dispositions as any)?.[f.id];
   return (
     <Drawer open onClose={onClose}
             title={<><code>{f.id}</code> — finding detail</>}>
@@ -229,6 +254,65 @@ function FindingDrawer({ finding: f, action: a, runId, reviewTo, onClose }: {
           </div>
         </>
       )}
+      <h3>Human review</h3>
+      {wbErr && <p className="hint">Review history unavailable: {wbErr}</p>}
+      {!wb && !wbErr && <p className="hint">Loading review history…</p>}
+      {wb && !events.length && !latest && (
+        <p className="hint">No human review decisions recorded for this
+          finding yet.</p>)}
+      {latest && (
+        <div className="finding">
+          <div className="finding-head">
+            <StatusBadge value={latest.decision} />{" "}
+            <span className="node">
+              {latest.reviewer}
+              {latest.declared_role ? ` (${latest.declared_role})` : ""}
+              {" · "}{latest.timestamp}
+            </span>
+          </div>
+          {latest.rationale && <p>{latest.rationale}</p>}
+          {!!latest.evidence_ids?.length && (
+            <div className="evidence">
+              {latest.evidence_ids.map((e) => (
+                <EvidenceReference key={e} runId={runId} id={e} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {[...events].reverse().slice(latest ? 1 : 0).map((ev) => (
+        <div key={ev.event_id} className="finding">
+          <div className="finding-head">
+            <StatusBadge value={ev.decision} />{" "}
+            <span className="node">
+              {ev.reviewer}{ev.declared_role ? ` (${ev.declared_role})` : ""}
+              {" · "}{ev.timestamp}
+            </span>
+          </div>
+          {ev.rationale && <p>{ev.rationale}</p>}
+        </div>
+      ))}
+      {disposition != null && (
+        <p className="hint">Recorded disposition:{" "}
+          <code>{JSON.stringify(disposition)}</code></p>)}
+      <h3>Evidence requests</h3>
+      {wb && !requests.length && (
+        <p className="hint">No evidence requests for this finding.</p>)}
+      {requests.map((r) => (
+        <div key={r.id} className="finding">
+          <div className="finding-head">
+            <StatusBadge value={r.status} />{" "}
+            <span className="node">
+              {r.request_type?.replace(/_/g, " ")}{" · "}
+              {r.created_at}
+            </span>
+          </div>
+          <p>{r.description}</p>
+          {r.fulfilled_at && (
+            <p className="hint">Fulfilled {r.fulfilled_at}
+              {r.fulfilled_by ? ` by ${r.fulfilled_by}` : ""}</p>)}
+        </div>
+      ))}
       {a && (
         <>
           <h3>Suggested action</h3>
@@ -248,6 +332,18 @@ function FindingDrawer({ finding: f, action: a, runId, reviewTo, onClose }: {
               <><dt>Closes when</dt><dd>{a.closing_test}</dd></>}
           </dl>
           <p>{a.description}</p>
+        </>
+      )}
+      {diff && (
+        <>
+          <h3>Re-audit result</h3>
+          <dl className="meta">
+            <dt>Outcome</dt><dd><StatusBadge value={diff.outcome} /></dd>
+            {diff.closing_test_result &&
+              <><dt>Closing test</dt>
+                <dd>{diff.closing_test_result}</dd></>}
+            {diff.reason && <><dt>Basis</dt><dd>{diff.reason}</dd></>}
+          </dl>
         </>
       )}
       <p>

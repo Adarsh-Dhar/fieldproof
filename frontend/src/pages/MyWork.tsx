@@ -1,22 +1,51 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { api, ApiError, type DashboardData, type DashboardRun }
-  from "../api/client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  api, ApiError, type DashboardData, type DashboardProject,
+  type DashboardRun,
+} from "../api/client";
 import PageHeader from "../components/ui/PageHeader";
 import Card from "../components/ui/Card";
+import Badge from "../components/ui/Badge";
+import Button from "../components/ui/Button";
+import DataTable from "../components/ui/DataTable";
 import EmptyState from "../components/ui/EmptyState";
 import LoadingState from "../components/ui/LoadingState";
 import ErrorState from "../components/ui/ErrorState";
 import { formatDateTime } from "../api/dashboardUtils";
 
-/** Cross-project work queue built from the dashboard aggregate. These are
- *  project-level pending counts — not individually assigned tasks — so the
- *  page links into each project's review surfaces rather than pretending
- *  per-user ownership the backend does not yet model. */
+type Category = "all" | "reviews" | "evidence" | "approvals" | "reaudits";
+
+const CATEGORIES: { key: Category; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "reviews", label: "Reviews" },
+  { key: "evidence", label: "Evidence requests" },
+  { key: "approvals", label: "Approvals" },
+  { key: "reaudits", label: "Re-audits" },
+];
+
+interface ProjectActions {
+  project: DashboardProject;
+  reviews: number;
+  reviewRun: DashboardRun | null;
+  evidence: number;
+  approvals: DashboardRun[];
+  reaudit: { api_run_id: string } | null;
+}
+
+/** Cross-project action centre built from the dashboard aggregate. Rows
+ *  are per-project pending work — the backend does not track individual
+ *  task assignments, so this is not a personal task list. Every action
+ *  links to the exact project and audit run it belongs to. */
 export default function MyWork() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(true);
+  const [searchParams] = useSearchParams();
+  const initialFilter = searchParams.get("filter") ?? "all";
+  const [category, setCategory] = useState<Category>(
+    CATEGORIES.some((c) => c.key === initialFilter)
+      ? initialFilter as Category : "all");
 
   const load = useCallback(async () => {
     setLoading(true); setErr("");
@@ -33,55 +62,60 @@ export default function MyWork() {
 
   const s = data?.summary;
   const pbase = (p: string) => `/projects/${encodeURIComponent(p)}`;
+  const runQs = (r?: DashboardRun | null) =>
+    r?.api_run_id ? `?run=${encodeURIComponent(r.api_run_id)}` : "";
 
-  /** First completed run of a project matching `pred`, with its project id. */
-  function findProjectRun(pred: (r: DashboardRun) => boolean) {
-    for (const p of data?.projects ?? []) {
-      const r = p.latest_completed_run;
-      if (r && r.project && pred(r)) return { project: r.project, run: r };
-    }
-    return null;
-  }
+  const rows = useMemo<ProjectActions[]>(() => {
+    if (!data) return [];
+    const reauditByProject = new Map(
+      (data.pending_reaudit_projects ?? [])
+        .map((p) => [p.project, p]));
+    return data.projects.map((p) => {
+      const completed = p.latest_completed_run ?? null;
+      return {
+        project: p,
+        reviews: completed?.pending_reviews ?? 0,
+        reviewRun: completed,
+        evidence: completed?.open_evidence_requests ?? 0,
+        approvals: p.awaiting_approval_runs ?? [],
+        reaudit: reauditByProject.get(p.id) ?? null,
+      };
+    });
+  }, [data]);
 
-  const groups = data && s ? [
-    {
-      label: "Pending reviews", count: s.pending_reviews,
-      hint: "Findings awaiting an ecologist decision",
-      target: (() => {
-        const f = findProjectRun((r) => (r.pending_reviews ?? 0) > 0);
-        return f ? `${pbase(f.project)}/review/queue?run=${encodeURIComponent(f.run.api_run_id)}` : "/projects";
-      })(),
-    },
-    {
-      label: "Approvals", count: s.awaiting_approval,
-      hint: "Audits paused at the human approval step",
-      target: (() => {
-        const r = data.recent_runs.find((x) =>
-          x.status === "awaiting_approval" && x.project);
-        return r ? `${pbase(r.project!)}/review/approval?run=${encodeURIComponent(r.api_run_id)}` : "/projects";
-      })(),
-    },
-    {
-      label: "Evidence requests", count: s.open_evidence_requests,
-      hint: "Open requests for additional evidence",
-      target: (() => {
-        const f = findProjectRun((r) => (r.open_evidence_requests ?? 0) > 0);
-        return f ? `${pbase(f.project)}/review/queue?run=${encodeURIComponent(f.run.api_run_id)}` : "/projects";
-      })(),
-    },
-    {
-      label: "Re-audits", count: s.pending_reaudits ?? 0,
-      hint: "Evidence changed since the last audit",
-      target: data.pending_reaudit_projects[0]
-        ? `${pbase(data.pending_reaudit_projects[0].project)}/review/reaudit?run=${encodeURIComponent(data.pending_reaudit_projects[0].api_run_id)}`
-        : "/projects",
-    },
+  const hasWork = (r: ProjectActions, c: Category) =>
+    c === "all" ?
+      r.reviews + r.evidence + r.approvals.length + (r.reaudit ? 1 : 0) > 0 :
+    c === "reviews" ? r.reviews > 0 :
+    c === "evidence" ? r.evidence > 0 :
+    c === "approvals" ? r.approvals.length > 0 :
+    !!r.reaudit;
+
+  const visible = rows.filter((r) => hasWork(r, category));
+
+  const metricCards: { key: Category; label: string; count: number;
+                       hint: string }[] = s ? [
+    { key: "reviews", label: "Pending reviews", count: s.pending_reviews,
+      hint: "Findings awaiting an ecologist decision" },
+    { key: "evidence", label: "Evidence requests",
+      count: s.open_evidence_requests,
+      hint: "Open requests for additional evidence" },
+    { key: "approvals", label: "Approvals", count: s.awaiting_approval,
+      hint: "Audits paused at the human approval step" },
+    { key: "reaudits", label: "Re-audits", count: s.pending_reaudits ?? 0,
+      hint: "Evidence changed since the last audit" },
   ] : [];
+
+  function cellCount(n: number, singular: string) {
+    return n > 0 ? `${n} ${singular}${n === 1 ? "" : "s"}` : "—";
+  }
 
   return (
     <div>
       <PageHeader title="My Work"
-        subtitle="Pending actions across all projects."
+        subtitle={"Outstanding actions across all projects. Counts are " +
+          "project-level — FieldProof does not track individual task " +
+          "assignments."}
         actions={<button onClick={load} disabled={loading}>
           {loading ? "Refreshing…" : "Refresh"}
         </button>} />
@@ -90,56 +124,94 @@ export default function MyWork() {
       {data && (
         <>
           <div className="metric-grid">
-            {groups.map((g) => (
-              <Link key={g.label} to={g.target}
-                    className="metric-card dashboard-click ui-metric-link"
-                    style={{ textDecoration: "none", color: "inherit" }}
-                    title={g.hint}>
+            {metricCards.map((g) => (
+              <button key={g.label} type="button"
+                className={`card metric-card dashboard-click${category === g.key ? " metric-active" : ""}`}
+                onClick={() => setCategory(
+                  category === g.key ? "all" : g.key)}
+                title={g.hint}
+                aria-pressed={category === g.key}>
                 <div className="metric-value">{g.count}</div>
                 <div className="metric-label">{g.label}</div>
-              </Link>
+              </button>
             ))}
           </div>
           <p className="hint">
-            Counts are aggregated per project — open a project to action them.
+            Select a metric to filter the list below.
           </p>
 
-          {data.pending_reaudit_projects.length > 0 && (
-            <Card title="Re-audits required">
-              <ul className="plain">
-                {data.pending_reaudit_projects.map((p) => (
-                  <li key={p.project}>
-                    <Link to={`${pbase(p.project)}/review/reaudit`}>
-                      {p.project_name}
-                    </Link>
-                    <span className="hint"> — evidence manifest changed
-                      since the last audit</span>
-                  </li>
+          <Card title="Outstanding actions"
+            actions={
+              <div className="row" role="group" aria-label="Filter actions">
+                {CATEGORIES.map((c) => (
+                  <Button key={c.key} size="sm"
+                    variant={category === c.key ? "primary" : "secondary"}
+                    aria-pressed={category === c.key}
+                    onClick={() => setCategory(c.key)}>
+                    {c.label}
+                  </Button>
                 ))}
-              </ul>
-            </Card>
-          )}
-
-          <Card title="Awaiting approval">
-            {data.recent_runs.filter((r) => r.status === "awaiting_approval")
-              .length === 0 && <EmptyState title="Nothing awaiting approval" />}
-            <ul className="plain">
-              {data.recent_runs
-                .filter((r) => r.status === "awaiting_approval")
-                .map((r) => (
-                  <li key={r.api_run_id}>
-                    {r.project && (
-                      <Link to={`${pbase(r.project)}/review/approval?run=${encodeURIComponent(r.api_run_id)}`}>
-                        {r.project}
-                      </Link>
-                    )}
-                    <span className="hint">
-                      {" "}— run <code>{r.run_id || r.api_run_id}</code>
-                      {r.started_at ? ` · ${formatDateTime(r.started_at)}` : ""}
-                    </span>
-                  </li>
+              </div>
+            }>
+            {visible.length === 0 ? (
+              <EmptyState
+                title={rows.length === 0 ? "No projects yet" : "Nothing outstanding"}
+                message={rows.length === 0
+                  ? "Create a project or run the guided demo to see work here."
+                  : "No projects have pending reviews, evidence requests, approvals or re-audits."} />
+            ) : (
+              <DataTable
+                head={["Project", "Reviews", "Evidence requests",
+                       "Approval", "Re-audit", ""]}>
+                {visible.map(({ project: p, reviews, reviewRun, evidence,
+                                approvals, reaudit }) => (
+                  <tr key={p.id}>
+                    <td>
+                      <Link to={pbase(p.id)}>{p.name || p.id}</Link>
+                      {p.is_demo && <> <Badge tone="accent">Demo</Badge></>}
+                    </td>
+                    <td>
+                      {reviews > 0 && reviewRun ? (
+                        <Link to={`${pbase(p.id)}/review/queue${runQs(reviewRun)}`}>
+                          {cellCount(reviews, "review")}
+                        </Link>
+                      ) : cellCount(reviews, "review")}
+                    </td>
+                    <td>
+                      {evidence > 0 && reviewRun ? (
+                        <Link to={`${pbase(p.id)}/review/queue${runQs(reviewRun)}`}>
+                          {cellCount(evidence, "request")}
+                        </Link>
+                      ) : cellCount(evidence, "request")}
+                    </td>
+                    <td>
+                      {approvals.length === 0 && "—"}
+                      {approvals.map((r) => (
+                        <div key={r.api_run_id}>
+                          <Link to={`${pbase(p.id)}/review/approval${runQs(r)}`}>
+                            Pending
+                          </Link>
+                          <span className="hint">
+                            {" "}{formatDateTime(r.started_at ?? r.created_at)}
+                          </span>
+                        </div>
+                      ))}
+                    </td>
+                    <td>
+                      {reaudit ? (
+                        <Link to={`${pbase(p.id)}/review/reaudit` +
+                          `?run=${encodeURIComponent(reaudit.api_run_id)}`}>
+                          Required
+                        </Link>
+                      ) : "—"}
+                    </td>
+                    <td>
+                      <Link to={pbase(p.id)}>Open project</Link>
+                    </td>
+                  </tr>
                 ))}
-            </ul>
+              </DataTable>
+            )}
           </Card>
         </>
       )}

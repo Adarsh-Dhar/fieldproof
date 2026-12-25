@@ -12,6 +12,7 @@ import Select from "../components/ui/Select";
 import LoadingState from "../components/ui/LoadingState";
 import ErrorState from "../components/ui/ErrorState";
 import EmptyState from "../components/ui/EmptyState";
+import Modal from "../components/ui/Modal";
 
 const ROLES = ["read_only_auditor", "ecologist_reviewer",
                "project_manager", "administrator"];
@@ -137,11 +138,12 @@ function CredentialsCard({ me, isAdmin }: { me: Me; isAdmin: boolean }) {
       {creds && creds.length > 0 && (
         <table>
           <thead>
-            <tr><th>Submitted</th><th>Status</th><th>Details</th>{isAdmin && <th></th>}</tr>
+            <tr><th>Submitted</th><th>Status</th><th>Details</th>
+                <th>Verification</th>{isAdmin && <th></th>}</tr>
           </thead>
           <tbody>
             {creds.map((c) => (
-              <CredentialRow key={c.id ?? c.credential_id} cred={c}
+              <CredentialRow key={c.credential_id ?? c.id} cred={c}
                              isAdmin={isAdmin} onDone={loadCreds} />
             ))}
           </tbody>
@@ -151,37 +153,137 @@ function CredentialsCard({ me, isAdmin }: { me: Me; isAdmin: boolean }) {
   );
 }
 
+/** Human-readable label for an arbitrary credential detail key. */
+function detailLabel(key: string): string {
+  const words = key.replace(/[_-]+/g, " ").trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : key;
+}
+
+function detailValue(v: any): string {
+  if (v == null || v === "") return "—";
+  if (typeof v === "string" || typeof v === "number"
+      || typeof v === "boolean") return String(v);
+  try { return JSON.stringify(v); } catch { return String(v); }
+}
+
+/** Structured renderer for the free-form `details` payload a reviewer
+ *  submits: plain text, arrays and nested objects are all displayed
+ *  safely — nothing is truncated into raw JSON blobs. */
+export function CredentialDetails({ details }: { details: any }) {
+  if (details == null || details === "") {
+    return <span className="hint">No details recorded.</span>;
+  }
+  if (typeof details === "string") return <span>{details}</span>;
+  if (Array.isArray(details)) {
+    if (!details.length) return <span className="hint">Empty list.</span>;
+    return (
+      <ul className="plain">
+        {details.map((v, i) => <li key={i}>{detailValue(v)}</li>)}
+      </ul>
+    );
+  }
+  if (typeof details === "object") {
+    const entries = Object.entries(details);
+    if (!entries.length) {
+      return <span className="hint">No details recorded.</span>;
+    }
+    return (
+      <dl className="meta">
+        {entries.map(([k, v]) => (
+          <span key={k} style={{ display: "contents" }}>
+            <dt>{detailLabel(k)}</dt>
+            <dd>{detailValue(v)}</dd>
+          </span>
+        ))}
+      </dl>
+    );
+  }
+  return <span>{detailValue(details)}</span>;
+}
+
 function CredentialRow({ cred, isAdmin, onDone }: {
   cred: any; isAdmin: boolean; onDone: () => void;
 }) {
   const [err, setErr] = useState("");
-  const id = cred.id ?? cred.credential_id;
+  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"verified" | "rejected" | null>(null);
+  const [note, setNote] = useState("");
+  const id = cred.credential_id ?? cred.id;
   const status = cred.status ?? "submitted";
+  const details = cred.details ?? cred.submission ?? cred;
+  const verifiedBy = cred.verified_by || cred.decided_by || "";
+  const verifiedAt = cred.verified_at || cred.decided_at || "";
+  const decisionNote = cred.decision_note || cred.note || "";
 
-  async function decide(decision: string) {
-    setErr("");
+  async function confirmDecision() {
+    if (!pending) return;
+    setBusy(true); setErr("");
     try {
-      await api.decideCredential(id, decision);
+      await api.decideCredential(id, pending, note);
+      setPending(null); setNote("");
       onDone();
     } catch (ex: any) {
       setErr(String(ex?.message ?? ex));
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
     <tr>
-      <td>{cred.created_at ?? cred.submitted_at ?? "—"}</td>
+      <td>{cred.submitted_at ?? cred.created_at ?? "—"}</td>
       <td><Badge tone={status === "verified" ? "success"
-        : status === "rejected" ? "danger" : "warning"}>
+        : status === "rejected" || status === "expired" ? "danger"
+        : status === "submitted" ? "warning" : "neutral"}>
         {String(status).replace(/_/g, " ")}</Badge></td>
-      <td><code>{JSON.stringify(cred.details ?? cred).slice(0, 120)}</code></td>
+      <td><CredentialDetails details={details} /></td>
+      <td>
+        {verifiedAt || verifiedBy || decisionNote ? (
+          <dl className="meta">
+            {verifiedBy && <><dt>Verified by</dt><dd>{verifiedBy}</dd></>}
+            {verifiedAt && <><dt>Verified</dt><dd>{verifiedAt}</dd></>}
+            {decisionNote && <><dt>Note</dt><dd>{decisionNote}</dd></>}
+          </dl>
+        ) : <span className="hint">Not yet reviewed</span>}
+      </td>
       {isAdmin && (
         <td>
           {status !== "verified" &&
-            <Button size="sm" variant="secondary" onClick={() => decide("verified")}>Verify</Button>}{" "}
+            <Button size="sm" variant="secondary"
+              onClick={() => { setPending("verified"); setNote(""); setErr(""); }}>
+              Verify</Button>}{" "}
           {status !== "rejected" &&
-            <Button size="sm" variant="ghost" onClick={() => decide("rejected")}>Reject</Button>}
-          {err && <span className="error"> {err}</span>}
+            <Button size="sm" variant="ghost"
+              onClick={() => { setPending("rejected"); setNote(""); setErr(""); }}>
+              Reject</Button>}
+          {err && !pending && <span className="error"> {err}</span>}
+          <Modal open={pending !== null}
+            onClose={() => { if (!busy) setPending(null); }}
+            title={pending === "verified"
+              ? "Verify credential" : "Reject credential"}
+            footer={<>
+              <Button variant="secondary" disabled={busy}
+                onClick={() => setPending(null)}>Cancel</Button>
+              <Button variant={pending === "rejected" ? "danger" : "primary"}
+                disabled={busy} onClick={confirmDecision}>
+                {busy ? "Saving…"
+                  : pending === "verified" ? "Confirm verification"
+                  : "Confirm rejection"}
+              </Button>
+            </>}>
+            <p>
+              {pending === "verified"
+                ? "Record that you verified this professional credential. " +
+                  "This updates the reviewer's credential status."
+                : "Record that you rejected this credential submission."}
+            </p>
+            <label>Decision note (optional)
+              <textarea rows={3} value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Reason or reference for this decision…" />
+            </label>
+            {err && <p className="error">{err}</p>}
+          </Modal>
         </td>
       )}
     </tr>

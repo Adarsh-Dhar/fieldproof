@@ -36,6 +36,7 @@ function Probe() {
       <span data-testid="run">{sel.runId}</span>
       <span data-testid="compat-project">{compat.project}</span>
       <span data-testid="runs">{sel.runs.length}</span>
+      <span data-testid="runs-loaded">{String(sel.runsLoaded)}</span>
       <button onClick={() => sel.setProject("p2")}>pick p2</button>
       <button onClick={() => sel.chooseRun("run-9")}>pick run-9</button>
     </div>
@@ -99,6 +100,27 @@ describe("ProjectSelectionProvider", () => {
     await waitFor(() =>
       expect(screen.getByTestId("run").textContent).toBe("run-9"));
     expect(store.get("fp_run")).toBe("run-9");
+  });
+
+  it("reports runsLoaded once the project's runs resolve", async () => {
+    store.set("fp_project", "p1");
+    renderProvider();
+    await waitFor(() =>
+      expect(screen.getByTestId("runs-loaded").textContent).toBe("true"));
+    expect(projectRuns).toHaveBeenCalledWith("p1");
+  });
+
+  it("clears a persisted run id that is not one of the project's runs",
+     async () => {
+    store.set("fp_project", "p1");
+    store.set("fp_run", "run-from-another-project");
+    renderProvider();
+    await waitFor(() =>
+      expect(screen.getByTestId("runs-loaded").textContent).toBe("true"));
+    // Invalid id is dropped, then the latest valid run auto-selects.
+    await waitFor(() =>
+      expect(screen.getByTestId("run").textContent).toBe("run-1"));
+    expect(store.get("fp_run")).toBe("run-1");
   });
 
   it("chooseRun persists the selection", async () => {

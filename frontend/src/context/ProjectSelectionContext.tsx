@@ -1,5 +1,5 @@
 import {
-  createContext, useCallback, useContext, useEffect, useState,
+  createContext, useCallback, useContext, useEffect, useRef, useState,
   type ReactNode,
 } from "react";
 import { api, ApiError, type RunRef } from "../api/client";
@@ -14,6 +14,13 @@ export interface ProjectSelection {
   setProject: (p: string) => void;
   runId: string;
   runs: RunRef[];
+  /** True once the active project's run list has resolved (or there is
+   *  no active project). Lets the UI distinguish "no runs" from
+   *  "runs still loading". */
+  runsLoaded: boolean;
+  /** The project the current `runs` array was fetched for — guards
+   *  consumers against acting on a stale/empty list mid-switch. */
+  runsProject: string;
   chooseRun: (id: string) => void;
   loadError: string;
 }
@@ -31,7 +38,15 @@ export function ProjectSelectionProvider({ children }: { children: ReactNode }) 
   const [project, setProjectState] = useState("");
   const [runId, setRunId] = useState("");
   const [runs, setRuns] = useState<RunRef[]>([]);
+  const [runsLoaded, setRunsLoaded] = useState(true);
+  const [runsProject, setRunsProject] = useState("");
   const [loadError, setLoadError] = useState("");
+  // Mirrors runId synchronously so chooseRun() callers in child effects
+  // (e.g. ProjectLayout applying a ?run= deep link) are visible to the
+  // auto-select-latest effect in the same commit — otherwise the default
+  // would overwrite an explicitly requested run.
+  const runIdRef = useRef("");
+  useEffect(() => { runIdRef.current = runId; }, [runId]);
 
   useEffect(() => {
     api.listProjects().then((ps) => {
@@ -61,23 +76,32 @@ export function ProjectSelectionProvider({ children }: { children: ReactNode }) 
   }, []);
 
   useEffect(() => {
-    if (!project) { setRuns([]); return; }
+    if (!project) {
+      setRuns([]); setRunsLoaded(true); setRunsProject(""); return;
+    }
     if (!projectsLoaded) return;
+    setRunsLoaded(false);
+    setRunsProject("");
     api.projectRuns(project).then((rs) => {
       setRuns(rs);
+      setRunsLoaded(true);
+      setRunsProject(project);
       // A persisted run id can outlive the backend store (container reset,
       // new deployment). Restore it only if it's one of this project's runs —
-      // otherwise every findings/actions call 404s forever.
+      // otherwise every findings/actions call 404s forever. The live runId
+      // is validated the same way so a stale selection can never survive
+      // a project switch or a deleted run.
       const valid = new Set(
         rs.flatMap((r) => [r.api_run_id, r.run_id].filter(Boolean) as string[]));
-      const cur = ls("fp_run");
+      const cur = runId || ls("fp_run");
       if (cur && valid.has(cur)) {
-        setRunId(cur);
+        if (cur !== runId) { setRunId(cur); setls("fp_run", cur); }
       } else {
         setRunId("");
         setls("fp_run", "");
       }
     }).catch((e) => {
+      setRunsLoaded(true);
       if (e instanceof ApiError && e.status === 404) {
         setProject("");
         setLoadError(
@@ -87,21 +111,23 @@ export function ProjectSelectionProvider({ children }: { children: ReactNode }) 
       }
       setLoadError(`Could not load runs: ${e.message}`);
     });
-  }, [project, projectsLoaded, setProject]);
+  }, [project, projectsLoaded, setProject]); // eslint-disable-line
 
   const chooseRun = useCallback((id: string) => {
+    runIdRef.current = id;
     setRunId(id); setls("fp_run", id);
   }, []);
 
-  // default to the latest run of the project
+  // default to the latest run of the project — but never over an
+  // explicit selection made earlier in the same commit (deep links).
   useEffect(() => {
-    if (project && runs.length && !runId)
+    if (project && runsLoaded && runs.length && !runIdRef.current)
       chooseRun(runs[runs.length - 1].api_run_id);
-  }, [runs, project]); // eslint-disable-line
+  }, [runs, runsLoaded, project]); // eslint-disable-line
 
   const value: ProjectSelection = {
     projects, projectsLoaded, project, setProject,
-    runId, runs, chooseRun, loadError,
+    runId, runs, runsLoaded, runsProject, chooseRun, loadError,
   };
   return (
     <SelectionContext.Provider value={value}>

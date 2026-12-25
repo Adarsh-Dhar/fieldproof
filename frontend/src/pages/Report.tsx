@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useSelection } from "../api/selection";
+import PageHeader from "../components/ui/PageHeader";
 
 /** Minimal markdown renderer: headings, lists, bold, code, quotes, tables-as-text. */
 function md(src: string): string {
@@ -109,7 +110,7 @@ export default function Report() {
 
   return (
     <section>
-      <h1>Audit report</h1>
+      <PageHeader title="Audit report" />
       <Selectors />
       {runId && (
         <div className="card">

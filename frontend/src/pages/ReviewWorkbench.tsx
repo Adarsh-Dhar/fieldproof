@@ -17,6 +17,7 @@ import StatusBadge from "../components/StatusBadge";
 import EvidenceRequestForm from "../components/review/EvidenceRequestForm";
 import EvidenceRequestList from "../components/review/EvidenceRequestList";
 import RemediationProgressForm from "../components/review/RemediationProgressForm";
+import PageHeader from "../components/ui/PageHeader";
 
 function findingOf(item: QueueItem | null): Finding | null {
   if (!item) return null;
@@ -34,9 +35,8 @@ function diffOf(item: QueueItem | null,
 }
 
 export default function ReviewWorkbench() {
-  const { runId, runs, chooseRun, Selectors, project } = useSelection();
+  const { runId, runs, Selectors, project } = useSelection();
   const [searchParams] = useSearchParams();
-  const wantedRun = searchParams.get("run") ?? "";
   const wantedFinding = searchParams.get("finding") ?? "";
   const wantedClaim = searchParams.get("claim") ?? "";
   const [data, setData] = useState<ReviewWorkbenchData | null>(null);
@@ -52,16 +52,11 @@ export default function ReviewWorkbench() {
     ...emptyReviewForm(), reviewer: currentReviewerName() });
   const [msg, setMsg] = useState("");
   const [formErr, setFormErr] = useState("");
-  const runParamApplied = useRef("");
   const findingParamApplied = useRef("");
 
-  // Deep link: ?run=<api run>&finding=<id>&claim=<id>
-  useEffect(() => {
-    if (wantedRun && runParamApplied.current !== wantedRun) {
-      runParamApplied.current = wantedRun;
-      chooseRun(wantedRun);
-    }
-  }, [wantedRun, chooseRun]);
+  // The active run is owned by ProjectLayout (?run= → shared context);
+  // this page only consumes it. ?finding= / ?claim= deep links select
+  // queue items once the workbench data arrives.
 
   const load = () => {
     if (!runId) { setData(null); return; }
@@ -175,7 +170,7 @@ export default function ReviewWorkbench() {
 
   return (
     <section>
-      <h1>Ecologist review workbench</h1>
+      <PageHeader title="Ecologist review workbench" />
       <p className="hint">
         Human finding review and evidence requests. Reviewer roles are
         self-declared — FieldProof does not verify professional ecological

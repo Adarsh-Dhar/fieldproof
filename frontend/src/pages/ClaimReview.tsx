@@ -4,6 +4,7 @@ import { api, type ClaimVerdictPair, type Challenges } from "../api/client";
 import { useSelection } from "../api/selection";
 import EvidenceReference from "../components/EvidenceReference";
 import StatusBadge from "../components/StatusBadge";
+import PageHeader from "../components/ui/PageHeader";
 
 export default function ClaimReview() {
   const { runId, Selectors } = useSelection();
@@ -29,7 +30,7 @@ export default function ClaimReview() {
 
   return (
     <section>
-      <h1>Claim review</h1>
+      <PageHeader title="Claim review" />
       <Selectors />
       {!runId && <p>Select an audit run.</p>}
       {runId && (

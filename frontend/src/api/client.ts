@@ -851,6 +851,8 @@ export interface DashboardProject {
   /** Latest finished/decided run — the one aggregate metrics describe. */
   latest_completed_run?: DashboardRun | null;
   latest_approved_run?: DashboardRun | null;
+  /** All of this project's runs paused at the approval step. */
+  awaiting_approval_runs?: DashboardRun[];
 }
 
 export type ClaimVerdictType =

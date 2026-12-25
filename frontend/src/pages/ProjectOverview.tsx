@@ -123,8 +123,8 @@ function ProjectOverviewInner({ projectId }: { projectId: string }) {
   return (
     <div className="project-overview">
       <PageHeader
-        title={meta?.name || id}
-        subtitle={`${meta?.jurisdiction ?? ""}${meta?.survey_type ? ` · ${meta.survey_type}` : ""}`}
+        title="Project overview"
+        subtitle={`${meta?.name ?? id}${meta?.jurisdiction ? ` · ${meta.jurisdiction}` : ""}${meta?.survey_type ? ` · ${meta.survey_type}` : ""}`}
         actions={
           <Link to={`/projects/${encodeURIComponent(id)}/evidence/files`}>
             <Button>Upload evidence</Button>

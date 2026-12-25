@@ -320,6 +320,11 @@ def build_dashboard() -> dict:
             "latest_run": latest_run,
             "latest_completed_run": latest_completed,
             "latest_approved_run": latest_approved_run,
+            # Every run of THIS project waiting at the approval step —
+            # recent_runs is capped globally, so per-project lookups must
+            # not rely on it.
+            "awaiting_approval_runs": [
+                r for r in runs if r["status"] == "awaiting_approval"],
         })
         recent.extend(runs)
 

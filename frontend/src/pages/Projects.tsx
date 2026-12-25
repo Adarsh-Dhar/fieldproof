@@ -16,6 +16,8 @@ import { formatDateTime, projectLocation, runStatusLabel }
   from "../api/dashboardUtils";
 
 type SortKey = "recent" | "name" | "status";
+type ViewMode = "grid" | "table";
+const VIEW_KEY = "fp_projects_view";
 
 /** Project directory: every project with its classification, latest audit
  *  and outstanding work. Metadata editing lives in the project workspace
@@ -30,6 +32,18 @@ export default function Projects() {
   const [query, setQuery] = useState("");
   const [classFilter, setClassFilter] = useState("all");
   const [sort, setSort] = useState<SortKey>("recent");
+  const [view, setView] = useState<ViewMode>(() => {
+    const stored = localStorage.getItem(VIEW_KEY);
+    if (stored === "grid" || stored === "table") return stored;
+    // Small screens default to the card grid; the table scrolls.
+    return typeof window !== "undefined" && window.innerWidth < 768
+      ? "grid" : "grid";
+  });
+
+  function changeView(v: ViewMode) {
+    setView(v);
+    try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ }
+  }
 
   const load = useCallback(async () => {
     setLoading(true); setErr("");
@@ -111,6 +125,17 @@ export default function Projects() {
               <option value="name">Name</option>
               <option value="status">Status</option>
             </Select>
+            <div className="view-toggle" role="group"
+                 aria-label="Project layout">
+              <Button size="sm"
+                variant={view === "grid" ? "primary" : "secondary"}
+                aria-pressed={view === "grid"}
+                onClick={() => changeView("grid")}>Grid</Button>
+              <Button size="sm"
+                variant={view === "table" ? "primary" : "secondary"}
+                aria-pressed={view === "table"}
+                onClick={() => changeView("table")}>Table</Button>
+            </div>
           </div>
 
           {projects.length === 0 && (
@@ -124,9 +149,13 @@ export default function Projects() {
             </Card>
           )}
 
-          <div className="project-grid">
-            {projects.map((p) => <ProjectCardView key={p.id} p={p} />)}
-          </div>
+          {view === "grid" ? (
+            <div className="project-grid">
+              {projects.map((p) => <ProjectCardView key={p.id} p={p} />)}
+            </div>
+          ) : (
+            <ProjectTable projects={projects} />
+          )}
         </>
       )}
     </div>
@@ -168,5 +197,78 @@ function ProjectCardView({ p }: { p: DashboardProject }) {
         {updated ? ` · ${formatDateTime(updated)}` : ""}
       </p>
     </Link>
+  );
+}
+
+function outstandingCount(p: DashboardProject): number {
+  return (p.latest_completed_run?.pending_reviews ?? 0) +
+    (p.latest_completed_run?.open_evidence_requests ?? 0) +
+    (p.awaiting_approval_runs?.length ?? 0);
+}
+
+/** Table presentation of the same filtered project list shown as cards. */
+function ProjectTable({ projects }: { projects: DashboardProject[] }) {
+  return (
+    <Card padded={false}>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Project</th><th>Location</th><th>Survey type</th>
+              <th>Classification</th><th>Latest audit</th><th>Status</th>
+              <th>Outstanding actions</th><th>Last updated</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {projects.map((p) => {
+              const outstanding = outstandingCount(p);
+              const updated = p.latest_run?.started_at
+                ?? p.latest_run?.created_at;
+              return (
+                <tr key={p.id}>
+                  <td>
+                    <Link to={`/projects/${encodeURIComponent(p.id)}`}>
+                      <strong>{p.name || p.id}</strong>
+                    </Link>
+                    {p.is_demo && <> <Badge tone="accent">Demo</Badge></>}
+                  </td>
+                  <td>{projectLocation(p)}</td>
+                  <td>{p.survey_type || "—"}</td>
+                  <td>{p.data_classification || "—"}</td>
+                  <td>
+                    {p.latest_completed_run
+                      ? <code>{p.latest_completed_run.run_id
+                          || p.latest_completed_run.api_run_id}</code>
+                      : "—"}
+                  </td>
+                  <td>
+                    <Badge tone={p.latest_run?.status === "awaiting_approval"
+                      ? "warning"
+                      : p.latest_run?.status?.includes("fail") ? "danger"
+                      : p.latest_run?.status === "completed"
+                        || p.latest_run?.status === "finished"
+                        ? "success" : "neutral"}>
+                      {runStatusLabel(p.latest_run)}
+                    </Badge>
+                  </td>
+                  <td>
+                    {outstanding > 0
+                      ? `${outstanding} outstanding`
+                      : p.run_count > 0 ? "None" : "No audits yet"}
+                  </td>
+                  <td>{formatDateTime(updated)}</td>
+                  <td>
+                    <Link className="link"
+                      to={`/projects/${encodeURIComponent(p.id)}`}>
+                      Open
+                    </Link>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   );
 }

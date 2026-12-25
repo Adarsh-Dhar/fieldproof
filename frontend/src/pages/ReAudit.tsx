@@ -4,6 +4,7 @@ import { api, ApiError, type ProjectReadiness } from "../api/client";
 import { useSelection } from "../api/selection";
 import { auditBlocked, startDisabled, startErrorMessage,
          warningsNeedAck } from "./auditGate";
+import PageHeader from "../components/ui/PageHeader";
 
 export default function ReAudit() {
   const { project, runId, runs, chooseRun, Selectors } = useSelection();
@@ -89,7 +90,7 @@ export default function ReAudit() {
 
   return (
     <section>
-      <h1>Re-audit</h1>
+      <PageHeader title="Re-audit" />
       <Selectors />
       <div className="card">
         <p>Re-audit re-ingests the project's current evidence files and compares
