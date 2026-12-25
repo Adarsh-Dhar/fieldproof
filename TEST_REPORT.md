@@ -1067,3 +1067,57 @@ comparison because the deterministic methodology check still emits it.
   also reads real backend state.
 - Live-mode demonstration of `inject` still consumes Gemini quota; the
   UI states this explicitly.
+
+## 15. Production auth, RBAC & deployment hardening — verification (2026-12-25)
+
+Covers commit `09b4217` ("Add production auth, sessions, RBAC, and
+deployment hardening"), which implemented the remaining agent-side items
+from the pre-UI-testing development plan: `fieldproof/auth/` (Argon2
+users, signed revocable sessions, permissions, credential verification),
+fail-closed `FIELDPROOF_ENV=production` config validation, `/readyz`,
+WAL-mode store with backup/restore, atomic audit reservation with
+idempotency keys, separation-of-duties approval controls, authenticated
+review attribution, the immutable evidence-source endpoint
+(`GET /runs/{id}/source/{path}`), rule titles + glossary, report
+provenance fields, and the golden-path demo preflight/reset/correct
+endpoints. Manual items (real secrets, accounts, credential sign-off,
+DNS/domain, restore drills) are tracked in `MANUAL_STEPS.md`.
+
+### Verification on this machine (offline — no live Gemini calls)
+
+| Check | Command | Result |
+|---|---|---|
+| Backend suite | `.venv/bin/python -m pytest tests -x -q` | **277 passed**, 0 failed (~44s; was 220) |
+| Frontend suite | `npm test -- --run` | **138 passed**, 0 failed (16 files) |
+| Frontend build | `npm run build` (`tsc -b && vite build`) | clean — `dist/` bundle 479.44 kB |
+
+### Coverage spot-checks (code inspection)
+
+- `fieldproof/api.py`: `/readyz` readiness probe (DB access + writability
+  probe record, project/output dirs, config); auth public-path allowlist;
+  `Idempotency-Key` handling on audit start; per-project active-job
+  reservation; separation-of-duties check on approval (starter cannot
+  approve own audit absent a recorded exception); `GET
+  /runs/{run_id}/source/{file_path:path}` serving from the immutable
+  evidence snapshot with manifest/hash validation; `/demo/preflight`,
+  `/demo/projects/{p}/reset` (synthetic-only), `/demo/projects/{p}/correct`.
+- `fieldproof/store.py`: WAL mode, explicit transactions, schema
+  versioning, SQLite backup API routine.
+- `fieldproof/auth/`: `users.py` (Argon2 hashing, roles, status,
+  credential fields), `sessions.py` (signed expiring tokens),
+  `permissions.py` (`ROLE_PERMISSIONS` matrix enforced server-side),
+  `credentials.py` (verification workflow), `authentication.py`.
+- Frontend `api/client.ts`: `login`/`loginUser`/`logout`/`me`/user-admin/
+  credential endpoints; review payloads no longer carry self-asserted
+  reviewer identity.
+
+### Still pending (manual — see MANUAL_STEPS.md)
+
+- Real `FIELDPROOF_API_KEY` / `FIELDPROOF_TOKEN_SECRET` generation and
+  `.env` population; `FIELDPROOF_ENV=production` deploy decision.
+- User account creation and at least one reviewer credential actually
+  verified by a human administrator.
+- Backup scheduling and a real restore drill.
+- Live Gemini golden-path rehearsal (quota-dependent).
+- Ecologist sign-off on `rules.yaml` (`verification_status: unverified`
+  intentionally retained).
