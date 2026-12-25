@@ -264,8 +264,27 @@ def build_trace(run: str) -> dict:
             link(nid, e["finding_id"], "reviews_finding")
         for evid in e.get("evidence_ids") or []:
             link(nid, evid, "cites")
+    # Evidence fulfilled from a LATER run of the same project is not part of
+    # this run's snapshot. Represent it as an explicit external reference —
+    # verified against the submission run — instead of a dangling citation.
+    def external_ref(sub: str, evid: str, submitted_at: str = "") -> str:
+        xid = f"external:{sub}:{evid}"
+        if xid in nodes:
+            return xid
+        doc = store.lookup(sub, evid)
+        add(_node(xid, "external_evidence_reference",
+                  f"{evid} · run {sub}",
+                  source_run=sub, evidence_id=evid,
+                  source_file=(doc or {}).get("source_file")
+                               or (doc or {}).get("file") or "",
+                  file_sha256=(doc or {}).get("file_sha256") or "",
+                  verified=doc is not None,
+                  submitted_at=submitted_at))
+        return xid
+
     for rid_, r in evidence_requests.items():
         nid = f"evreq:{rid_}"
+        sub = r.get("submission_run_id") or ""
         add(_node(nid, "evidence_request",
                   f"{r.get('request_type', 'other')}: "
                   f"{(r.get('description') or '')[:120]}",
@@ -282,7 +301,8 @@ def build_trace(run: str) -> dict:
         if r.get("finding_id"):
             link(nid, r["finding_id"], "about")
         for evid in r.get("evidence_ids") or []:
-            link(nid, evid, "fulfilled_with")
+            link(nid, external_ref(sub, evid, r.get("fulfilled_at") or "")
+                 if sub else evid, "fulfilled_with")
     for eid, ev in request_events.items():
         nid = f"evreqev:{eid}"
         add(_node(nid, "evidence_request_event",
@@ -295,8 +315,10 @@ def build_trace(run: str) -> dict:
                   timestamp=ev.get("timestamp")))
         if ev.get("request_id"):
             link(nid, f"evreq:{ev['request_id']}", "updates")
+        ev_sub = ev.get("submission_run_id") or ""
         for evid in ev.get("evidence_ids") or []:
-            link(nid, evid, "cites")
+            link(nid, external_ref(ev_sub, evid, ev.get("timestamp") or "")
+                 if ev_sub else evid, "cites")
 
     # ---- dangling references ----------------------------------------------
     # Drop links whose source never became a node (defensive; all callers
@@ -324,7 +346,7 @@ def build_trace(run: str) -> dict:
     kind_order = ["file", "page", "observation", "survey", "weather", "geo",
                   "geo_feature", "claim", "finding", "challenge", "review",
                   "action", "human_review_event", "evidence_request",
-                  "evidence_request_event"]
+                  "evidence_request_event", "external_evidence_reference"]
     ordered = sorted(nodes.values(),
                      key=lambda n: (kind_order.index(n["kind"])
                                     if n["kind"] in kind_order else 99,

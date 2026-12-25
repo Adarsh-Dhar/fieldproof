@@ -1294,6 +1294,11 @@ def submit_finding_review(run_id: str, body: FindingReviewIn):
 def create_evidence_request(run_id: str, body: EvidenceRequestIn):
     """Open an evidence request against a finding (status: open)."""
     run = _resolve(run_id)
+    if _review_locked(run):
+        raise HTTPException(
+            409,
+            "This audit is finalised. Start a re-audit "
+            "to create new evidence requests.")
     project = _project_folder(run)
     if store.get(run, "finding", body.finding_id) is None:
         prev = store.previous_run(project, run) if project else None

@@ -347,9 +347,10 @@ export default function ReviewWorkbench() {
             </div>
           </div>
 
-          {selected && selFinding && !data.locked && (
+          {selected && selFinding && (
             <>
-              {/* D. Reviewer form */}
+              {!data.locked && (
+              /* D. Reviewer form */
               <div className="card">
                 <h2>Record review decision — {selectedId}</h2>
                 <p className="hint">
@@ -429,14 +430,26 @@ export default function ReviewWorkbench() {
                   <button type="submit">Submit review decision</button>
                 </form>
               </div>
+              )}
 
-              {/* E + F. Evidence requests */}
+              {/* E + F. Evidence requests — fulfilment stays available on
+                  locked (approved/rejected) audits; only creation is closed. */}
               <div className="card">
                 <h2>Evidence requests</h2>
-                <EvidenceRequestForm runId={runId!} findingId={selectedId}
-                  onCreated={load} />
+                {data.locked && (
+                  <p className="hint">
+                    This audit is finalised: new review decisions and new
+                    evidence requests require a re-audit, but existing
+                    requests can still be fulfilled with evidence from a
+                    later run.
+                  </p>
+                )}
                 <EvidenceRequestList runId={runId!} requests={requests}
                   runs={runs} onChanged={load} />
+                {!data.locked && (
+                  <EvidenceRequestForm runId={runId!} findingId={selectedId}
+                    onCreated={load} />
+                )}
               </div>
             </>
           )}

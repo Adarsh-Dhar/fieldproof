@@ -384,6 +384,47 @@ def test_fulfil_cross_project_rejected(client):
     assert r.status_code == 400
 
 
+def test_evidence_request_create_locked(client):
+    """New evidence requests are refused once the audit has a final
+    approve/reject decision — fulfilment of existing requests stays open."""
+    seed_pair()
+    store.put("rw-new", "meta", "approval",
+              {"decision": "approve", "reviewer": "boss"})
+    r = client.post("/runs/rw-new/evidence-requests", json=_req_body())
+    assert r.status_code == 409
+    assert store.all_("rw-new", "evidence_request") == {}
+
+
+def test_evidence_request_create_rejected_locked(client):
+    seed_pair()
+    store.put("rw-new", "meta", "approval",
+              {"decision": "reject", "reviewer": "boss"})
+    r = client.post("/runs/rw-new/evidence-requests", json=_req_body())
+    assert r.status_code == 409
+    assert store.all_("rw-new", "evidence_request") == {}
+
+
+def test_fulfil_after_approval_allowed(client):
+    """An existing open request can still be fulfilled with later-run
+    evidence after the original run is approved."""
+    seed_pair()
+    store.put("rw-next", "meta", "project", {"folder": "rwp", "files": {}})
+    store.put("rw-next", "evidence", "EV-9",
+              {"kind": "evidence", "source_file": "cert.pdf",
+               "file_sha256": "ab" * 32})
+    req_id = client.post("/runs/rw-new/evidence-requests",
+                         json=_req_body()).json()["request"]["id"]
+    store.put("rw-new", "meta", "approval",
+              {"decision": "approve", "reviewer": "boss"})
+    r = client.post(f"/runs/rw-new/evidence-requests/{req_id}/fulfill",
+                    json={"submission_run_id": "rw-next",
+                          "evidence_ids": ["EV-9"],
+                          "reviewer": "Sam Ecologist",
+                          "note": "certificate supplied with re-audit"})
+    assert r.status_code == 200, r.text
+    assert r.json()["request"]["status"] == "fulfilled"
+
+
 def test_fulfil_duplicate_rejected(client):
     seed_pair()
     store.put("rw-next", "meta", "project", {"folder": "rwp", "files": {}})
@@ -419,6 +460,37 @@ def test_trace_includes_human_review(client):
     # human review is NOT conflated with AI adversarial review nodes
     assert not any(n["kind"] == "review" and "human" in n["id"]
                    for n in t["nodes"])
+
+
+def test_trace_external_evidence_reference(client):
+    """Fulfilled cross-run evidence appears as a verified
+    external_evidence_reference node, not a dangling citation."""
+    from fieldproof import trace
+    seed_pair()
+    store.put("rw-next", "meta", "project", {"folder": "rwp", "files": {}})
+    store.put("rw-next", "evidence", "EV-9",
+              {"kind": "evidence", "source_file": "cert.pdf",
+               "file_sha256": "cd" * 32})
+    req_id = client.post("/runs/rw-new/evidence-requests",
+                         json=_req_body()).json()["request"]["id"]
+    client.post(f"/runs/rw-new/evidence-requests/{req_id}/fulfill",
+                json={"submission_run_id": "rw-next",
+                      "evidence_ids": ["EV-9"],
+                      "reviewer": "Sam Ecologist", "note": "supplied"})
+    t = trace.build_trace("rw-new")
+    ext = next((n for n in t["nodes"]
+                if n["kind"] == "external_evidence_reference"), None)
+    assert ext is not None
+    assert ext["id"] == f"external:rw-next:EV-9"
+    assert ext["source_run"] == "rw-next"
+    assert ext["evidence_id"] == "EV-9"
+    assert ext["source_file"] == "cert.pdf"
+    assert ext["file_sha256"] == "cd" * 32
+    assert ext["verified"] is True
+    # links resolve to the external node — nothing dangling for EV-9
+    assert any(l["to"] == ext["id"] and l["rel"] == "fulfilled_with"
+               for l in t["links"])
+    assert not any(d["ref"] == "EV-9" for d in t["dangling"])
 
 
 def test_report_includes_human_review(client):

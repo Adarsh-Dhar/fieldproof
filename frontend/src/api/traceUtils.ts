@@ -5,6 +5,7 @@ export const NODE_KINDS = [
   "file", "page", "observation", "survey", "weather",
   "geo", "geo_feature", "claim", "finding", "challenge", "review", "action",
   "human_review_event", "evidence_request", "evidence_request_event",
+  "external_evidence_reference",
 ] as const;
 
 export const KIND_LABELS: Record<string, string> = {
@@ -23,6 +24,7 @@ export const KIND_LABELS: Record<string, string> = {
   human_review_event: "Human review",
   evidence_request: "Evidence request",
   evidence_request_event: "Request event",
+  external_evidence_reference: "External-run evidence",
 };
 
 export const REL_LABELS: Record<string, string> = {

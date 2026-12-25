@@ -221,6 +221,21 @@ function NodeDetail({ node, trace, onSelect }: {
         </dl>
       )}
 
+      {node.kind === "external_evidence_reference" && (
+        <dl className="meta">
+          <dt>Evidence</dt><dd><code>{node.evidence_id ?? "—"}</code></dd>
+          <dt>Source run</dt>
+          <dd><code>{node.source_run ?? "—"}</code></dd>
+          <dt>Verified</dt>
+          <dd>{node.verified ? "yes — resolves in submission run"
+                              : "no — not found in submission run"}</dd>
+          <dt>Source file</dt><dd>{node.source_file || "—"}</dd>
+          <dt>SHA-256</dt>
+          <dd><code className="sha">{node.file_sha256 || "—"}</code></dd>
+          <dt>Submitted at</dt><dd>{node.submitted_at || "—"}</dd>
+        </dl>
+      )}
+
       {(node.kind === "action" || node.kind === "review"
         || node.kind === "challenge") && (
         <dl className="meta">
