@@ -29,6 +29,12 @@ Live validation against quota limits: `nohup python scripts/live_validate.py &`
 retries both demo projects with rotating models and writes
 `runs/live_validation_*.json` plus `runs/live_validation_summary.json`.
 
+Operator scripts: `scripts/backup.sh [dest]` snapshots the databases and
+evidence directories via `store.backup_all()`; `scripts/manage_user.py`
+creates/lists users and resets passwords directly against the store —
+required to bootstrap the first administrator account before the
+`/auth/users` API is usable.
+
 ## HTTP API
 
 ```bash

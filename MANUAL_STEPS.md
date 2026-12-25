@@ -5,8 +5,10 @@
 > `/readyz`, individual Argon2 accounts + sessions + RBAC + credential
 > verification, authenticated review attribution, the immutable evidence
 > source endpoint, rule titles + glossary, report provenance, and the
-> golden-path demo preflight/reset. What remains below is genuinely manual:
-> secrets, accounts, credentials verification, domain/DNS, and rehearsal.
+> golden-path demo preflight/reset. Operator scripts `scripts/backup.sh`
+> and `scripts/manage_user.py` (first-admin bootstrap) are included.
+> What remains below is genuinely manual: secrets, accounts, credentials
+> verification, domain/DNS, and rehearsal.
 
 Everything below is work that **cannot be done by the agent** — secrets, accounts,
 domains, credentials, and real-world decisions. The development plan (phases 1–4)
@@ -70,7 +72,12 @@ The golden-path demo needs the live Gemini pipeline, not offline scripts.
       `demo/projects/flawed` end-to-end and time it.
 - [ ] Set `FIELDPROOF_AGENT_MIN_INTERVAL` in `.env` if pacing is needed
       (e.g. `4` seconds between agent calls).
-- [ ] Keep `gemini_results*.json` offline fixtures as fallback only.
+- [ ] Keep `gemini_results*.json` as recorded offline fixtures only. Note:
+      offline mode does **not** replay these files — `fieldproof/offline.py`
+      uses a scripted `OfflineModel` with fixed text rules. The JSON files
+      are excluded from evidence uploads (`uploadPlan.ts`) and are not an
+      automatic fallback; label any offline output as scripted, never as a
+      live AI judgement.
 
 ---
 
@@ -91,36 +98,75 @@ The golden-path demo needs the live Gemini pipeline, not offline scripts.
 
 - [ ] Verify the app **refuses to start** in production without
       `FIELDPROOF_API_KEY` + `FIELDPROOF_TOKEN_SECRET` (this is a test you run,
-      not code you write):
+      not code you write). Note: `.env` is read automatically by
+      `docker compose` (`env_file`), but a **local** `uvicorn` run does not
+      load `.env` — export the variables or prefix them inline as below:
 
   ```bash
   FIELDPROOF_ENV=production FIELDPROOF_API_KEY= FIELDPROOF_TOKEN_SECRET= \
-    uvicorn fieldproof.api:app --port 8000   # expect startup failure
+    .venv/bin/python -m uvicorn fieldproof.api:app --port 8000   # expect startup failure
   ```
+
+  Production also requires `FIELDPROOF_API_KEY` ≥ 32 chars and
+  `FIELDPROOF_TOKEN_SECRET` ≥ 32 chars and **different** from the API key —
+  `openssl rand -hex 32` (64 hex chars) satisfies this.
 
 - [ ] Set `FIELDPROOF_CORS` to your real domain only — no wildcards.
 
 ### 1.2 Database backup schedule (🟡)
 
-The agent implements the backup routine (SQLite backup API + evidence dirs),
-but **you** own the schedule and the restore drill.
+The backup routine is implemented: `store.backup_all(dest_dir)` uses the
+SQLite backup API for `fieldproof.db` and `adk_sessions.db` and copies the
+project-evidence and run-output directories into a timestamped folder.
+`scripts/backup.sh` is a ready-made wrapper — **you** own the schedule,
+the destination and the restore drill.
 
 **Your action:**
-- [ ] Decide backup destination (separate volume, S3, off-site).
+- [ ] Decide backup destination (separate volume, S3, off-site) — pass it
+      as the script's argument:
+
+  ```bash
+  ./scripts/backup.sh /mnt/backups/fieldproof
+  ```
+
 - [ ] Schedule it (cron / systemd timer / compose sidecar). Example cron:
 
   ```cron
-  0 3 * * * cd /opt/fieldproof && ./scripts/backup.sh >> /var/log/fieldproof-backup.log 2>&1
+  0 3 * * * cd /opt/fieldproof && ./scripts/backup.sh /mnt/backups/fieldproof >> /var/log/fieldproof-backup.log 2>&1
+  ```
+
+- [ ] For the Docker Compose deployment the script's default paths don't
+  apply — run it inside the backend container instead (the `fieldproof-data`
+  volume persists the backup):
+
+  ```bash
+  docker compose exec backend python -c \
+    "from fieldproof import store; from pathlib import Path; \
+     store.backup_all(Path('/data/backups'))"
   ```
 
 - [ ] **Perform a real restore test** into a scratch directory and confirm
   project history and review events survive. A backup that has never been
-  restored is not a backup.
+  restored is not a backup. Restore uses the same backup API in reverse:
+
+  ```bash
+  .venv/bin/python - <<'EOF'
+  from pathlib import Path
+  from fieldproof import store
+  b = Path("backups/fieldproof-backup-<STAMP>")
+  store.restore_db(b / "fieldproof.db", Path("/tmp/restore-check/fieldproof.db"))
+  store.restore_db(b / "adk_sessions.db", Path("/tmp/restore-check/adk_sessions.db"))
+  print("restored; verify with sqlite3 /tmp/restore-check/fieldproof.db 'PRAGMA quick_check;'")
+  EOF
+  ```
+
 - [ ] Document the restore procedure in your runbook (commands + expected output).
 
 ### 1.3 Docker network hardening (🟡)
 
-The agent will change compose so the backend isn't publicly exposed on :8000.
+`docker-compose.yml` already keeps the backend off the host network — only
+nginx publishes `8080:80`; the backend port is commented out with a
+localhost-only binding (`127.0.0.1:8000:8000`) left as a debugging option.
 
 **Your action:**
 - [ ] After redeploy, verify `curl http://<host>:8000/healthz` from **outside**
@@ -143,17 +189,26 @@ The agent will change compose so the backend isn't publicly exposed on :8000.
 
 ### 2.1 Sensitive coordinates policy (🔴 decision required)
 
-The plan restricts precise observation coordinates to authorised users.
-**You must define "authorised":**
+**Current behaviour (verify it matches your policy):**
 
-- [ ] Decide which roles see exact coordinates vs. obscured/generalised ones
-      (likely: `ecologist_reviewer` + `administrator` see exact; PMs and
-      auditors see obscured unless granted).
-- [ ] Decide the PDF export rule: do exported reports include exact
-      coordinates? (Recommend: exact only in the authenticated reviewer view;
-      reports get generalised coordinates unless the project requires precision.)
+- PDF exports (`GET /runs/{id}/report.pdf`) **exclude** precise observation
+  coordinates by default. They are included only when the caller explicitly
+  passes `include_precise_observation_locations=true` — the Report page has
+  an "Include precise observation locations" checkbox for this. Any user
+  with `reports.export` permission can tick it; there is currently **no
+  role-based gate** on that flag.
+- The evidence-snapshot source endpoint and evidence ZIP serve original
+  files (which contain coordinates) to any authenticated user with
+  `evidence.read` — no per-role coordinate masking exists in the API.
+
+**Your action:**
+- [ ] Decide whether explicit opt-in on export is sufficient, or whether
+      coordinate access should be restricted by role (e.g. only
+      `ecologist_reviewer`/`administrator`). If role-gating is required it
+      is **new development**, not configuration — raise it before UI testing.
+- [ ] Decide who may tick the "precise locations" box on exports.
 - [ ] Confirm this is consistent with your clients' data-protection
-      obligations (see 5.2 below).
+      obligations (see 5.2 below) — exact bat roost locations are sensitive.
 
 ### 2.2 Professional review of terminology (🟡)
 
@@ -193,9 +248,29 @@ people:
   | Reviewing ecologist | `ecologist_reviewer` |
   | External auditor / observer | `read_only_auditor` |
 
-- [ ] For Option A (self-hosted): create each account, hand out initial
-      credentials via a secure channel, and require password change on first
-      login (confirm the app enforces this).
+- [ ] For Option A (self-hosted): create each account with
+      `scripts/manage_user.py` (below), hand out initial credentials via a
+      secure channel. **Note:** the app does NOT force a password change on
+      first login — passwords must be ≥ 12 characters and are stored as
+      Argon2id hashes. If you need forced rotation, change passwords via
+      `set-password` after first login and treat the initial credential as
+      single-use.
+
+  ```bash
+  # Bootstrap the FIRST administrator (the /auth/users API requires an
+  # existing admin, so the first account can only be created this way):
+  .venv/bin/python scripts/manage_user.py create \
+      --name "Ada Admin" --email ada@example.com --role administrator
+
+  # Subsequent accounts can be created the same way, or by an admin via
+  # POST /auth/users / the frontend once logged in:
+  .venv/bin/python scripts/manage_user.py list
+  .venv/bin/python scripts/manage_user.py set-password someone@example.com
+  ```
+
+  Inside Docker: `docker compose exec backend python scripts/manage_user.py ...`
+  (the script honours `FIELDPROOF_OUTPUT`, so it hits the same database).
+
 - [ ] For Option B (OIDC): create the accounts/groups in your IdP and map
       groups → FieldProof roles.
 
@@ -213,15 +288,27 @@ must actually check the qualification.**
 - [ ] Set a review cadence for credential expiry (e.g. annual re-check) and a
       calendar reminder — the system can flag `expired` but someone must act.
 
+  **Enforcement note:** credential gating is real, not cosmetic — for
+  individual user sessions, `findings.review` and `audits.approve` return
+  **403** unless `credentials_status == "verified"`. A reviewer account left
+  at `unverified`/`submitted` cannot record finding decisions or approve
+  audits. (The shared API-key/service identity bypasses RBAC — it is a
+  trusted operator channel, not a person's identity.)
+
 ### 3.3 Separation-of-duties exception policy (🔴 decision required)
 
 The plan blocks a project preparer from approving their own audit **unless an
-explicit, recorded exception policy permits it.**
+explicit, recorded exception policy permits it.** This is implemented:
+approval returns 403 when the approver is the user who started the audit,
+unless `FIELDPROOF_ALLOW_SELF_APPROVAL=1` is set — and even then the approval
+record is flagged `self_approval_exception: true`.
 
 **Your action:**
 - [ ] Decide whether exceptions are allowed at all (recommend: allowed only for
-      the administrator, always recorded).
-- [ ] If allowed, write the policy down (who may grant, what must be recorded)
+      the administrator, always recorded). If yes, set
+      `FIELDPROOF_ALLOW_SELF_APPROVAL=1` in the deployment `.env` — it is a
+      deployment-wide switch, there is no per-user grant.
+- [ ] Write the policy down (who may grant, what must be recorded)
       so the exception trail is auditable.
 
 ### 3.4 Audit-trail governance (🟡)
@@ -242,10 +329,13 @@ explicit, recorded exception policy permits it.**
 **Your action:**
 - [ ] Run the full golden path once yourself, start to finish, **live**:
 
-  1. Provision `demo/projects/flawed` (one-click provisioner).
+  1. Provision the flawed scenario — `POST /demo/projects {"scenario":"flawed"}`
+     (or the Demo mode page) creates a uniquely-named `demo_flawed_<suffix>`
+     project; it never touches the packaged `demo/projects/flawed` fixture.
   2. Run readiness → initial audit → evidence map → traceability → claim review.
   3. Log in as the reviewer account, record a finding decision + evidence request.
-  4. Apply the correction pack → re-run readiness → second audit.
+  4. Apply the correction pack (`POST /demo/projects/{project}/correct`,
+     flawed synthetic demos only) → re-run readiness → second audit.
   5. Compare runs → approve → export PDF + evidence ZIP.
 
 - [ ] Time the whole run; note where the slow steps are so you can narrate them.
@@ -262,7 +352,8 @@ explicit, recorded exception policy permits it.**
 - [ ] Have the offline scripted-output fallback ready but **labelled** as such —
       never present scripted output as a live AI judgement.
 - [ ] Decide the presenter login: which account do you demo with? (Recommend a
-      dedicated `ecologist_reviewer` demo account with verified credentials.)
+      dedicated `ecologist_reviewer` demo account with **verified** credentials —
+      enforced: review/approve return 403 for unverified reviewer sessions.)
 - [ ] Prepare a second machine/tab with the evidence ZIP and PDF already
       exported from your rehearsal, in case live export fails on the day.
 - [ ] Screen-record the rehearsal as backup.
@@ -310,7 +401,9 @@ Maintain a list (password manager entry) of:
 
 ### 5.4 Test coordination (🟡)
 
-- [ ] The 10 failure-recovery tests are automated — but **you** must run them
+- [ ] The failure-recovery tests are automated (`tests/test_reliability_api.py`,
+      24 tests covering the plan's restart/concurrency/approval/integrity
+      scenarios) — but **you** must run them
       and review failures; don't take "tests pass" on faith for items like
       "server restart during human approval" — watch one run happen.
 - [ ] When UI testing begins, you'll need real ecologist feedback: line up a
