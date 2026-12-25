@@ -40,7 +40,7 @@ from pathlib import Path, PurePosixPath
 from fastapi import (Depends, FastAPI, File, Form, Header, HTTPException,
                      Request, UploadFile)
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field, field_validator
 from starlette.responses import JSONResponse
 
@@ -1024,18 +1024,43 @@ def run_compare(run_id: str):
             "has_comparison": bool(diff), "comparison": diff}
 
 
-@app.get("/runs/{run_id}/report", response_class=PlainTextResponse)
-def run_report(run_id: str):
+def _resolve_report_run_id(run_id: str) -> str:
+    """Resolve an API-addressable run id to the internal run id for reports.
+
+    Accepts live job ids, persisted job ids and raw internal run ids —
+    exactly the resolution the Markdown report endpoint has always used.
+    """
     job = _JOBS.get(run_id)
     internal = job.get("internal") if job else None
     if internal is None:
         persisted = store.jobs().get(run_id)
         if persisted and persisted.get("run_id"):
             internal = persisted["run_id"]
-    run = internal or _resolve(run_id)
+    return internal or _resolve(run_id)
+
+
+@app.get("/runs/{run_id}/report", response_class=PlainTextResponse)
+def run_report(run_id: str):
+    run = _resolve_report_run_id(run_id)
     from . import report as report_mod
     path = report_mod.build(run)
     return Path(path).read_text(encoding="utf-8")
+
+
+@app.get("/runs/{run_id}/report.pdf")
+def run_report_pdf(run_id: str,
+                   include_precise_observation_locations: bool = False):
+    """Download the professional PDF audit report for a run.
+
+    Generated from the run's stored snapshot only — it never starts an
+    audit, never calls the model and mutates no findings or evidence.
+    """
+    run = _resolve_report_run_id(run_id)
+    from . import pdf_report
+    path = pdf_report.build_pdf(
+        run, include_precise_observation_locations=include_precise_observation_locations)
+    return FileResponse(path, media_type="application/pdf",
+                        filename=f"fieldproof-{run_id}.pdf")
 
 
 # ------------------------------------------------- review workbench (human) ----

@@ -34,6 +34,7 @@ button:disabled { opacity: .5; cursor: default; }
 button.link, .link { background: none; color: #1565c0; padding: 0; text-decoration: underline;
   cursor: pointer; font-size: inherit; }
 .error { color: #b71c1c; } .ok { color: #2e7d32; }
+.warn { color: #b45309; }
 .hint, .reasoning { color: var(--muted); font-size: 13px; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }

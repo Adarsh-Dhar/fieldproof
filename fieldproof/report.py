@@ -410,22 +410,71 @@ def compare(run: str, project: str) -> dict:
                          "current": _run_descriptor(run)}}
 
 
-def build(run: str) -> str:
+def collect_report_data(run: str) -> dict:
+    """Collect every record the audit report needs, once, for all formats.
+
+    Both the Markdown report (render_markdown) and the PDF report
+    (pdf_report.build_pdf) render from this single snapshot so the two
+    formats cannot diverge. Reads only the run's stored snapshot; the only
+    write is compare()'s designed 'close_test' audit trail.
+    """
     project = store.get(run, "meta", "project") or {}
     approval = store.get(run, "meta", "approval") or {"decision": "pending"}
     findings = list(store.all_(run, "finding").values())
     claims, verdicts = store.all_(run, "claim"), store.all_(run, "verdict")
     challenges = store.all_(run, "challenge")
     statuses = store.all_(run, "check_status")
+    surveys = store.all_(run, "survey")
+    actions = store.all_(run, "action")
+    agent_errors = store.all_(run, "agent_error")
+    latest_reviews = store.all_(run, "human_review_latest")
+    review_events = store.all_(run, "human_review_event")
+    evidence_requests = store.all_(run, "evidence_request")
+    evidence_manifest = store.get(run, "meta", "evidence_manifest") or {}
     offline = bool(store.get(run, "meta", "offline"))
     runtime = store.get(run, "meta", "runtime") or {}
     backend = runtime.get("backend") or {}
     rb = checks.rulebook()
-
-    incomplete = [k for k, v in statuses.items()
-                  if v in ("not_run", "incomplete", "partial")]
-    status = {"approve": "Approved by reviewer", "reject": "REJECTED: not for issue"}.get(
+    incomplete = sorted(k for k, v in statuses.items()
+                        if v in ("not_run", "incomplete", "partial"))
+    status = {"approve": "Approved by reviewer",
+              "reject": "REJECTED: not for issue"}.get(
         approval.get("decision"), "DRAFT: awaiting human review")
+    comparison = compare(run, project.get("folder", ""))
+    return {"run_id": run, "project": project, "approval": approval,
+            "findings": findings, "claims": claims, "verdicts": verdicts,
+            "challenges": challenges, "statuses": statuses,
+            "surveys": surveys, "actions": actions,
+            "agent_errors": agent_errors, "rulebook": rb,
+            "incomplete": incomplete, "status_text": status,
+            "offline": offline, "runtime": runtime, "backend": backend,
+            "latest_reviews": latest_reviews,
+            "review_events": review_events,
+            "evidence_requests": evidence_requests,
+            "evidence_manifest": evidence_manifest,
+            "comparison": comparison}
+
+
+def render_markdown(data: dict) -> str:
+    """Render the collected report data as the audit_report.md text."""
+    run = data["run_id"]
+    project = data["project"]
+    approval = data["approval"]
+    findings = data["findings"]
+    claims, verdicts = data["claims"], data["verdicts"]
+    challenges = data["challenges"]
+    statuses = data["statuses"]
+    surveys = data["surveys"]
+    actions = data["actions"]
+    agent_errors = data["agent_errors"]
+    latest_reviews = data["latest_reviews"]
+    review_events = data["review_events"]
+    evidence_requests = data["evidence_requests"]
+    offline = data["offline"]
+    backend = data["backend"]
+    rb = data["rulebook"]
+    incomplete = data["incomplete"]
+    status = data["status_text"]
     lines = [f"# FieldProof evidence audit: {project.get('name', run)}", "",
              f"**Status:** {status}", f"Run `{run}`",
              f"**Execution mode:** {'offline — scripted placeholders, not AI judgement' if offline else 'live'}",
@@ -434,7 +483,7 @@ def build(run: str) -> str:
              f"Generated: {datetime.now(timezone.utc).isoformat(timespec='seconds')}", ""]
     if incomplete:
         lines += ["> **INCOMPLETE AUDIT** — these stages did not finish cleanly: "
-                  + ", ".join(sorted(incomplete)) + ". Do not treat this report as a pass.", ""]
+                  + ", ".join(incomplete) + ". Do not treat this report as a pass.", ""]
     if offline:
         lines += ["> OFFLINE MODE: agent text and verdicts are scripted placeholders, "
                   "not AI judgement.", ""]
@@ -479,7 +528,6 @@ def build(run: str) -> str:
     for k, v in sorted(statuses.items()):
         if "_check" in k or "_explanation" in k:
             lines.append(f"- {k}: **{v}**")
-    agent_errors = store.all_(run, "agent_error")
     if agent_errors:
         lines += ["", "### Agent execution failures", ""]
         for name, err in sorted(agent_errors.items()):
@@ -488,13 +536,13 @@ def build(run: str) -> str:
     lines += [""]
 
     lines += ["## 6. Survey event summary", ""]
-    for s in store.all_(run, "survey").values():
+    if not surveys:
+        lines.append("- No survey events on record.")
+    for s in surveys.values():
         lines.append(f"- `{s['id']}` {s.get('survey_date', '?')} ({s.get('timezone', 'Europe/London')}): "
                      f"arrival {s.get('arrival_time') or '—'}, stationary "
                      f"{s.get('stationary_observation_start') or '—'}, walk "
                      f"{s.get('walk_start') or '—'}–{s.get('walk_end') or '—'}")
-    if not store.all_(run, "survey"):
-        lines.append("- No survey events on record.")
     lines += [""]
 
     lines += ["## 7. Claim assessments", ""]
@@ -545,7 +593,6 @@ def build(run: str) -> str:
                      f"[{', '.join(ch.get('evidence_ids', []))}]")
 
     lines += ["", "## 10. Recommended remediation", ""]
-    actions = store.all_(run, "action")
     if not actions:
         lines.append("None.")
     for fid, a in actions.items():
@@ -572,9 +619,6 @@ def build(run: str) -> str:
         lines.append("Pending — this is a draft, not an approved audit.")
 
     lines += ["", "## 12. Human finding reviews and evidence requests", ""]
-    latest_reviews = store.all_(run, "human_review_latest")
-    review_events = store.all_(run, "human_review_event")
-    evidence_requests = store.all_(run, "evidence_request")
     if not latest_reviews and not evidence_requests:
         lines.append("No human finding reviews or evidence requests recorded.")
     if latest_reviews:
@@ -615,7 +659,7 @@ def build(run: str) -> str:
     lines.append("Finding-level reviews never approve the audit itself; "
                  "whole-audit approval is recorded separately.")
 
-    if diff := compare(run, project.get("folder", "")):
+    if diff := data["comparison"]:
         lines += ["", f"## 13. Re-audit comparison (vs run {diff['previous_run']}, "
                   f"previous decision: {diff['previous_decision']})", ""]
         for key, label in (("resolved", "Resolved"), ("still_open", "Still open"),
@@ -658,7 +702,14 @@ def build(run: str) -> str:
 
     if config.MODEL:
         lines.append(f"Model: `{config.MODEL}`" + (" (offline)" if offline else " (live)"))
+    return "\n".join(lines) + "\n"
+
+
+def build(run: str) -> str:
+    """Write audit_report.md for a run and return its path (unchanged API)."""
+    data = collect_report_data(run)
     out = config.OUTPUT / run
     out.mkdir(parents=True, exist_ok=True)
-    (out / "audit_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return str(out / "audit_report.md")
+    path = out / "audit_report.md"
+    path.write_text(render_markdown(data), encoding="utf-8")
+    return str(path)

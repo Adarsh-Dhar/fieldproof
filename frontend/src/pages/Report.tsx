@@ -49,12 +49,40 @@ export default function Report() {
   const [mdText, setMdText] = useState("");
   const [err, setErr] = useState("");
   const [raw, setRaw] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfErr, setPdfErr] = useState("");
+  const [preciseLoc, setPreciseLoc] = useState(false);
 
   useEffect(() => {
-    setMdText(""); setErr("");
+    setMdText(""); setErr(""); setPdfErr(""); setPdfBusy(false);
+    setPreciseLoc(false);
     if (runId) api.report(runId).then(setMdText)
       .catch((e) => setErr(e?.message ?? String(e)));
   }, [runId]);
+
+  const statusLine = mdText.match(/\*\*Status:\*\*\s*(.+)/)?.[1]?.trim() ?? "";
+  const isDraft = /DRAFT/i.test(statusLine);
+  const isRejected = /REJECTED/i.test(statusLine);
+
+  const downloadPdf = async () => {
+    if (!runId || pdfBusy) return;
+    setPdfBusy(true); setPdfErr("");
+    try {
+      const blob = await api.reportPdf(runId, preciseLoc);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `fieldproof-${runId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e: any) {
+      setPdfErr(e?.message ?? String(e));
+    } finally {
+      setPdfBusy(false);
+    }
+  };
 
   return (
     <section>
@@ -63,18 +91,39 @@ export default function Report() {
       {runId && (
         <div className="card">
           <div className="row">
+            <strong>Audit status</strong>
+            <span className={isRejected ? "error" : isDraft ? "warn" : ""}>
+              {statusLine || "…"}</span>
+          </div>
+          <div className="row">
+            <button onClick={downloadPdf} disabled={pdfBusy}>
+              {pdfBusy ? "Generating PDF…" : "Download professional PDF"}
+            </button>
             <button onClick={() => {
               const blob = new Blob([mdText], { type: "text/markdown" });
               const a = document.createElement("a");
               a.href = URL.createObjectURL(blob);
               a.download = `fieldproof-${runId}.md`;
               a.click();
+              URL.revokeObjectURL(a.href);
             }}>Export Markdown</button>
             <label className="inline">
               <input type="checkbox" checked={raw}
                 onChange={(e) => setRaw(e.target.checked)} /> raw source
             </label>
           </div>
+          <div className="row">
+            <label className="inline">
+              <input type="checkbox" checked={preciseLoc}
+                onChange={(e) => setPreciseLoc(e.target.checked)} />
+              {" "}Include precise observation locations
+            </label>
+            <span className="hint">
+              Precise locations are excluded by default. Enabling this embeds
+              exact observation coordinates in the downloaded PDF.
+            </span>
+          </div>
+          {pdfErr && <p className="error">{pdfErr}</p>}
           {err && <p className="error">{err}</p>}
           {mdText && (raw
             ? <pre className="report">{mdText}</pre>

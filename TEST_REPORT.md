@@ -895,3 +895,73 @@ comparison because the deterministic methodology check still emits it.
 - The pending approval on the pre-existing `:8000` server instance is a
   separate older process; verification ran against a fresh `:8017`
   instance sharing the same store.
+
+# Feature 6 — Professional PDF Audit Report (2026-12-25)
+
+## What was built
+
+- `fieldproof/report.py` refactored: `collect_report_data(run)` gathers
+  every record once (project, approval, findings, claims, verdicts,
+  challenges, statuses, surveys, actions, reviews, evidence requests,
+  comparison, runtime, rulebook) and `render_markdown(data)` produces the
+  Markdown. `build(run)` output is unchanged — both formats share one
+  source of truth.
+- New `fieldproof/pdf_report.py` (ReportLab Platypus): A4 document with
+  cover page, FieldProof branding, status box, executive summary with
+  computed claim/verdict/severity counts, project info, scope and
+  limitations, rulebook verification status, full SHA-256 evidence
+  inventory, execution status, survey activity, self-contained vector
+  geographic map (boundary, habitats, planned route, tracks, coverage
+  gaps, legend, north arrow, scale bar, projected CRS label), claim
+  assessments, colour-coded findings, adversarial challenges,
+  remediation, human review + evidence requests, re-audit comparison and
+  a technical appendix. Running header/footer with "Page X of Y" on every
+  page; status watermarks for DRAFT / REJECTED / INCOMPLETE / OFFLINE.
+- Geographic map uses the run's `meta.geo` snapshot projected EPSG:4326 →
+  local UTM metres via pyproj (equirectangular fallback). Precise
+  observation coordinates are excluded by default;
+  `include_precise_observation_locations=true` opts in and is recorded in
+  the PDF.
+- `GET /runs/{run_id}/report.pdf` added (same run-id resolution as the
+  Markdown endpoint, `FileResponse` `application/pdf`,
+  `fieldproof-{run_id}.pdf`). The Markdown endpoint is unchanged. PDF
+  generation never creates jobs or calls the model.
+- `requirements.txt`: `reportlab>=4.2,<5`. PDF fonts: ReportLab's
+  bundled Vera TTFs (shipped inside the wheel) are registered by
+  `pdf_report.py`, with DejaVu system fonts preferred when present —
+  no apt packages required, so the Docker build needs no Debian mirror
+  access.
+- Frontend: `reqBlob()` in `client.ts` (same auth/401/network handling),
+  `api.reportPdf(id, includePrecise)`, and a PDF section on the Report
+  page — audit status banner, Download PDF button with loading state,
+  precise-location checkbox (off by default, with warning), error
+  display; Markdown preview/export/raw view preserved.
+
+## Verification
+
+- `pytest tests/test_pdf_report.py -q` — **20 passed** (signature, page
+  count, cover/summary, all claims+findings, full SHA-256 manifest,
+  draft/rejected/incomplete/offline statuses, human reviews, evidence
+  requests, re-audit comparison, map presence + CRS, coordinate
+  redaction by default and inclusion on request, 60-finding pagination,
+  untrusted-text escaping, Markdown regression, endpoint headers/404/
+  no-side-effects/path safety).
+- `pytest tests -q` — **193 passed**, 0 failed.
+- `cd frontend && npm test -- --run` — **92 passed** (incl. 7 new
+  `reportPdf.test.ts` cases).
+- `cd frontend && npm run build` — clean (`tsc -b && vite build`).
+- Manual smoke: offline audit of the `flawed` demo produced an 8-page
+  valid PDF containing cover, status, map (UTM zone label), findings and
+  "Page X of Y" footers.
+
+## Notes / limitations
+
+- PDF is generated on demand per request; very large runs may take a few
+  seconds but no audit work is triggered.
+- The map is a vector overview (no basemap tiles, per spec); observation
+  markers appear only in the explicitly opted-in export.
+- Docker image not rebuilt in this session; `reportlab` installs via
+  `requirements.txt` on next build. An earlier `fonts-dejavu-core` apt
+  layer was removed after deb.debian.org proved unreachable during
+  `docker compose build`; bundled Vera fonts cover the same Unicode
+  needs.

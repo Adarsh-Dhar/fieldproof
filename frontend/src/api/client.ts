@@ -92,6 +92,38 @@ async function req<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
   return (ct.includes("application/json") ? await res.json() : await res.text()) as T;
 }
 
+/** Binary variant of req(): same auth, error handling and 401 session
+ *  clearing, but returns the raw Blob for downloads (e.g. PDF reports). */
+async function reqBlob(path: string, opts: RequestInit = {}): Promise<Blob> {
+  const token = getToken();
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      ...opts,
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(opts.headers ?? {}),
+      },
+    });
+  } catch (e: any) {
+    throw new ApiError(0, "NETWORK_ERROR",
+      "Cannot reach the FieldProof server. Check your connection; " +
+      "the download may be incomplete.", 0, true);
+  }
+  if (res.status === 401) setToken("");
+  if (!res.ok) {
+    let detail: any = res.statusText;
+    try {
+      detail = (await res.json()).detail ?? detail;
+    } catch { /* non-JSON error (e.g. an HTML error page) */ }
+    const { code, message } = friendlyMessage(res.status, detail);
+    const ra = res.headers.get("Retry-After");
+    throw new ApiError(res.status, code, message,
+      ra ? parseInt(ra, 10) || null : null);
+  }
+  return res.blob();
+}
+
 export const api = {
   login: (apiKey: string) =>
     req<{ token: string; expires_in: number }>("/auth/session", {
@@ -139,6 +171,9 @@ export const api = {
         `&acknowledge_warnings=${acknowledgeWarnings}`,
         { method: "POST" }),
   report: (id: string) => req<string>(`/runs/${id}/report`),
+  reportPdf: (id: string, includePreciseLocations = false) =>
+    reqBlob(`/runs/${encodeURIComponent(id)}/report.pdf` +
+      `?include_precise_observation_locations=${includePreciseLocations}`),
   reviewWorkbench: (id: string) =>
     req<ReviewWorkbenchData>(`/runs/${id}/review-workbench`),
   submitFindingReview: (id: string, body: FindingReviewIn) =>
