@@ -8,7 +8,8 @@ import PageHeader from "../components/ui/PageHeader";
 import Card from "../components/ui/Card";
 
 export default function ReAudit() {
-  const { project, runId, runs, chooseRun, Selectors } = useSelection();
+  const { project, runId, runs, chooseRun, refreshRuns, Selectors } =
+    useSelection();
   const [offline, setOffline] = useState(false);
   const [readiness, setReadiness] = useState<ProjectReadiness | null>(null);
   const [ackWarnings, setAckWarnings] = useState(false);
@@ -70,14 +71,15 @@ export default function ReAudit() {
     try {
       const r: any = await api.reaudit(
         runId, offline, validAck ? fresh.manifest_sha256 : undefined);
-      // refresh run list then select the new run
-      if (project) {
-        const rs = await api.projectRuns(project);
-        chooseRun(rs.length ? rs[rs.length - 1].api_run_id : r.run_id);
-      } else {
-        chooseRun(r.run_id);
-      }
-      nav("/report");
+      // Re-sync the shared run list and select the new run, then go
+      // straight to this project's Reports route with ?run= — the
+      // ProjectLayout validates the param against the refreshed list.
+      // Navigating through the legacy /report redirect could otherwise
+      // lose the selection or show the previous run.
+      await refreshRuns();
+      chooseRun(r.run_id);
+      nav(`/projects/${encodeURIComponent(project)}/reports` +
+          `?run=${encodeURIComponent(r.run_id)}`);
     } catch (e: any) {
       if (e instanceof ApiError &&
           (e.code === "READINESS_BLOCKED" || e.code === "READINESS_ACK_REQUIRED")) {

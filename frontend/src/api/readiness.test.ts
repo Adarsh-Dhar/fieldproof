@@ -8,7 +8,7 @@ vi.mock("../auth0", () => ({
   getAuth0Token: vi.fn(async () => null),
 }));
 import { STATUS_LABEL, groupChecksByCategory, corrections }
-  from "../pages/EvidenceReadiness";
+  from "../pages/readinessChecks";
 import { auditBlocked, startDisabled, startErrorMessage,
          warningsNeedAck } from "../pages/auditGate";
 

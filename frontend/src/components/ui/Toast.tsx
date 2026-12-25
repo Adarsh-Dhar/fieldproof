@@ -1,18 +1,14 @@
 import {
-  createContext, useCallback, useContext, useRef, useState,
+  useCallback, useRef, useState,
   type ReactNode,
 } from "react";
 import { CheckCircle2, XCircle, Info } from "lucide-react";
+import { ToastContext, type ToastItem } from "./toastContext";
 
-export interface ToastItem {
-  id: number; kind: "success" | "error" | "info"; text: string;
-}
-
-const ToastContext = createContext<(kind: ToastItem["kind"], text: string) => void>(
-  () => {});
+export type { ToastItem } from "./toastContext";
 
 /** Toast notifications. Wrap the app (or a subtree) in <ToastProvider/> and
- *  call useToast().push("success", "Saved.") anywhere below it. */
+ *  call useToast()("success", "Saved.") anywhere below it. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const idRef = useRef(0);
@@ -43,8 +39,4 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       </div>
     </ToastContext.Provider>
   );
-}
-
-export function useToast() {
-  return useContext(ToastContext);
 }

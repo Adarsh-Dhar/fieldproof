@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError, type ProjectReadiness, type RunStatus }
   from "../api/client";
 import { useSelection } from "../api/selection";
@@ -17,7 +17,8 @@ const READINESS_LABEL = {
 } as const;
 
 export default function AuditExecution() {
-  const { project, runId, chooseRun, Selectors } = useSelection();
+  const { project, runId, chooseRun, refreshRuns, Selectors } = useSelection();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [offline, setOffline] = useState(false);
   const [status, setStatus] = useState<RunStatus | null>(null);
   const [readiness, setReadiness] = useState<ProjectReadiness | null>(null);
@@ -104,7 +105,19 @@ export default function AuditExecution() {
     try {
       const res: any = await api.startRun(
         project, offline, validAck ? r.manifest_sha256 : undefined);
+      // Re-sync everything that identifies "the current audit": the
+      // shared run list (selectors, deep-link validation), the selected
+      // run, and the ?run= URL param. Without this the app keeps showing
+      // the previous run until a manual refresh.
+      await refreshRuns();
       chooseRun(res.run_id);
+      const next = new URLSearchParams(searchParams);
+      next.set("run", res.run_id);
+      // Run-scoped filters from the previous audit must not leak into
+      // the new run's findings/claims views.
+      for (const k of ["finding", "severity", "verdict", "tracking", "claim"])
+        next.delete(k);
+      setSearchParams(next, { replace: true });
     } catch (e: any) {
       if (e instanceof ApiError &&
           (e.code === "READINESS_BLOCKED" || e.code === "READINESS_ACK_REQUIRED")) {

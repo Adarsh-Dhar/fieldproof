@@ -86,8 +86,11 @@ function friendlyMessage(status: number, detail: any): { code: string; message: 
     return { code: code || `HTTP_${status}`, message: STATUS_MESSAGES[status] ?? `Request failed (${status}).` };
   }
   const text = typeof detail === "string" ? detail : "";
-  // Auth failures always get the actionable sign-in prompt.
-  if (status === 401) return { code: "UNAUTHORIZED", message: STATUS_MESSAGES[401] };
+  // Auth failures: prefer the backend's specific reason ("invalid email or
+  // password", "invalid API key") over the generic session-expired text —
+  // the latter is only a fallback when the server gives no detail.
+  if (status === 401) return { code: "UNAUTHORIZED",
+    message: text || STATUS_MESSAGES[401] };
   return { code: `HTTP_${status}`, message: text || STATUS_MESSAGES[status] || `Request failed (${status}).` };
 }
 

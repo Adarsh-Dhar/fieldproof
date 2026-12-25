@@ -1,31 +1,13 @@
 import {
-  createContext, useCallback, useContext, useEffect, useRef, useState,
+  useCallback, useEffect, useRef, useState,
   type ReactNode,
 } from "react";
 import { api, ApiError, type RunRef } from "../api/client";
+import { SelectionContext, type ProjectSelection }
+  from "./selectionContext";
 
 const ls = (k: string) => localStorage.getItem(k) ?? "";
 const setls = (k: string, v: string) => localStorage.setItem(k, v);
-
-export interface ProjectSelection {
-  projects: string[];
-  projectsLoaded: boolean;
-  project: string;
-  setProject: (p: string) => void;
-  runId: string;
-  runs: RunRef[];
-  /** True once the active project's run list has resolved (or there is
-   *  no active project). Lets the UI distinguish "no runs" from
-   *  "runs still loading". */
-  runsLoaded: boolean;
-  /** The project the current `runs` array was fetched for — guards
-   *  consumers against acting on a stale/empty list mid-switch. */
-  runsProject: string;
-  chooseRun: (id: string) => void;
-  loadError: string;
-}
-
-const SelectionContext = createContext<ProjectSelection | null>(null);
 
 /** Shared selection of the active project and audit run (persisted).
  *  Mounted once inside the app shell so every page sees the same state. */
@@ -53,6 +35,10 @@ export function ProjectSelectionProvider({ children }: { children: ReactNode }) 
   // project's runs.
   const projectRef = useRef("");
   useEffect(() => { projectRef.current = project; }, [project]);
+  // Monotonic request id: the project guard alone cannot tell two
+  // requests for the SAME project apart — A→B→A leaves the first A
+  // request in flight, and it must not overwrite the newer A response.
+  const reqSeq = useRef(0);
 
   useEffect(() => {
     api.listProjects().then((ps) => {
@@ -81,37 +67,43 @@ export function ProjectSelectionProvider({ children }: { children: ReactNode }) 
     setls("fp_run", "");
   }, []);
 
-  useEffect(() => {
-    if (!project) {
+  const fetchRuns = useCallback(async (p: string) => {
+    const req = ++reqSeq.current;
+    if (!p) {
       setRuns([]); setRunsLoaded(true); setRunsProject(""); return;
     }
     if (!projectsLoaded) return;
     setRunsLoaded(false);
     setRunsProject("");
-    api.projectRuns(project).then((rs) => {
-      // Stale response — the user already switched projects. Drop it
-      // entirely so runs/runsProject/runId keep describing the active
-      // project only.
-      if (projectRef.current !== project) return;
+    try {
+      const rs = await api.projectRuns(p);
+      // Stale response — superseded by a newer request (even for the
+      // same project after a switch away and back) or the user already
+      // switched projects. Drop it entirely so runs/runsProject/runId
+      // keep describing the active project's latest fetch only.
+      if (req !== reqSeq.current || projectRef.current !== p) return;
       setRuns(rs);
       setRunsLoaded(true);
-      setRunsProject(project);
+      setRunsProject(p);
       // A persisted run id can outlive the backend store (container reset,
       // new deployment). Restore it only if it's one of this project's runs —
       // otherwise every findings/actions call 404s forever. The live runId
       // is validated the same way so a stale selection can never survive
-      // a project switch or a deleted run.
+      // a project switch or a deleted run. runIdRef mirrors runId
+      // synchronously (see above) so refreshRuns() sees the current
+      // selection without re-subscribing this callback to runId.
       const valid = new Set(
         rs.flatMap((r) => [r.api_run_id, r.run_id].filter(Boolean) as string[]));
-      const cur = runId || ls("fp_run");
+      const cur = runIdRef.current || ls("fp_run");
       if (cur && valid.has(cur)) {
-        if (cur !== runId) { setRunId(cur); setls("fp_run", cur); }
+        if (cur !== runIdRef.current) {
+          runIdRef.current = cur; setRunId(cur); setls("fp_run", cur);
+        }
       } else {
-        setRunId("");
-        setls("fp_run", "");
+        runIdRef.current = ""; setRunId(""); setls("fp_run", "");
       }
-    }).catch((e) => {
-      if (projectRef.current !== project) return;
+    } catch (e: any) {
+      if (req !== reqSeq.current || projectRef.current !== p) return;
       setRunsLoaded(true);
       if (e instanceof ApiError && e.status === 404) {
         setProject("");
@@ -121,8 +113,17 @@ export function ProjectSelectionProvider({ children }: { children: ReactNode }) 
         return;
       }
       setLoadError(`Could not load runs: ${e.message}`);
-    });
-  }, [project, projectsLoaded, setProject]); // eslint-disable-line
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectsLoaded, setProject]);
+
+  useEffect(() => {
+    void fetchRuns(project);
+  }, [project, fetchRuns]);
+
+  const refreshRuns = useCallback(async () => {
+    await fetchRuns(project);
+  }, [fetchRuns, project]);
 
   const chooseRun = useCallback((id: string) => {
     runIdRef.current = id;
@@ -142,7 +143,7 @@ export function ProjectSelectionProvider({ children }: { children: ReactNode }) 
 
   const value: ProjectSelection = {
     projects, projectsLoaded, project, setProject,
-    runId, runs, runsLoaded, runsProject, chooseRun, loadError,
+    runId, runs, runsLoaded, runsProject, chooseRun, refreshRuns, loadError,
   };
   return (
     <SelectionContext.Provider value={value}>
@@ -151,8 +152,4 @@ export function ProjectSelectionProvider({ children }: { children: ReactNode }) 
   );
 }
 
-/** Raw context access — null when no provider is mounted (e.g. isolated
- *  component tests). Prefer useSelection() from api/selection. */
-export function useProjectSelection(): ProjectSelection | null {
-  return useContext(SelectionContext);
-}
+export type { ProjectSelection } from "./selectionContext";
