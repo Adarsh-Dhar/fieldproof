@@ -1,0 +1,41 @@
+import StatusBadge from "../StatusBadge";
+import type { DashboardRun } from "../../api/client";
+import { formatDateTime, sortRecentRuns }
+  from "../../api/dashboardUtils";
+
+/** Recent audit activity across all projects, newest first. */
+export default function RecentAuditActivity({ runs }: {
+  runs: DashboardRun[];
+}) {
+  const sorted = sortRecentRuns(runs);
+  return (
+    <div className="card">
+      <h2>Recent audit activity</h2>
+      {sorted.length === 0 ? (
+        <p className="hint">No audit runs recorded yet.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>Project</th><th>Status</th><th>Mode</th>
+              <th>Decision</th><th>Started</th><th>Findings</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((r) => (
+              <tr key={`${r.project ?? ""}:${r.api_run_id}`}>
+                <td>{r.project ?? "—"}</td>
+                <td><StatusBadge value={r.status} /></td>
+                <td>{r.mode}</td>
+                <td>{r.decision
+                  ? <StatusBadge value={r.decision} /> : "—"}</td>
+                <td>{formatDateTime(r.started_at ?? r.created_at)}</td>
+                <td>{r.findings}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}

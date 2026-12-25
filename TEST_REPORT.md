@@ -965,3 +965,95 @@ comparison because the deterministic methodology check still emits it.
   layer was removed after deb.debian.org proved unreachable during
   `docker compose build`; bundled Vera fonts cover the same Unicode
   needs.
+
+# Feature 7 — Audit Overview Dashboard + Guided Demonstration Mode (2026-12-25)
+
+## What was built
+
+### Backend
+
+- `fieldproof/dashboard.py` (new): `build_dashboard()` aggregates every
+  project folder, its audit runs/jobs, findings, claims, verdicts, human
+  reviews and evidence requests into one read-only payload
+  (`generated_at`, `summary`, `projects`, `recent_runs`). Overall
+  finding/severity/review totals use only each project's **latest
+  completed** audit — historical runs never double-count — while all runs
+  still appear in recent activity. Malformed `project.json` files are
+  tolerated per-project.
+- `fieldproof/api.py`:
+  - `GET /dashboard` (read-only; no jobs, no model calls).
+  - `_persist()` now preserves `created_at` across status updates and
+    stamps `updated_at` / `finished_at` on job records.
+  - `GET /demo/scenarios` — static catalogue of the eight scenarios.
+  - `POST /demo/projects` — provisions a synthetic demo project only;
+    never starts an audit.
+- `demo/make_demo.py`, `demo/make_scenarios.py`: generators accept an
+  optional `root` so they can write into an isolated staging directory
+  (default behaviour unchanged for CLI use).
+- `demo/provision.py` (new): allowlisted scenario provisioning. Generates
+  the fixture in a `TemporaryDirectory`, copies it to a unique
+  `demo_<scenario>_<suffix>` folder under `config.PROJECTS`, excludes the
+  generator `manifest.json`, stamps `fieldproof_demo`, `demo_scenario`,
+  `data_classification="synthetic"`, `demo_version`, `demo_created_at`.
+  Never overwrites existing projects; request carries no paths.
+- `Dockerfile.backend`: added `COPY demo ./demo` so provisioning works in
+  the container.
+
+### Frontend
+
+- `pages/Overview.tsx` (new, now the `/` landing page): refresh button,
+  six metric cards, project grid, severity distribution (CSS bars) and
+  recent audit activity; loading/error/empty states.
+- `components/dashboard/`: `MetricCard`, `ProjectCard` (DEMO badge,
+  latest audit status/decision/severity, opens project via
+  `useSelection`), `SeverityOverview`, `RecentAuditActivity`.
+- `pages/DemoMode.tsx` (new, `/demo`): eight scenario cards, synthetic-data
+  disclosure, offline/live recommendation per scenario (live required
+  note for `inject`), guided seven-step walkthrough.
+- `components/demo/`: `ScenarioCard`, `DemoStepper`.
+- `api/demoUtils.ts`: `fp_demo_session` localStorage persistence
+  (versioned schema, malformed-data recovery, no secrets), step
+  definitions and completion rules — readiness completion stores the
+  manifest SHA and is invalidated when evidence changes; review/report
+  completion reads real backend records where possible.
+- `api/dashboardUtils.ts`: severity ordering/totals, recency sorting,
+  metric card model, formatting helpers.
+- `api/client.ts`: `DashboardData`/`DashboardRun`/`DashboardProject`,
+  `DemoScenario`/`DemoProjectResult`, `api.dashboard()`,
+  `api.demoScenarios()`, `api.createDemoProject()`.
+- `api/selection.tsx`: exposes `projectsLoaded`.
+- `App.tsx`: `/` → Overview, `/projects` → Projects, `/demo` → DemoMode.
+- `Sidebar.tsx`: Overview / Projects / Guided demo entries.
+- `styles.css`: dashboard metric/project/severity styles and demo
+  stepper/scenario styles.
+
+## Verification
+
+- `pytest tests/test_dashboard_api.py tests/test_demo_api.py -q` —
+  **27 passed** (empty dashboard, no-run projects, completed/awaiting/
+  failed audits, latest-run-only aggregation, severity/pending-review/
+  open-request counts, demo markers, malformed metadata, read-only
+  behaviour, ordering; scenario catalogue, all 8 provisions, unique
+  folders, invalid-scenario rejection, manifest exclusion, p-1 and
+  packaged-fixture preservation, no auto-audit, dashboard visibility).
+- `pytest tests -q` — **220 passed**, 0 failed.
+- `cd frontend && npm test -- --run` — **115 passed** (incl. 10 new
+  `dashboardUtils` + 13 new `demoUtils` cases).
+- `cd frontend && npm run build` — clean (`tsc -b && vite build`).
+- Manual smoke: `provision_demo_project("flawed")` produced
+  `demo_flawed_be919a17` (8 evidence files, manifest excluded, demo
+  markers stamped); `build_dashboard()` returned correct summary.
+
+## Notes / limitations
+
+- Docker backend image rebuilt and verified: `GET /healthz` → ok;
+  `GET /dashboard` → real aggregation (p-1: 9 audits); `GET
+  /demo/scenarios` → 8 scenarios; `POST /demo/projects
+  {"scenario":"flawed"}` → `demo_flawed_6d067193` provisioned inside the
+  container and surfaced on the dashboard with `is_demo: true`.
+- Dashboard `recent_runs` is capped at 25 entries.
+- Demo progress is per-browser (`localStorage`); step completion for
+  map/report steps is visit-based by design, review/report completion
+  also reads real backend state.
+- Live-mode demonstration of `inject` still consumes Gemini quota; the
+  UI states this explicitly.

@@ -25,6 +25,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY fieldproof ./fieldproof
+# Demo scenario generators power POST /demo/projects (guided demo mode).
+COPY demo ./demo
 
 # Persistent state (projects, evidence, SQLite stores) lives on the volume.
 RUN mkdir -p /data/projects /data/runs

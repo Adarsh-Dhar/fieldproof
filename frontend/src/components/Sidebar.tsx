@@ -1,7 +1,9 @@
 import { NavLink } from "react-router-dom";
 
 const LINKS = [
-  ["/", "Projects"],
+  ["/", "Overview"],
+  ["/projects", "Projects"],
+  ["/demo", "Guided demo"],
   ["/new", "New project"],
   ["/upload", "Evidence upload"],
   ["/readiness", "Evidence readiness"],

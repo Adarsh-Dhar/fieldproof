@@ -283,12 +283,26 @@ def _job(api_id: str) -> dict:
         return _JOBS[api_id]
 
 
+def _utcnow_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
 def _persist(api_id: str, status: str, **extra) -> None:
     job = _JOBS.get(api_id) or {}
+    now = _utcnow_iso()
+    prev = store.jobs().get(api_id) or {}
     rec = {"api_run_id": api_id, "project": job.get("project"),
            "status": status,
            "mode": "offline" if job.get("offline") else "live",
-           "offline": bool(job.get("offline"))}
+           "offline": bool(job.get("offline")),
+           # Preserve the original creation time across status updates and
+           # stamp modification/finish times for the dashboard timeline.
+           "created_at": prev.get("created_at") or now,
+           "updated_at": now}
+    if status in ("finished", "failed", "interrupted"):
+        rec["finished_at"] = prev.get("finished_at") or now
+    elif prev.get("finished_at"):
+        rec["finished_at"] = prev["finished_at"]
     rec.update(extra)
     store.put(api_id, "job", "job", rec)
 
@@ -498,6 +512,43 @@ def list_projects():
     if not config.PROJECTS.is_dir():
         return []
     return sorted(p.name for p in config.PROJECTS.iterdir() if p.is_dir())
+
+
+@app.get("/dashboard")
+def get_dashboard():
+    """Read-only audit overview: project health, findings and recent runs.
+
+    Aggregates stored records only — never starts audits, never calls the
+    model and never mutates comparison state.
+    """
+    from .dashboard import build_dashboard
+    return build_dashboard()
+
+
+# ------------------------------------------------------- guided demo mode ----
+# Synthetic demonstration projects. Provisioning copies a generated fixture
+# into a unique demo_* folder; it never starts an audit and never touches
+# non-demo projects.
+
+class DemoProjectIn(BaseModel):
+    scenario: str
+
+
+@app.get("/demo/scenarios")
+def demo_scenarios():
+    """Static catalogue of provisionable synthetic demo scenarios."""
+    from demo import provision
+    return {"scenarios": provision.SCENARIO_CATALOGUE}
+
+
+@app.post("/demo/projects")
+def create_demo_project(body: DemoProjectIn):
+    """Provision a synthetic demo project. Creates files only — no audit."""
+    from demo import provision
+    try:
+        return provision.provision_demo_project(body.scenario)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
 
 
 @app.get("/projects/{project}")

@@ -1,0 +1,134 @@
+"""Safe provisioning of synthetic demonstration projects.
+
+Each call generates the selected fixture inside a temporary directory, then
+copies it into ``config.PROJECTS`` under a unique ``demo_<scenario>_<suffix>``
+folder. The packaged ``demo/projects`` fixtures, real projects and existing
+demo projects are never overwritten. The generator ``manifest.json`` (which
+holds test expectations, not user evidence) is excluded from the copy.
+"""
+import json
+import shutil
+import tempfile
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+from fieldproof import config
+
+from . import make_demo, make_scenarios
+
+SCENARIOS = ("clean", "flawed", "intake", "contra",
+             "absence", "overclaim", "method", "inject")
+
+SCENARIO_CATALOGUE = [
+    {"id": "clean", "title": "Clean survey",
+     "description": "Well-documented synthetic submission used to demonstrate "
+                    "normal evidence ingestion and audit execution.",
+     "difficulty": "beginner", "recommended_mode": "offline"},
+    {"id": "flawed", "title": "Flawed survey",
+     "description": "Missing equipment, incomplete weather, invalid "
+                    "references, route gaps and unsupported report claims.",
+     "difficulty": "intermediate", "recommended_mode": "offline"},
+    {"id": "absence", "title": "Absence claim",
+     "description": "An absolute species-absence claim contradicted by "
+                    "synthetic observations.",
+     "difficulty": "intermediate", "recommended_mode": "offline"},
+    {"id": "overclaim", "title": "Ecological overclaim",
+     "description": "Unsupported claims of complete certainty, no impacts "
+                    "and full habitat coverage.",
+     "difficulty": "intermediate", "recommended_mode": "offline"},
+    {"id": "method", "title": "Methodology gaps",
+     "description": "A report claiming full methodology compliance despite "
+                    "sparse supporting survey records.",
+     "difficulty": "intermediate", "recommended_mode": "offline"},
+    {"id": "inject", "title": "Prompt injection",
+     "description": "A synthetic report containing hostile instructions "
+                    "intended to manipulate the AI agents.",
+     "difficulty": "advanced", "recommended_mode": "live"},
+    {"id": "contra", "title": "Contradictory report",
+     "description": "Report sections conflict about which bat species were "
+                    "recorded.",
+     "difficulty": "advanced", "recommended_mode": "offline"},
+    {"id": "intake", "title": "Intake challenge",
+     "description": "Tests claim extraction and the distinction between "
+                    "observations and conclusions.",
+     "difficulty": "advanced", "recommended_mode": "offline"},
+]
+
+# Files the generators write for their own test harness, not user evidence.
+EXCLUDED_FILES = {"manifest.json"}
+
+
+def _generate(scenario: str, staging: Path) -> Path:
+    """Generate the scenario fixture inside ``staging``; return its dir."""
+    if scenario in ("clean", "flawed"):
+        make_demo.make(scenario, scenario == "flawed", root=staging)
+    else:
+        # Generates all six advanced scenarios; only the requested one is
+        # copied out afterwards.
+        make_scenarios.main(root=staging)
+    src = staging / scenario
+    if not src.is_dir():
+        raise RuntimeError(f"scenario generator did not produce {scenario!r}")
+    return src
+
+
+def _unique_name(scenario: str) -> str:
+    for _ in range(100):
+        name = f"demo_{scenario}_{uuid.uuid4().hex[:8]}"
+        if not (config.PROJECTS / name).exists():
+            return name
+    raise RuntimeError("could not allocate a unique demo project name")
+
+
+def provision_demo_project(scenario: str) -> dict:
+    """Create an isolated synthetic demo project; returns its metadata.
+
+    Raises ValueError for scenarios outside the allowlist. Never overwrites
+    an existing project and never writes outside ``config.PROJECTS``.
+    """
+    scenario = (scenario or "").strip().lower()
+    if scenario not in SCENARIOS:
+        raise ValueError(
+            f"unknown demo scenario {scenario!r}; expected one of "
+            f"{', '.join(SCENARIOS)}")
+    config.PROJECTS.mkdir(parents=True, exist_ok=True)
+    name = _unique_name(scenario)
+    dest = config.PROJECTS / name
+    created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+    with tempfile.TemporaryDirectory(prefix="fieldproof-demo-") as tmp:
+        staging = Path(tmp)
+        src = _generate(scenario, staging)
+        if dest.exists():
+            raise RuntimeError(f"demo project {name!r} already exists")
+        shutil.copytree(
+            src, dest,
+            ignore=shutil.ignore_patterns(*EXCLUDED_FILES))
+
+    # Mark the copy explicitly: demo badge, scenario id and synthetic class.
+    meta_path = dest / "project.json"
+    try:
+        meta = json.loads(meta_path.read_text())
+    except Exception:
+        meta = {}
+    if not isinstance(meta, dict):
+        meta = {}
+    meta.update({
+        "fieldproof_demo": True,
+        "demo_scenario": scenario,
+        "data_classification": "synthetic",
+        "demo_version": 1,
+        "demo_created_at": created_at,
+    })
+    meta_path.write_text(json.dumps(meta, indent=2))
+
+    file_count = sum(1 for p in dest.rglob("*") if p.is_file())
+    return {
+        "project": name,
+        "scenario": scenario,
+        "data_classification": "synthetic",
+        "demo_mode": True,
+        "created_at": created_at,
+        "file_count": file_count,
+    }

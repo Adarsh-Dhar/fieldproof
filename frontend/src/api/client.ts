@@ -187,6 +187,12 @@ export const api = {
     req<{ request: EvidenceRequest }>(
       `/runs/${id}/evidence-requests/${requestId}/fulfill`,
       { method: "POST", body: JSON.stringify(body) }),
+  dashboard: () => req<DashboardData>("/dashboard"),
+  demoScenarios: () => req<{ scenarios: DemoScenario[] }>("/demo/scenarios"),
+  createDemoProject: (scenario: string) =>
+    req<DemoProjectResult>("/demo/projects", {
+      method: "POST", body: JSON.stringify({ scenario }),
+    }),
 };
 
 export interface ProjectIn {
@@ -612,4 +618,76 @@ export interface ReviewWorkbenchData {
   claims_requiring_review: string[];
   summary: ReviewSummary;
   evidence_manifest_sha256: string;
+}
+
+/* ---- Audit overview dashboard (/dashboard) ------------------------------ */
+
+export interface DashboardRun {
+  api_run_id: string;
+  run_id: string;
+  project?: string;
+  status: string;
+  mode: "live" | "offline" | string;
+  decision?: string | null;
+  started_at?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  finished_at?: string | null;
+  findings: number;
+  claims: number;
+  severity_counts: Record<string, number>;
+  verdict_counts?: Record<string, number>;
+  pending_reviews?: number;
+  open_evidence_requests?: number;
+}
+
+export interface DashboardProject {
+  id: string;
+  name: string;
+  lat?: number | null;
+  lon?: number | null;
+  survey_type: string;
+  jurisdiction: string;
+  data_classification: string;
+  is_demo: boolean;
+  demo_scenario?: string;
+  run_count: number;
+  latest_run: DashboardRun | null;
+}
+
+export interface DashboardData {
+  generated_at: string;
+  summary: {
+    projects: number;
+    demo_projects: number;
+    total_audits: number;
+    completed_audits: number;
+    awaiting_approval: number;
+    failed_audits: number;
+    latest_findings: number;
+    pending_reviews: number;
+    open_evidence_requests: number;
+    severity_counts: Record<string, number>;
+  };
+  projects: DashboardProject[];
+  recent_runs: DashboardRun[];
+}
+
+/* ---- Guided demo (/demo/scenarios, /demo/projects) ---------------------- */
+
+export interface DemoScenario {
+  id: string;
+  title: string;
+  description: string;
+  difficulty: string;
+  recommended_mode: "live" | "offline" | string;
+}
+
+export interface DemoProjectResult {
+  project: string;
+  scenario: string;
+  data_classification: string;
+  demo_mode: boolean;
+  created_at: string;
+  file_count: number;
 }

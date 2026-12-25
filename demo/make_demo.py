@@ -66,8 +66,8 @@ def survey_row(sid, day, early_walk=False, missing_equipment=False,
     return row
 
 
-def make(name, flawed):
-    d = ROOT / name
+def make(name, flawed, root=None):
+    d = (root or ROOT) / name
     d.mkdir(parents=True, exist_ok=True)
     (d / "project.json").write_text(json.dumps({
         "name": f"Synthetic English wind farm ({name}) — all data synthetic",
@@ -180,7 +180,12 @@ def make(name, flawed):
     (d / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
 
+def main(root=None):
+    root = root or ROOT
+    make("flawed", True, root=root)
+    make("clean", False, root=root)
+
+
 if __name__ == "__main__":
-    make("flawed", True)
-    make("clean", False)
+    main()
     print("Created", ROOT)

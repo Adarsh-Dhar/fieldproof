@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { HashRouter, Route, Routes } from "react-router-dom";
 import { api, setToken } from "./api/client";
 import Sidebar from "./components/Sidebar";
+import Overview from "./pages/Overview";
 import Projects from "./pages/Projects";
+import DemoMode from "./pages/DemoMode";
 import NewProject from "./pages/NewProject";
 import EvidenceUpload from "./pages/EvidenceUpload";
 import EvidenceReadiness from "./pages/EvidenceReadiness";
@@ -69,7 +71,9 @@ export default function App() {
           <Sidebar />
           <main>
             <Routes>
-              <Route path="/" element={<Projects />} />
+              <Route path="/" element={<Overview />} />
+              <Route path="/projects" element={<Projects />} />
+              <Route path="/demo" element={<DemoMode />} />
               <Route path="/new" element={<NewProject />} />
               <Route path="/upload" element={<EvidenceUpload />} />
               <Route path="/readiness" element={<EvidenceReadiness />} />

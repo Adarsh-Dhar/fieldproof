@@ -106,5 +106,6 @@ export function useSelection() {
     </div>
   );
 
-  return { projects, project, setProject, runId, runs, chooseRun, Selectors };
+  return { projects, projectsLoaded, project, setProject, runId, runs,
+           chooseRun, Selectors };
 }

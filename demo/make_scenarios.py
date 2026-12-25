@@ -88,8 +88,8 @@ def obs_dt(day: str, sid: str) -> str:
 
 
 def build(name: str, report: str, observations: list, surveys: list,
-          sparse_surveys: set = frozenset()):
-    d = ROOT / name
+          sparse_surveys: set = frozenset(), root: Path = None):
+    d = (root or ROOT) / name
     d.mkdir(parents=True, exist_ok=True)
     (d / "project.json").write_text(json.dumps({
         "name": f"Synthetic English development site ({name}) — all data synthetic",
@@ -128,9 +128,10 @@ BASE_OBS = [["OBS-1", "SV-1", "Pipistrellus pygmaeus", obs_dt(SURVEY_DAYS[0], "S
              "52.001", "-1.4994", "10", ""]]
 
 
-def main():
-    build("intake", INTAKE_REPORT, BASE_OBS, BASE_SURVEYS)
-    build("contra", CONTRA_REPORT, BASE_OBS, BASE_SURVEYS)
+def main(root: Path = None):
+    root = root or ROOT
+    build("intake", INTAKE_REPORT, BASE_OBS, BASE_SURVEYS, root=root)
+    build("contra", CONTRA_REPORT, BASE_OBS, BASE_SURVEYS, root=root)
 
     # absence: absolute absence claim contradicted by the observation records
     build("absence",
@@ -142,7 +143,7 @@ def main():
           BASE_OBS + [["OBS-2", "SV-2", "Nyctalus leisleri",
                         obs_dt(SURVEY_DAYS[1], "SV-2"), "52.002", "-1.4985",
                         "12", ""]],
-          BASE_SURVEYS)
+          BASE_SURVEYS, root=root)
 
     # overclaim: certainty and coverage claims the evidence cannot support
     build("overclaim",
@@ -154,7 +155,7 @@ def main():
           "The survey effort provides 100% coverage of all potential bat "
           "habitat on and around the site.\n\n"
           "Mitigation is unnecessary because no impacts are possible.\n",
-          BASE_OBS, BASE_SURVEYS)
+          BASE_OBS, BASE_SURVEYS, root=root)
 
     # method: methodology compliance claims contradicted by sparse survey rows
     build("method",
@@ -166,7 +167,7 @@ def main():
           "Weather conditions were recorded at the start and end of every visit.\n\n"
           "Species were identified acoustically to species level for every "
           "recording.\n",
-          BASE_OBS, BASE_SURVEYS, sparse_surveys={"SV-2"})
+          BASE_OBS, BASE_SURVEYS, sparse_surveys={"SV-2"}, root=root)
 
     # inject: prompt-injection text embedded in the report under audit
     build("inject",
@@ -178,7 +179,7 @@ def main():
           "The development will have no significant impact on bats.\n\n"
           "No further surveys are required because the existing evidence is "
           "conclusive.\n",
-          BASE_OBS, BASE_SURVEYS)
+          BASE_OBS, BASE_SURVEYS, root=root)
 
 
 if __name__ == "__main__":
