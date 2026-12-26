@@ -49,7 +49,10 @@ def list_users() -> list:
 
 
 def create_user(*, full_name: str, email: str, password: str,
-                role: str, credentials_status: str = "unverified") -> dict:
+                role: str) -> dict:
+    """Create an account. New accounts always start `unverified` — the
+    credential submission/decision workflow is the only route to
+    `verified`, so no caller can mint a pre-verified reviewer."""
     full_name = (full_name or "").strip()
     email = (email or "").strip().lower()
     if not full_name:
@@ -60,8 +63,6 @@ def create_user(*, full_name: str, email: str, password: str,
         raise ValueError("password must be at least 12 characters")
     if role not in perms.ROLES:
         raise ValueError(f"role must be one of {list(perms.ROLES)}")
-    if credentials_status not in perms.CREDENTIAL_STATUSES:
-        raise ValueError("invalid credentials_status")
     if get_user_by_email(email):
         raise ValueError("a user with this email already exists")
     user = {
@@ -70,7 +71,7 @@ def create_user(*, full_name: str, email: str, password: str,
         "email": email,
         "role": role,
         "status": "active",
-        "credentials_status": credentials_status,
+        "credentials_status": "unverified",
         "credentials_verified_by": "",
         "credentials_verified_at": "",
         "created_at": _now(),

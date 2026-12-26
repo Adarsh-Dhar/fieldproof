@@ -40,8 +40,6 @@ def main() -> None:
     c.add_argument("--name", required=True)
     c.add_argument("--email", required=True)
     c.add_argument("--role", required=True, choices=perms.ROLES)
-    c.add_argument("--credentials-status", default="unverified",
-                   choices=perms.CREDENTIAL_STATUSES)
     c.add_argument("--password", help="omit to be prompted (not echoed)")
 
     sub.add_parser("list", help="list user accounts")
@@ -53,10 +51,11 @@ def main() -> None:
     args = ap.parse_args()
 
     if args.cmd == "create":
+        # New accounts always start unverified — credentials are verified
+        # afterwards through the credential submission/decision workflow.
         user = users.create_user(
             full_name=args.name, email=args.email,
-            password=_password(args), role=args.role,
-            credentials_status=args.credentials_status)
+            password=_password(args), role=args.role)
         print(f"created {user['email']} ({user['role']}, id {user['user_id']})")
     elif args.cmd == "list":
         for u in users.list_users():

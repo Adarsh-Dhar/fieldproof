@@ -138,6 +138,30 @@ app.add_middleware(RateLimitMiddleware)
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS,
                    allow_methods=["*"], allow_headers=["*"])
 
+# Paths reachable without credentials even when auth is enabled.
+AUTH_PUBLIC_PATHS = {"/auth/session", "/auth/login", "/auth/register",
+                     "/auth/config", "/healthz", "/readyz"}
+
+
+def _auth(request: Request,
+          x_api_key: str | None = Header(default=None),
+          authorization: str | None = Header(default=None)):
+    if request.url.path in AUTH_PUBLIC_PATHS:
+        return
+    request.state.identity = authn.resolve_identity(
+        request, x_api_key=x_api_key, authorization=authorization,
+        api_key=API_KEY)
+
+
+# Apply auth to every route. This MUST be registered before any @app
+# routes are defined: FastAPI captures router dependencies when each
+# route's dependant is built, so appending later leaves earlier routes
+# (all of /auth/*) without request.state.identity. resolve_identity
+# returns the development anonymous identity when no API key is
+# configured, so local development keeps working while production
+# (API key set) enforces credentials.
+app.router.dependencies.append(Depends(_auth))
+
 # api run id -> live audit state (threading primitives; durable state is in store)
 _JOBS: dict[str, dict] = {}
 _JOBS_LOCK = threading.Lock()
@@ -307,7 +331,8 @@ class UserCreateIn(BaseModel):
     email: str
     password: str
     role: str
-    credentials_status: str = "unverified"
+    # credentials_status is intentionally absent: new accounts always start
+    # unverified; only the credential decision workflow can verify them.
 
 
 class UserUpdateIn(BaseModel):
@@ -346,8 +371,7 @@ def create_auth_user(request: Request, body: UserCreateIn):
     try:
         return auth_users.create_user(
             full_name=body.full_name, email=body.email,
-            password=body.password, role=body.role,
-            credentials_status=body.credentials_status)
+            password=body.password, role=body.role)
     except ValueError as e:
         raise HTTPException(422, str(e))
 
@@ -370,8 +394,14 @@ def submit_credentials(request: Request, user_id: str,
                        body: CredentialSubmitIn):
     """A reviewer submits professional credential details for verification."""
     ident = getattr(request.state, "identity", None) or {}
+    # Only authenticated user sessions may submit: the service key and
+    # anonymous callers are not people and cannot hold credentials.
+    if not ident.get("is_user"):
+        raise HTTPException(
+            403, "an authenticated user account is required to submit "
+                 "credentials")
     # Users may submit for themselves; admins may submit on behalf.
-    if ident.get("is_user") and ident.get("user_id") != user_id:
+    if ident.get("user_id") != user_id:
         _admin_identity(request)
     try:
         return auth_credentials.submit_credentials(user_id, body.details)
@@ -456,27 +486,6 @@ def _output_writable() -> bool:
         return False
 
 
-# Paths reachable without credentials even when auth is enabled.
-AUTH_PUBLIC_PATHS = {"/auth/session", "/auth/login", "/auth/register",
-                     "/auth/config", "/healthz", "/readyz"}
-
-
-def _auth(request: Request,
-          x_api_key: str | None = Header(default=None),
-          authorization: str | None = Header(default=None)):
-    if request.url.path in AUTH_PUBLIC_PATHS:
-        return
-    request.state.identity = authn.resolve_identity(
-        request, x_api_key=x_api_key, authorization=authorization,
-        api_key=API_KEY)
-
-
-# Apply auth to every route. resolve_identity returns the development
-# anonymous identity when no API key is configured, so local development
-# keeps working while production (API key set) enforces credentials.
-app.router.dependencies.append(Depends(_auth))
-
-
 def _identity(request: Request | None) -> dict:
     """Caller identity for review endpoints.
 
@@ -510,14 +519,11 @@ def _audit_sensitive_access(run: str, action: str, request: Request,
                             **extra) -> None:
     """Append an access/export audit record for sensitive data events."""
     ident = _identity(request)
-    try:
-        store.put(run, "access_event", uuid.uuid4().hex, {
-            "event": action, "at": _utcnow_iso(),
-            "actor_id": ident.get("user_id"),
-            "actor_role": ident.get("role"),
-            "is_user": bool(ident.get("is_user")), **extra})
-    except Exception:
-        pass
+    store.put(run, "access_event", uuid.uuid4().hex, {
+        "event": action, "at": _utcnow_iso(),
+        "actor_id": ident.get("user_id"),
+        "actor_role": ident.get("role"),
+        "is_user": bool(ident.get("is_user")), **extra})
 
 
 def _actor_fields(request: Request, body_reviewer: str = "",
@@ -1610,8 +1616,12 @@ def update_action_status(run_id: str, finding_id: str,
     'action_status_event' and refreshes 'action_status_latest'. Requires
     explicit acknowledgement and resolvable evidence IDs. Reviewer identity
     is taken from the authenticated session when one is present.
+
+    This is operational remediation tracking, not an ecological finding
+    decision — it requires remediation.update (project managers and
+    reviewers), not the credential-gated findings.review.
     """
-    authn.require_permission(_identity(request), "findings.review")
+    authn.require_permission(_identity(request), "remediation.update")
     actor = _actor_fields(request, body.reviewer)
     run = _resolve(run_id)
     action = store.get(run, "action", finding_id)
@@ -1677,7 +1687,12 @@ def run_evidence(run_id: str, evidence_id: str, request: Request = None):
     doc = store.lookup(run, evidence_id)
     if doc is None:
         raise HTTPException(404, f"evidence {evidence_id!r} not found")
-    if not _precise_allowed(request):
+    if _precise_allowed(request):
+        # The unredacted record carries precise ecological coordinates —
+        # record the sensitive read like map/trace/source accesses do.
+        _audit_sensitive_access(run, "precise_evidence_access", request,
+                                evidence_id=evidence_id)
+    else:
         doc = geo_privacy.redact(doc)
     return doc
 

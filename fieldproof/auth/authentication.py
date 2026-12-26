@@ -33,10 +33,13 @@ ANONYMOUS_IDENTITY = {
 
 # The shared API key authenticates a trusted *service* channel, not a
 # person. It gets the operational permission set but can never perform
-# human decisions: user management, finding review and audit approval
-# stay exclusive to authenticated, credential-verified user sessions.
+# human decisions or reach precise ecological locations: user management,
+# finding review, audit approval, remediation progress records and
+# evidence.precise_locations stay exclusive to authenticated user
+# sessions.
 SERVICE_PERMISSIONS = perms.permissions_for("administrator") - {
-    "users.manage", "users.read", "findings.review", "audits.approve"}
+    "users.manage", "users.read", "findings.review", "audits.approve",
+    "remediation.update", "evidence.precise_locations"}
 
 SERVICE_IDENTITY = {
     "user_id": "service", "full_name": "Service / API key", "email": "",

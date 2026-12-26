@@ -14,19 +14,21 @@ ROLE_PERMISSIONS = {
         "users.manage", "users.read",
         "projects.manage", "projects.read",
         "audits.run", "audits.read", "audits.approve",
-        "findings.review", "evidence.read", "evidence.request",
+        "findings.review", "remediation.update",
+        "evidence.read", "evidence.request",
         "evidence.export", "evidence.precise_locations",
         "reports.read", "reports.export",
     },
     "project_manager": {
         "projects.manage", "projects.read",
         "audits.run", "audits.read",
-        "findings.review", "evidence.read", "evidence.request",
+        "remediation.update", "evidence.read", "evidence.request",
         "evidence.export", "reports.read", "reports.export",
     },
     "ecologist_reviewer": {
         "projects.read", "audits.read", "audits.approve",
-        "findings.review", "evidence.read", "evidence.request",
+        "findings.review", "remediation.update",
+        "evidence.read", "evidence.request",
         "evidence.export", "evidence.precise_locations",
         "reports.read", "reports.export",
     },
@@ -47,6 +49,10 @@ CREDENTIAL_STATUSES = ("unverified", "submitted", "verified", "rejected",
 
 # Permissions that additionally require a *verified* professional credential
 # when the deployment enforces credential checks (see credentials.py).
+# findings.review stays restricted to verified ecologist reviewers —
+# remediation.update is deliberately NOT gated: recording remediation
+# progress is operational work a project manager may legitimately do,
+# and it never certifies an ecological finding decision.
 CREDENTIAL_GATED = {"findings.review", "audits.approve"}
 
 # Precise ecological locations (bat observation coordinates, coordinate-

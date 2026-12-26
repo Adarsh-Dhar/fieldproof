@@ -17,8 +17,6 @@ import Modal from "../components/ui/Modal";
 const ROLES = ["read_only_auditor", "ecologist_reviewer",
                "project_manager", "administrator"];
 const USER_STATUSES = ["active", "suspended", "disabled"];
-const CRED_STATUSES = ["unverified", "submitted", "verified",
-                       "rejected", "expired"];
 
 interface Me extends SessionUser { permissions: string[] }
 
@@ -294,8 +292,7 @@ function UsersCard() {
   const [users, setUsers] = useState<any[] | null>(null);
   const [err, setErr] = useState("");
   const [form, setForm] = useState({ full_name: "", email: "",
-    password: "", role: "read_only_auditor",
-    credentials_status: "unverified" });
+    password: "", role: "read_only_auditor" });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -311,7 +308,7 @@ function UsersCard() {
       await api.createUser(form);
       setMsg(`User ${form.email} created.`);
       setForm({ full_name: "", email: "", password: "",
-        role: "read_only_auditor", credentials_status: "unverified" });
+        role: "read_only_auditor" });
       load();
     } catch (ex: any) {
       setErr(String(ex?.message ?? ex));
@@ -388,13 +385,10 @@ function UsersCard() {
               {ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, " ")}</option>)}
             </Select>
           </label>
-          <label>Credentials status
-            <Select value={form.credentials_status}
-              onChange={(e) => setForm({ ...form, credentials_status: e.target.value })}>
-              {CRED_STATUSES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </Select>
-          </label>
         </div>
+        <p className="hint">New accounts always start with unverified
+          credentials — verification happens through the credential
+          review workflow.</p>
         <Button disabled={busy}>{busy ? "Creating…" : "Create user"}</Button>
       </form>
     </Card>

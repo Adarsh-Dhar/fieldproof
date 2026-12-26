@@ -204,3 +204,48 @@ def test_sensitive_access_is_audited(run_id, tokens):
     assert any(e.get("event") == "precise_map_access"
                and e.get("actor_role") == "administrator"
                for e in events.values())
+
+
+def test_precise_evidence_read_is_audited(run_id, tokens):
+    _get(f"/runs/{run_id}/evidence/OBS-1", tokens["admin"])
+    events = store.all_(run_id, "access_event")
+    hits = [e for e in events.values()
+            if e.get("event") == "precise_evidence_access"]
+    assert any(e.get("evidence_id") == "OBS-1"
+               and e.get("actor_role") == "administrator" for e in hits)
+    # A redacted read is not a sensitive access and records nothing.
+    _get(f"/runs/{run_id}/evidence/OBS-1", tokens["ro"])
+    events = store.all_(run_id, "access_event")
+    assert sum(1 for e in events.values()
+               if e.get("event") == "precise_evidence_access") == len(hits)
+
+
+# ------------------------------------------------------- service identity --
+
+def test_service_key_cannot_reach_precise_locations(run_id):
+    """The shared API key must not retrieve precise observations, original
+    coordinate-bearing sources or raw evidence ZIPs."""
+    c = TestClient(api.app)
+    svc = {"X-API-Key": API_KEY}
+    body = c.get(f"/runs/{run_id}/map", headers=svc)
+    assert body.status_code == 200, body.text
+    assert body.json()["precise_locations"] is False
+    for f in body.json()["layers"]["observations"]["features"]:
+        assert f["properties"]["precise_redacted"] is True
+    # Evidence records come back redacted.
+    r = c.get(f"/runs/{run_id}/evidence/OBS-1", headers=svc)
+    assert r.status_code == 200
+    obs = next(iter(store.all_(run_id, "observation").values()))
+    assert float(r.json()["lat"]) == round(float(obs["lat"]), 2)
+    # Coordinate-bearing source files and the raw ZIP are denied.
+    obs_csv = next(p for p in _manifest_paths(run_id)
+                   if p.endswith("observations.csv"))
+    r = c.get(f"/runs/{run_id}/source/{obs_csv}", headers=svc)
+    assert r.status_code == 403, (r.status_code, r.text)
+    r = c.get(f"/runs/{run_id}/evidence.zip", headers=svc)
+    assert r.status_code == 403, (r.status_code, r.text)
+    # The denial is itself audited.
+    events = store.all_(run_id, "access_event")
+    assert any(e.get("event") == "coordinate_source_denied"
+               and e.get("actor_id") == "service"
+               for e in events.values())

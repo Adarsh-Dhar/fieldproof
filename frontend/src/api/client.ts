@@ -195,7 +195,7 @@ export const api = {
   me: () => req<SessionUser & { permissions: string[] }>("/auth/me"),
   listUsers: () => req<{ users: any[] }>("/auth/users"),
   createUser: (body: { full_name: string; email: string; password: string;
-                       role: string; credentials_status?: string }) =>
+                       role: string }) =>
     req("/auth/users", { method: "POST", body: JSON.stringify(body) }),
   updateUser: (id: string, body: { full_name?: string; role?: string;
                                   status?: string }) =>

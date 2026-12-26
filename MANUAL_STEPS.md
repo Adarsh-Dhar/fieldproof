@@ -13,8 +13,8 @@
 > **Decisions so far:** secrets generated (`.env` + Render env vars);
 > identity = **Auth0 SSO** (implemented — `ops/AUTH0.md`) with
 > self-hosted Argon2 accounts as fallback; deployment = Render backend +
-> Vercel frontend; backups declined (§1.2); Docker hardening verified
-> (§1.3).
+> Vercel frontend; backups **required** — tooling implemented and a
+> restore drill verified (§1.2); Docker hardening verified (§1.3).
 
 Everything below is work that **cannot be done by the agent** — accounts,
 credentials, dashboard configuration, and real-world decisions. The
@@ -148,10 +148,15 @@ Runbook created: **`ops/LOGGING.md`** covers Render log streams,
 - `include_precise_observation_locations=true` on the PDF endpoint is
   rejected with 403 for callers lacking the permission — the checkbox
   alone is not sufficient.
-- The evidence-snapshot `/source/` endpoint withholds files whose bytes
-  appear to carry coordinates (CSV/GeoJSON with coordinate columns,
-  GPX/KML, EXIF-GPS images) from callers without the permission;
-  ordinary evidence files are unaffected.
+- The evidence-snapshot `/source/` endpoint inspects files for coordinates
+  before serving: CSV/JSON/GeoJSON/TXT are scanned as text; PDF text,
+  DOCX text, GPX/KML/KMZ XML and image EXIF GPS metadata are extracted and
+  checked. Files that cannot be inspected (unknown binary formats,
+  corrupt files) are treated as coordinate-bearing and withheld from
+  callers without the permission; ordinary evidence files are unaffected.
+- Every sensitive read — precise map/trace views, unredacted evidence
+  records, coordinate-bearing source files, evidence ZIP exports — is
+  recorded as an `access_event` in the run's audit store.
 - `GET /runs/{id}/evidence.zip` requires `evidence.export` (not granted
   to read-only auditors) AND `evidence.precise_locations`, because the
   archive ships original coordinate-bearing files verbatim; it includes a
@@ -161,9 +166,10 @@ Runbook created: **`ops/LOGGING.md`** covers Render log streams,
 - [ ] Confirm this default policy matches your clients' data-protection
       obligations (exact bat roost locations are sensitive). To widen or
       narrow it, edit `ROLE_PERMISSIONS` in `fieldproof/auth/permissions.py`.
-- [ ] Record sensitive-data access decisions in your own runbook — the
-      API logs export events but does not yet write a dedicated audit
-      table for coordinate access.
+- [ ] Record sensitive-data access decisions in your own runbook. The API
+      writes `access_event` records (actor, action, file/evidence id) for
+      every precise-location access, denial and export — review them
+      periodically alongside the review events.
 
 ### 2.2 Professional review of terminology (🟡)
 
@@ -242,8 +248,19 @@ must actually check the qualification.**
   individual user sessions, `findings.review` and `audits.approve` return
   **403** unless `credentials_status == "verified"`. A reviewer account left
   at `unverified`/`submitted` cannot record finding decisions or approve
-  audits. (The shared API-key/service identity bypasses RBAC — it is a
-  trusted operator channel, not a person's identity.)
+  audits. New accounts can never be created already-verified — the
+  credential submission + administrator decision workflow is the only
+  route to `verified`. (The shared API-key/service identity is
+  permission-restricted like everyone else: it cannot manage users,
+  review findings, approve audits, record remediation progress or reach
+  precise locations.)
+
+  **Permission note:** recording remediation progress uses a separate
+  `remediation.update` permission held by project managers and reviewers
+  — it is not credential-gated, because tracking remediation work is
+  operational, not an ecological finding decision. `findings.review`
+  (confirm/dispute/resolve decisions) remains restricted to verified
+  ecologist reviewers.
 
 ### 3.3 Separation-of-duties exception policy (🔴 decision required)
 
@@ -268,9 +285,11 @@ record is flagged `self_approval_exception: true`.
 - [ ] Decide retention period for review events and audit runs.
 - [ ] Decide who can export the full review history (probably admin +
       auditor roles only).
-- [ ] Note: backups were declined (§1.2), so review events and audit runs
-      have no off-box copy — losing the Render disk loses the audit trail.
-      Revisit if this deployment ever holds real client data.
+- [ ] Note: backups are required and tooling is ready (§1.2), but no
+      off-box backup is scheduled yet — review events, audit runs and
+      uploaded evidence currently exist only on the Render disk. Schedule
+      `scripts/backup.sh` (or Render disk snapshots + off-box copy) before
+      real client data lands.
 
 ---
 
@@ -332,7 +351,7 @@ Maintain a list (password manager entry) of:
 | `FIELDPROOF_API_KEY` | `.env` (local), Render env vars | you |
 | `FIELDPROOF_TOKEN_SECRET` | `.env` (local), Render env vars | you |
 | Auth0 tenant domain / API identifier / SPA client ID | Auth0 console + Render env vars (all public values, no secret) | you |
-| DB backups | none — backups declined (§1.2) | — |
+| DB backups | `scripts/backup.sh` output location (TBD — see §1.2) | you |
 
 ### 5.2 Data protection & confidentiality (🔴 — legal, not code)
 

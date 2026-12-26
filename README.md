@@ -79,7 +79,9 @@ Roles: `administrator`, `project_manager`, `ecologist_reviewer`,
 `read_only_auditor` — enforced server-side in `fieldproof/auth/permissions.py`.
 Credential-gated actions (`findings.review`, `audits.approve`) additionally
 require `credentials_status == "verified"`, recorded by an administrator via
-the credentials endpoints. Separation of duties: the user who started an
+the credentials endpoints. Recording remediation progress is a separate,
+ungated `remediation.update` permission so project managers can track work
+without holding ecological review rights. Separation of duties: the user who started an
 audit cannot approve it unless `FIELDPROOF_ALLOW_SELF_APPROVAL=1` (the
 approval is then flagged as a recorded exception). Every protected route
 enforces its permission server-side; the service identity gets the

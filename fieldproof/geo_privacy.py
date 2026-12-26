@@ -17,6 +17,8 @@ import io
 import json
 import math
 import re
+import zipfile
+from pathlib import Path
 
 from .auth import permissions as perms
 
@@ -32,6 +34,7 @@ REDACT_DECIMALS = 2
 
 _SCAN_BYTES = 512 * 1024
 _CSV_ROWS_SCANNED = 500
+_IMAGE_SCAN_BYTES = 2 * 1024 * 1024
 
 _COORD_HEADER = re.compile(
     r"(?i)(^|[^a-z0-9])(lat|latitude|lon|lng|long|longitude|easting|"
@@ -161,13 +164,143 @@ def _json_has_coordinates(obj, _depth: int = 0) -> bool:
     return False
 
 
+def _text_has_coordinates(text: str) -> bool:
+    return bool(_COORD_WORD.search(text) or _COORD_PAIR.search(text))
+
+
+def _pdf_has_coordinates(path) -> bool:
+    """Scan extracted PDF text; fail closed when the file is unreadable."""
+    try:
+        import pymupdf
+        doc = pymupdf.open(str(path))
+        try:
+            text = "\n".join(page.get_text() for page in doc)
+        finally:
+            doc.close()
+    except Exception:
+        return True
+    return _text_has_coordinates(text)
+
+
+def _docx_has_coordinates(path) -> bool:
+    """Scan DOCX paragraph and table text; fail closed on errors."""
+    try:
+        import docx
+        document = docx.Document(str(path))
+        parts = [p.text for p in document.paragraphs]
+        for table in document.tables:
+            for row in table.rows:
+                for cell in row.cells:
+                    parts.append(cell.text)
+    except Exception:
+        return True
+    return _text_has_coordinates("\n".join(parts))
+
+
+def _geo_xml_has_coordinates(path) -> bool:
+    """Scan GPX/KML XML for coordinate tags; fail closed on errors."""
+    try:
+        text = Path(path).read_bytes().decode("utf-8", "replace")
+    except OSError:
+        return True
+    return _text_has_coordinates(text)
+
+
+def _kmz_has_coordinates(path) -> bool:
+    """Scan the KML/XML members inside a KMZ archive."""
+    try:
+        with zipfile.ZipFile(path) as zf:
+            for info in zf.infolist():
+                if info.file_size > 64 * 1024 * 1024:
+                    continue
+                if not info.filename.lower().endswith((".kml", ".xml")):
+                    continue
+                text = zf.read(info).decode("utf-8", "replace")
+                if _text_has_coordinates(text):
+                    return True
+    except Exception:
+        return True
+    return False
+
+
+def _exif_gps_present(buf: bytes) -> bool:
+    """Minimal EXIF/TIFF parse: True when GPS latitude+longitude tags exist.
+
+    Accepts a JPEG APP1 payload (``Exif\\0\\0`` prefix), a bare TIFF header
+    (as found in .tif/.tiff files and PNG eXIf chunks) or a PNG buffer
+    scanned for its eXIf chunk.
+    """
+    i = buf.find(b"Exif\x00\x00")
+    tiff = buf[i + 6:] if i >= 0 else buf
+    if len(tiff) < 8 or tiff[:2] not in (b"II", b"MM"):
+        return False
+    little = tiff[:2] == b"II"
+
+    def u16(o: int) -> int:
+        return int.from_bytes(tiff[o:o + 2], "little" if little else "big")
+
+    def u32(o: int) -> int:
+        return int.from_bytes(tiff[o:o + 4], "little" if little else "big")
+
+    def entries(off: int) -> dict:
+        out = {}
+        for k in range(min(u16(off), 512)):
+            e = off + 2 + k * 12
+            if e + 12 > len(tiff):
+                break
+            out[u16(e)] = u32(e + 8)
+        return out
+
+    try:
+        if u16(2) != 42:  # TIFF magic
+            return False
+        # IFD0 tag 0x8825 (GPSInfo) holds the offset of the GPS IFD.
+        gps_ifd = entries(u32(4)).get(0x8825)
+        if gps_ifd is None:
+            return False
+        gps = entries(gps_ifd)
+        # GPSLatitude (2) and GPSLongitude (4) must both be present.
+        return 2 in gps and 4 in gps
+    except Exception:
+        return False
+
+
+def _image_has_coordinates(path, suffix: str, raw: bytes) -> bool:
+    """Check image EXIF metadata for GPS coordinates."""
+    try:
+        if suffix == ".png":
+            i = raw.find(b"eXIf")
+            if i < 0:
+                return False
+            buf = raw[i + 4:]
+        elif suffix == ".webp":
+            # WebP stores EXIF in a RIFF 'EXIF' chunk (4-byte size then
+            # bare TIFF data); GPS metadata there is just as sensitive
+            # as JPEG EXIF. An EXIF chunk we cannot parse fails closed.
+            i = raw.find(b"EXIF")
+            if i < 0:
+                return False
+            buf = raw[i + 8:]
+            if len(buf) < 8 or buf[:2] not in (b"II", b"MM"):
+                return True
+        else:
+            # JPEG APP1 / TIFF headers sit at the start of the file.
+            with open(path, "rb") as fh:
+                buf = fh.read(_IMAGE_SCAN_BYTES)
+        return _exif_gps_present(buf)
+    except OSError:
+        return True
+
+
 def file_may_contain_coordinates(path, suffix: str) -> bool:
     """Best-effort detection of precise coordinates in a source file.
 
-    Text formats (CSV/JSON/GeoJSON/TXT/MD) are scanned directly. Binary
-    formats (PDF, DOCX, images) cannot be inspected cheaply and are treated
-    as non-coordinate-bearing here — precise observation *markers* in
-    reports and maps are gated separately.
+    Text formats (CSV/JSON/GeoJSON/TXT/MD) are scanned directly. Supported
+    binary formats are inspected: PDF text (PyMuPDF), DOCX text
+    (python-docx), GPX/KML/KMZ XML and image EXIF GPS metadata. Anything
+    that cannot be inspected — unknown binary formats, corrupt files,
+    missing parser libraries — is treated as coordinate-bearing so the
+    original file stays restricted to precise-location holders.
     """
     suffix = (suffix or "").lower()
     try:
@@ -186,10 +319,29 @@ def file_may_contain_coordinates(path, suffix: str) -> bool:
             # but fall back to a text scan when it does not.
             text = raw.decode("utf-8", "replace")
             return _json_has_coordinates(json.loads(text)) or \
-                bool(_COORD_WORD.search(text) or _COORD_PAIR.search(text))
+                _text_has_coordinates(text)
         except Exception:
             return False
     if suffix in (".txt", ".md"):
-        text = raw.decode("utf-8", "replace")
-        return bool(_COORD_WORD.search(text) or _COORD_PAIR.search(text))
-    return False
+        return _text_has_coordinates(raw.decode("utf-8", "replace"))
+    if suffix == ".pdf":
+        return _pdf_has_coordinates(path)
+    if suffix == ".docx":
+        return _docx_has_coordinates(path)
+    if suffix in (".gpx", ".kml"):
+        return _geo_xml_has_coordinates(path)
+    if suffix == ".kmz":
+        return _kmz_has_coordinates(path)
+    if suffix in (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"):
+        return _image_has_coordinates(path, suffix, raw)
+    # Fallback for unrecognised suffixes: text-like payloads get the
+    # standard scan; binary content we cannot inspect fails closed.
+    # NUL bytes mark binary content even when it happens to be valid
+    # UTF-8 (e.g. fixed-width records), so check before decoding.
+    if b"\x00" in raw[:8192]:
+        return True
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return True
+    return _text_has_coordinates(text)

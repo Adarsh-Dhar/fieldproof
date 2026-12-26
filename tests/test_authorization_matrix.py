@@ -207,7 +207,8 @@ def test_finding_review_requires_verified_reviewer(env, accounts):
     for who in ("eco_v", "admin"):
         r = c.post(path, json=body, headers=_h(t[who]))
         assert r.status_code == 404, (who, r.status_code, r.text)
-    # PM holds findings.review but is credential-gated -> 403 unverified.
+    # PM lacks findings.review entirely — ecological review decisions
+    # belong to verified ecologist reviewers, not project managers.
     r = c.post(path, json=body, headers=_h(t["pm"]))
     assert r.status_code == 403
     r = c.post(path, json=body, headers=_h(t["eco_u"]))
@@ -239,14 +240,26 @@ def test_action_status_and_workbench_gated(env, accounts):
     t = accounts["tokens"]
     body = {"status": "in_progress", "note": "chasing supplier",
             "acknowledge": True, "evidence_ids": []}
+    # Remediation progress needs remediation.update: project managers and
+    # all reviewer/admin roles hold it (it is not credential-gated);
+    # read-only auditors and the service key do not.
+    for who in ("pm", "eco_v", "eco_u", "admin"):
+        r = c.post("/runs/no-such-run/actions/F-1/status", json=body,
+                   headers=_h(t[who]))
+        assert r.status_code == 404, (who, r.status_code, r.text)
     r = c.post("/runs/no-such-run/actions/F-1/status", json=body,
                headers=_h(t["ro"]))
     assert r.status_code == 403
     r = c.post("/runs/no-such-run/actions/F-1/status", json=body,
-               headers=_h(t["eco_v"]))
-    assert r.status_code == 404
+               headers={"X-API-Key": API_KEY})
+    assert r.status_code == 403
     r = c.get("/runs/no-such-run/review-workbench",
               headers=_h(t["ro"]))
+    assert r.status_code == 403
+    # The workbench itself stays behind findings.review: a project manager
+    # can track remediation but cannot open the review workbench.
+    r = c.get("/runs/no-such-run/review-workbench",
+              headers=_h(t["pm"]))
     assert r.status_code == 403
     r = c.get("/runs/no-such-run/review-workbench",
               headers=_h(t["eco_v"]))
@@ -344,6 +357,44 @@ def test_legacy_api_key_token_is_also_restricted(env, project):
     # but operational reads still work
     r = c.get("/projects", headers=h)
     assert r.status_code == 200
+
+
+def test_user_create_cannot_mint_verified_credentials(env, accounts):
+    """POST /auth/users must ignore any credentials_status in the payload —
+    new accounts always start unverified; only the credential decision
+    workflow can verify them."""
+    c = _client()
+    r = c.post("/auth/users", json={
+        "full_name": "Sneaky Eco", "email": "sneaky@x.com",
+        "password": "correct-horse-1234", "role": "ecologist_reviewer",
+        "credentials_status": "verified"},
+        headers=_h(accounts["tokens"]["admin"]))
+    assert r.status_code == 201, r.text
+    assert r.json()["credentials_status"] == "unverified"
+    stored = auth_users.get_user(r.json()["user_id"])
+    assert stored["credentials_status"] == "unverified"
+
+
+def test_credential_submission_requires_user_identity(env, accounts):
+    """The service key and anonymous callers are not people — they cannot
+    submit professional credentials. Users submit for themselves; admins
+    may submit on behalf."""
+    c = _client()
+    eco = accounts["eco_u"]
+    body = {"details": {"degree": "PhD", "body": "CIEEM"}}
+    # Service key: rejected outright.
+    r = c.post(f"/auth/users/{eco['user_id']}/credentials", json=body,
+               headers={"X-API-Key": API_KEY})
+    assert r.status_code == 403, (r.status_code, r.text)
+    # A non-admin user cannot submit for somebody else.
+    r = c.post(f"/auth/users/{accounts['eco_v']['user_id']}/credentials",
+               json=body, headers=_h(accounts["tokens"]["eco_u"]))
+    assert r.status_code == 403
+    # Self-submission works and records a submission.
+    r = c.post(f"/auth/users/{eco['user_id']}/credentials", json=body,
+               headers=_h(accounts["tokens"]["eco_u"]))
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "submitted"
 
 
 def test_anonymous_rejected_when_api_key_configured(env):
