@@ -242,3 +242,45 @@ project tree and SQLite store; it does not alter existing projects or audit
 history. The benchmark never auto-approves a run. See [`EVALUATION.md`](EVALUATION.md)
 for scenario definitions, invariant meanings, metrics, limitations and the
 difference between offline software-behaviour checks and live Gemini runs.
+
+## Judge walkthrough and technical documents
+
+See [`WORKSTREAM_5.md`](WORKSTREAM_5.md) for the exact changes and acceptance procedure for the final UI/documentation/demo workstream.
+
+For a local-first presentation, open **Presenter mode** from the sidebar or
+visit `http://localhost:8080/#/presentation`. It checks local runtime and demo
+preflight, verifies that an active browser-stored demo session still refers
+to a server-marked synthetic project, and provides a timed walkthrough,
+speaker notes, direct workspace links and a downloadable Markdown run of show.
+See [`JUDGE_WALKTHROUGH.md`](JUDGE_WALKTHROUGH.md) for the recording script and
+known limitations, and [`LOCAL_DEMO.md`](LOCAL_DEMO.md) for local setup and
+run instructions.
+
+Architecture and agent details:
+
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — components, state, trust boundaries
+  and audit lifecycle.
+- [`AGENT_ORCHESTRATION.md`](AGENT_ORCHESTRATION.md) — eight specialist agents,
+  workflow sequence and decision boundaries.
+- [`AGENT_EXECUTION_OBSERVATORY.md`](AGENT_EXECUTION_OBSERVATORY.md) — event
+  model and observability API.
+- [`CLAIM_DELIBERATION.md`](CLAIM_DELIBERATION.md) — assessment revisions,
+  guardrails and evidence lineage.
+- [`RELIABILITY_LAB.md`](RELIABILITY_LAB.md) — retry, circuit-breaker and
+  safe-degradation policy.
+- [`EVALUATION.md`](EVALUATION.md) — synthetic benchmark methodology and
+  interpretation limits.
+- [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — direct dependency and
+  external-service disclosure.
+
+To generate a local package inventory (including npm lockfile transitive
+packages and Python license metadata available in the active environment):
+
+```bash
+python scripts/generate_dependency_inventory.py \
+  --output third_party_inventory.json
+```
+
+The inventory is an aid to license review, not a legal determination. Unknown
+license metadata must be checked against the package's own LICENSE/NOTICE
+files before redistribution.

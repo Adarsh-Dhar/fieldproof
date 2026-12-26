@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   ClipboardList, FolderKanban, LayoutDashboard, FileText,
   CircleHelp, PanelLeftClose, PanelLeftOpen, Settings as SettingsIcon,
+  Presentation,
 } from "lucide-react";
 import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -74,6 +75,13 @@ export default function Sidebar({ open, onClose }: {
                    title={collapsed ? "Guided demo" : undefined}>
             <CircleHelp size={17} aria-hidden />
             <span className="sidebar-link-label">Guided demo</span>
+          </NavLink>
+          <NavLink to="/presentation" onClick={onClose}
+                   className={({ isActive }) =>
+                     `sidebar-link${isActive ? " active" : ""}`}
+                   title={collapsed ? "Presenter mode" : undefined}>
+            <Presentation size={17} aria-hidden />
+            <span className="sidebar-link-label">Presenter mode</span>
           </NavLink>
         </div>
       </aside>

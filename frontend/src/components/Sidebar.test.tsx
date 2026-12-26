@@ -23,6 +23,8 @@ describe("Sidebar", () => {
       .toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Guided demo/ }))
       .toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Presenter mode/ }))
+      .toBeInTheDocument();
   });
 
   it("marks the active route", () => {

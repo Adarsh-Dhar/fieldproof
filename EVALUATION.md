@@ -128,3 +128,19 @@ The CLI exits with status `0` only when no invariant fails and no run is
 failed or degraded. A provider outage or failed run therefore remains visible
 in the report and returns a non-zero process status; it is never hidden by a
 high average score.
+
+## Known live positive-control result carried into presentation review
+
+A live run reported on 27 December 2026 completed the `clean` scenario with
+7/8 applicable invariants. `CLEAN-001` failed because one unexpected finding
+was produced on the clean fixture; the run itself was not degraded and had no
+reported agent/tool failures. The same reported live batch passed the seeded
+flawed, absolute-absence and prompt-injection scenarios. This is a real
+model-output finding surfaced by the benchmark, not a harness defect.
+
+The exact finding ID, node, rule and evidence references must be read from the
+corresponding JSON result artifact before explaining the cause. Do not claim
+that the clean positive control has zero false positives until the source of
+the finding has been reviewed and a subsequent evaluation demonstrates the
+result. This observation is a known open quality item, not a waiver of the
+`CLEAN-001` invariant.

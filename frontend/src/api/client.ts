@@ -120,7 +120,8 @@ async function accessToken(): Promise<string> {
 // session) and their 401s are credential failures, not session expiry.
 const PUBLIC_AUTH_PATHS = ["/auth/session", "/auth/login", "/auth/register"];
 
-async function req<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
+async function req<T = any>(path: string, opts: RequestInit = {},
+                          acceptedFailureStatuses: number[] = []): Promise<T> {
   const token = await accessToken();
   const isPublicAuth = PUBLIC_AUTH_PATHS.some((p) => path.startsWith(p));
   const hadToken = !!token && !isPublicAuth;
@@ -142,7 +143,7 @@ async function req<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
       "the upload status of the last file may be uncertain.", 0, true);
   }
   if (res.status === 401) setToken("");
-  if (!res.ok) {
+  if (!res.ok && !acceptedFailureStatuses.includes(res.status)) {
     let detail: any = res.statusText;
     try {
       detail = (await res.json()).detail ?? detail;
@@ -337,6 +338,8 @@ export const api = {
     }>(`/demo/projects/${encodeURIComponent(project)}/correct`,
        { method: "POST" }),
   demoPreflight: () => req<DemoPreflight>("/demo/preflight"),
+  healthz: () => req<{ ok: boolean; backend: BuildInfo }>("/healthz"),
+  readyz: () => req<ReadyInfo>("/readyz", {}, [503]),
   resetDemoProject: (project: string) =>
     req<{ project: string; deleted: boolean; scenario?: string }>(
       `/demo/projects/${encodeURIComponent(project)}/reset`,
@@ -439,6 +442,7 @@ export interface RunRef {
   /** Internal ADK run id behind the API job ("" until ingested). */
   run_id: string;
   status: string;
+  mode?: "live" | "offline" | null;
   /** When the run record was created (job record or runtime start). */
   created_at?: string | null;
 }
@@ -1189,6 +1193,18 @@ export interface MethodologyStatus {
     amendment_date: string;
   };
   limitation: string;
+}
+
+export interface BuildInfo {
+  version?: string;
+  build_sha?: string;
+  build_time?: string;
+}
+
+export interface ReadyInfo {
+  ready: boolean;
+  checks: Record<string, { ok: boolean; detail: string }>;
+  backend?: BuildInfo;
 }
 
 export interface DemoPreflight {

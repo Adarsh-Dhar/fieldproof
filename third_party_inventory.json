@@ -1,0 +1,2365 @@
+{
+  "generated_at": "2026-12-26T20:31:13+00:00",
+  "notes": [
+    "License fields are copied from local package metadata and may be missing or incomplete.",
+    "Review each package's LICENSE and NOTICE files before redistribution.",
+    "System packages and container base images require a separate image-level inventory."
+  ],
+  "npm": {
+    "count": 213,
+    "lockfile_version": 3,
+    "packages": [
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@adobe/css-tools",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@adobe/css-tools/-/css-tools-4.5.0.tgz",
+        "version": "4.5.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": false,
+        "direct": false,
+        "license": "MIT",
+        "name": "@auth0/auth0-auth-js",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@auth0/auth0-auth-js/-/auth0-auth-js-1.19.0.tgz",
+        "version": "1.19.0"
+      },
+      {
+        "dependency_type": "runtime",
+        "dev": false,
+        "direct": true,
+        "license": "MIT",
+        "name": "@auth0/auth0-spa-js",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@auth0/auth0-spa-js/-/auth0-spa-js-2.32.0.tgz",
+        "version": "2.32.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/code-frame",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/code-frame/-/code-frame-7.29.20.tgz",
+        "version": "7.29.20"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/compat-data",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/compat-data/-/compat-data-7.29.17.tgz",
+        "version": "7.29.17"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/core",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/core/-/core-7.29.21.tgz",
+        "version": "7.29.21"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/generator",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/generator/-/generator-7.29.21.tgz",
+        "version": "7.29.21"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/helper-compilation-targets",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/helper-compilation-targets/-/helper-compilation-targets-7.29.17.tgz",
+        "version": "7.29.17"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/helper-globals",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/helper-globals/-/helper-globals-7.29.17.tgz",
+        "version": "7.29.17"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/helper-module-imports",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/helper-module-imports/-/helper-module-imports-7.29.17.tgz",
+        "version": "7.29.17"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/helper-module-transforms",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/helper-module-transforms/-/helper-module-transforms-7.29.20.tgz",
+        "version": "7.29.20"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/helper-plugin-utils",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/helper-plugin-utils/-/helper-plugin-utils-7.29.17.tgz",
+        "version": "7.29.17"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/helper-string-parser",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/helper-string-parser/-/helper-string-parser-7.29.20.tgz",
+        "version": "7.29.20"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/helper-validator-identifier",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/helper-validator-identifier/-/helper-validator-identifier-7.29.20.tgz",
+        "version": "7.29.20"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/helper-validator-option",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/helper-validator-option/-/helper-validator-option-7.29.17.tgz",
+        "version": "7.29.17"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/helpers",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/helpers/-/helpers-7.29.20.tgz",
+        "version": "7.29.20"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/parser",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/parser/-/parser-7.29.21.tgz",
+        "version": "7.29.21"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/plugin-transform-react-jsx-self",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/plugin-transform-react-jsx-self/-/plugin-transform-react-jsx-self-7.29.7.tgz",
+        "version": "7.29.7"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/plugin-transform-react-jsx-source",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/plugin-transform-react-jsx-source/-/plugin-transform-react-jsx-source-7.29.7.tgz",
+        "version": "7.29.7"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/runtime",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/runtime/-/runtime-7.29.20.tgz",
+        "version": "7.29.20"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/template",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/template/-/template-7.29.17.tgz",
+        "version": "7.29.17"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/traverse",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/traverse/-/traverse-7.29.20.tgz",
+        "version": "7.29.20"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@babel/types",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@babel/types/-/types-7.29.20.tgz",
+        "version": "7.29.20"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/aix-ppc64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/aix-ppc64/-/aix-ppc64-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/android-arm",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/android-arm/-/android-arm-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/android-arm64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/android-arm64/-/android-arm64-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/android-x64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/android-x64/-/android-x64-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/darwin-arm64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/darwin-arm64/-/darwin-arm64-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/darwin-x64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/darwin-x64/-/darwin-x64-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/freebsd-arm64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/freebsd-arm64/-/freebsd-arm64-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/freebsd-x64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/freebsd-x64/-/freebsd-x64-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/linux-arm",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/linux-arm/-/linux-arm-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/linux-arm64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/linux-arm64/-/linux-arm64-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/linux-ia32",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/linux-ia32/-/linux-ia32-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/linux-loong64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/linux-loong64/-/linux-loong64-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/linux-mips64el",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/linux-mips64el/-/linux-mips64el-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/linux-ppc64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/linux-ppc64/-/linux-ppc64-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/linux-riscv64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/linux-riscv64/-/linux-riscv64-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/linux-s390x",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/linux-s390x/-/linux-s390x-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/linux-x64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/netbsd-x64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/netbsd-x64/-/netbsd-x64-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/openbsd-x64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/openbsd-x64/-/openbsd-x64-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/sunos-x64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/sunos-x64/-/sunos-x64-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/win32-arm64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/win32-arm64/-/win32-arm64-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/win32-ia32",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/win32-ia32/-/win32-ia32-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@esbuild/win32-x64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@esbuild/win32-x64/-/win32-x64-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@exodus/bytes",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@exodus/bytes/-/bytes-1.16.0.tgz",
+        "version": "1.16.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@jridgewell/gen-mapping",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@jridgewell/gen-mapping/-/gen-mapping-0.3.13.tgz",
+        "version": "0.3.13"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@jridgewell/remapping",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@jridgewell/remapping/-/remapping-2.3.5.tgz",
+        "version": "2.3.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@jridgewell/resolve-uri",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@jridgewell/resolve-uri/-/resolve-uri-3.1.3.tgz",
+        "version": "3.1.3"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@jridgewell/sourcemap-codec",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@jridgewell/sourcemap-codec/-/sourcemap-codec-1.6.0.tgz",
+        "version": "1.6.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@jridgewell/trace-mapping",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@jridgewell/trace-mapping/-/trace-mapping-0.3.31.tgz",
+        "version": "0.3.31"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": false,
+        "direct": false,
+        "license": "Hippocratic-2.1",
+        "name": "@react-leaflet/core",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@react-leaflet/core/-/core-2.1.0.tgz",
+        "version": "2.1.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": false,
+        "direct": false,
+        "license": "MIT",
+        "name": "@remix-run/router",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@remix-run/router/-/router-1.23.4.tgz",
+        "version": "1.23.4"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rolldown/pluginutils",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@rolldown/pluginutils/-/pluginutils-1.0.0-beta.27.tgz",
+        "version": "1.0.0-beta.27"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-android-arm-eabi",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-android-arm-eabi/-/rollup-android-arm-eabi-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-android-arm64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-android-arm64/-/rollup-android-arm64-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-android-x64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-android-x64/-/rollup-android-x64-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-darwin-arm64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-darwin-arm64/-/rollup-darwin-arm64-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-darwin-x64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-darwin-x64/-/rollup-darwin-x64-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-freebsd-arm64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-freebsd-arm64/-/rollup-freebsd-arm64-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-freebsd-x64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-freebsd-x64/-/rollup-freebsd-x64-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-linux-arm-gnueabihf",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-arm-gnueabihf/-/rollup-linux-arm-gnueabihf-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-linux-arm-musleabihf",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-arm-musleabihf/-/rollup-linux-arm-musleabihf-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-linux-arm64-gnu",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-arm64-gnu/-/rollup-linux-arm64-gnu-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-linux-arm64-musl",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-arm64-musl/-/rollup-linux-arm64-musl-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-linux-loong64-gnu",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-loong64-gnu/-/rollup-linux-loong64-gnu-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-linux-loong64-musl",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-loong64-musl/-/rollup-linux-loong64-musl-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-linux-ppc64-gnu",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-ppc64-gnu/-/rollup-linux-ppc64-gnu-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-linux-ppc64-musl",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-ppc64-musl/-/rollup-linux-ppc64-musl-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-linux-riscv64-gnu",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-riscv64-gnu/-/rollup-linux-riscv64-gnu-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-linux-riscv64-musl",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-riscv64-musl/-/rollup-linux-riscv64-musl-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-linux-s390x-gnu",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-s390x-gnu/-/rollup-linux-s390x-gnu-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-linux-x64-gnu",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-x64-gnu/-/rollup-linux-x64-gnu-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-linux-x64-musl",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-x64-musl/-/rollup-linux-x64-musl-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-openbsd-x64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-openbsd-x64/-/rollup-openbsd-x64-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-openharmony-arm64",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-openharmony-arm64/-/rollup-openharmony-arm64-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-win32-arm64-msvc",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-win32-arm64-msvc/-/rollup-win32-arm64-msvc-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-win32-ia32-msvc",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-win32-ia32-msvc/-/rollup-win32-ia32-msvc-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-win32-x64-gnu",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-win32-x64-gnu/-/rollup-win32-x64-gnu-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@rollup/rollup-win32-x64-msvc",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/@rollup/rollup-win32-x64-msvc/-/rollup-win32-x64-msvc-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@testing-library/dom",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@testing-library/dom/-/dom-10.4.2.tgz",
+        "version": "10.4.2"
+      },
+      {
+        "dependency_type": "development",
+        "dev": true,
+        "direct": true,
+        "license": "MIT",
+        "name": "@testing-library/jest-dom",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@testing-library/jest-dom/-/jest-dom-6.9.1.tgz",
+        "version": "6.9.1"
+      },
+      {
+        "dependency_type": "development",
+        "dev": true,
+        "direct": true,
+        "license": "MIT",
+        "name": "@testing-library/react",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@testing-library/react/-/react-16.3.3.tgz",
+        "version": "16.3.3"
+      },
+      {
+        "dependency_type": "development",
+        "dev": true,
+        "direct": true,
+        "license": "MIT",
+        "name": "@testing-library/user-event",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@testing-library/user-event/-/user-event-14.6.15.tgz",
+        "version": "14.6.15"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@types/aria-query",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@types/aria-query/-/aria-query-5.0.4.tgz",
+        "version": "5.0.4"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@types/babel__core",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@types/babel__core/-/babel__core-7.20.5.tgz",
+        "version": "7.20.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@types/babel__generator",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@types/babel__generator/-/babel__generator-7.27.1.tgz",
+        "version": "7.27.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@types/babel__template",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@types/babel__template/-/babel__template-7.4.4.tgz",
+        "version": "7.4.4"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@types/babel__traverse",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@types/babel__traverse/-/babel__traverse-7.28.0.tgz",
+        "version": "7.28.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@types/estree",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@types/estree/-/estree-1.0.11.tgz",
+        "version": "1.0.11"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@types/geojson",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@types/geojson/-/geojson-7946.0.16.tgz",
+        "version": "7946.0.16"
+      },
+      {
+        "dependency_type": "development",
+        "dev": true,
+        "direct": true,
+        "license": "MIT",
+        "name": "@types/leaflet",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@types/leaflet/-/leaflet-1.9.23.tgz",
+        "version": "1.9.23"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": false,
+        "direct": false,
+        "license": "MIT",
+        "name": "@types/prop-types",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@types/prop-types/-/prop-types-15.7.15.tgz",
+        "version": "15.7.15"
+      },
+      {
+        "dependency_type": "development",
+        "dev": false,
+        "direct": true,
+        "license": "MIT",
+        "name": "@types/react",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@types/react/-/react-18.3.33.tgz",
+        "version": "18.3.33"
+      },
+      {
+        "dependency_type": "development",
+        "dev": true,
+        "direct": true,
+        "license": "MIT",
+        "name": "@types/react-dom",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@types/react-dom/-/react-dom-18.3.7.tgz",
+        "version": "18.3.7"
+      },
+      {
+        "dependency_type": "development",
+        "dev": true,
+        "direct": true,
+        "license": "MIT",
+        "name": "@vitejs/plugin-react",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@vitejs/plugin-react/-/plugin-react-4.7.0.tgz",
+        "version": "4.7.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@vitest/expect",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@vitest/expect/-/expect-2.1.9.tgz",
+        "version": "2.1.9"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@vitest/mocker",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@vitest/mocker/-/mocker-2.1.9.tgz",
+        "version": "2.1.9"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@vitest/pretty-format",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@vitest/pretty-format/-/pretty-format-2.1.9.tgz",
+        "version": "2.1.9"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@vitest/runner",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@vitest/runner/-/runner-2.1.9.tgz",
+        "version": "2.1.9"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@vitest/snapshot",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@vitest/snapshot/-/snapshot-2.1.9.tgz",
+        "version": "2.1.9"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@vitest/spy",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@vitest/spy/-/spy-2.1.9.tgz",
+        "version": "2.1.9"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "@vitest/utils",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/@vitest/utils/-/utils-2.1.9.tgz",
+        "version": "2.1.9"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "ansi-regex",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/ansi-regex/-/ansi-regex-5.0.1.tgz",
+        "version": "5.0.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "ansi-styles",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/ansi-styles/-/ansi-styles-5.2.0.tgz",
+        "version": "5.2.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "Apache-2.0",
+        "name": "aria-query",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/aria-query/-/aria-query-5.3.0.tgz",
+        "version": "5.3.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "assertion-error",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/assertion-error/-/assertion-error-2.0.1.tgz",
+        "version": "2.0.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "Apache-2.0",
+        "name": "baseline-browser-mapping",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/baseline-browser-mapping/-/baseline-browser-mapping-2.11.46.tgz",
+        "version": "2.11.46"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "bcp-47",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/bcp-47/-/bcp-47-3.0.1.tgz",
+        "version": "3.0.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "bcp-47-match",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/bcp-47-match/-/bcp-47-match-3.0.0.tgz",
+        "version": "3.0.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": false,
+        "direct": false,
+        "license": "MIT",
+        "name": "browser-tabs-lock",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/browser-tabs-lock/-/browser-tabs-lock-1.3.0.tgz",
+        "version": "1.3.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "browserslist",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/browserslist/-/browserslist-4.30.0.tgz",
+        "version": "4.30.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "cac",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/cac/-/cac-6.7.14.tgz",
+        "version": "6.7.14"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "CC-BY-4.0",
+        "name": "caniuse-lite",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/caniuse-lite/-/caniuse-lite-1.0.30001835.tgz",
+        "version": "1.0.30001835"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "chai",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/chai/-/chai-5.3.3.tgz",
+        "version": "5.3.3"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "character-entities",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/character-entities/-/character-entities-2.0.2.tgz",
+        "version": "2.0.2"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "check-error",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/check-error/-/check-error-2.1.3.tgz",
+        "version": "2.1.3"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "convert-source-map",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/convert-source-map/-/convert-source-map-2.0.0.tgz",
+        "version": "2.0.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "css.escape",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/css.escape/-/css.escape-1.5.1.tgz",
+        "version": "1.5.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": false,
+        "direct": false,
+        "license": "MIT",
+        "name": "csstype",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/csstype/-/csstype-3.2.4.tgz",
+        "version": "3.2.4"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "data-urls",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/data-urls/-/data-urls-8.0.0.tgz",
+        "version": "8.0.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "debug",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/debug/-/debug-4.4.3.tgz",
+        "version": "4.4.3"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "decimal.js",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/decimal.js/-/decimal.js-10.6.0.tgz",
+        "version": "10.6.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "deep-eql",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/deep-eql/-/deep-eql-5.0.2.tgz",
+        "version": "5.0.2"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "dequal",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/dequal/-/dequal-2.0.3.tgz",
+        "version": "2.0.3"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "dom-accessibility-api",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/dom-accessibility-api/-/dom-accessibility-api-0.5.16.tgz",
+        "version": "0.5.16"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "dom-accessibility-api",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/dom-accessibility-api/-/dom-accessibility-api-0.6.3.tgz",
+        "version": "0.6.3"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": false,
+        "direct": false,
+        "license": "MIT",
+        "name": "dpop",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/dpop/-/dpop-2.2.0.tgz",
+        "version": "2.2.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "ISC",
+        "name": "electron-to-chromium",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/electron-to-chromium/-/electron-to-chromium-1.5.513.tgz",
+        "version": "1.5.513"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "BSD-2-Clause",
+        "name": "entities",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/entities/-/entities-9.0.0.tgz",
+        "version": "9.0.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": false,
+        "direct": false,
+        "license": "MIT",
+        "name": "es-cookie",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/es-cookie/-/es-cookie-1.3.2.tgz",
+        "version": "1.3.2"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "es-module-lexer",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/es-module-lexer/-/es-module-lexer-1.7.0.tgz",
+        "version": "1.7.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "esbuild",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/esbuild/-/esbuild-0.21.5.tgz",
+        "version": "0.21.5"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "escalade",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/escalade/-/escalade-3.2.0.tgz",
+        "version": "3.2.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "estree-walker",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/estree-walker/-/estree-walker-3.0.3.tgz",
+        "version": "3.0.3"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "Apache-2.0",
+        "name": "expect-type",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/expect-type/-/expect-type-1.4.0.tgz",
+        "version": "1.4.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "fsevents",
+        "optional": true,
+        "resolved": "https://registry.npmjs.org/fsevents/-/fsevents-2.3.3.tgz",
+        "version": "2.3.3"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "gensync",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/gensync/-/gensync-1.0.0-beta.2.tgz",
+        "version": "1.0.0-beta.2"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "html-encoding-sniffer",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/html-encoding-sniffer/-/html-encoding-sniffer-7.0.0.tgz",
+        "version": "7.0.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "indent-string",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/indent-string/-/indent-string-4.0.0.tgz",
+        "version": "4.0.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "is-alphabetical",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/is-alphabetical/-/is-alphabetical-2.0.1.tgz",
+        "version": "2.0.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "is-alphanumerical",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/is-alphanumerical/-/is-alphanumerical-2.0.1.tgz",
+        "version": "2.0.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "is-decimal",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/is-decimal/-/is-decimal-2.0.1.tgz",
+        "version": "2.0.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "is-potential-custom-element-name",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/is-potential-custom-element-name/-/is-potential-custom-element-name-1.0.1.tgz",
+        "version": "1.0.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": false,
+        "direct": false,
+        "license": "MIT",
+        "name": "jose",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/jose/-/jose-6.3.1.tgz",
+        "version": "6.3.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": false,
+        "direct": false,
+        "license": "MIT",
+        "name": "js-tokens",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/js-tokens/-/js-tokens-4.0.0.tgz",
+        "version": "4.0.0"
+      },
+      {
+        "dependency_type": "development",
+        "dev": true,
+        "direct": true,
+        "license": "MIT",
+        "name": "jsdom",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/jsdom/-/jsdom-31.3.0.tgz",
+        "version": "31.3.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "jsesc",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/jsesc/-/jsesc-3.1.0.tgz",
+        "version": "3.1.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "json5",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/json5/-/json5-2.2.3.tgz",
+        "version": "2.2.3"
+      },
+      {
+        "dependency_type": "runtime",
+        "dev": false,
+        "direct": true,
+        "license": "BSD-2-Clause",
+        "name": "leaflet",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/leaflet/-/leaflet-1.9.4.tgz",
+        "version": "1.9.4"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": false,
+        "direct": false,
+        "license": "MIT",
+        "name": "lodash",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.18.1.tgz",
+        "version": "4.18.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": false,
+        "direct": false,
+        "license": "MIT",
+        "name": "loose-envify",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/loose-envify/-/loose-envify-1.4.0.tgz",
+        "version": "1.4.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "loupe",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/loupe/-/loupe-3.2.1.tgz",
+        "version": "3.2.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "BlueOak-1.0.0",
+        "name": "lru-cache",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/lru-cache/-/lru-cache-11.6.6.tgz",
+        "version": "11.6.6"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "ISC",
+        "name": "lru-cache",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/lru-cache/-/lru-cache-5.1.1.tgz",
+        "version": "5.1.1"
+      },
+      {
+        "dependency_type": "runtime",
+        "dev": false,
+        "direct": true,
+        "license": "ISC",
+        "name": "lucide-react",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/lucide-react/-/lucide-react-1.96.0.tgz",
+        "version": "1.96.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "lz-string",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/lz-string/-/lz-string-1.5.0.tgz",
+        "version": "1.5.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "magic-string",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/magic-string/-/magic-string-0.30.21.tgz",
+        "version": "0.30.21"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "min-indent",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/min-indent/-/min-indent-1.0.1.tgz",
+        "version": "1.0.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "ms",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz",
+        "version": "2.1.3"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "nanoid",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/nanoid/-/nanoid-3.3.20.tgz",
+        "version": "3.3.20"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "node-releases",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/node-releases/-/node-releases-2.0.70.tgz",
+        "version": "2.0.70"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": false,
+        "direct": false,
+        "license": "MIT",
+        "name": "oauth4webapi",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/oauth4webapi/-/oauth4webapi-3.8.9.tgz",
+        "version": "3.8.9"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": false,
+        "direct": false,
+        "license": "MIT",
+        "name": "openid-client",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/openid-client/-/openid-client-6.9.1.tgz",
+        "version": "6.9.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "parse5",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/parse5/-/parse5-8.1.1.tgz",
+        "version": "8.1.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "parse5-parser-stream",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/parse5-parser-stream/-/parse5-parser-stream-8.1.1.tgz",
+        "version": "8.1.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "pathe",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/pathe/-/pathe-1.1.2.tgz",
+        "version": "1.1.2"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "pathval",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/pathval/-/pathval-2.0.1.tgz",
+        "version": "2.0.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "ISC",
+        "name": "picocolors",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz",
+        "version": "1.1.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "postcss",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/postcss/-/postcss-8.5.35.tgz",
+        "version": "8.5.35"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "pretty-format",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/pretty-format/-/pretty-format-27.5.1.tgz",
+        "version": "27.5.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "punycode",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/punycode/-/punycode-2.3.1.tgz",
+        "version": "2.3.1"
+      },
+      {
+        "dependency_type": "runtime",
+        "dev": false,
+        "direct": true,
+        "license": "MIT",
+        "name": "react",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/react/-/react-18.3.1.tgz",
+        "version": "18.3.1"
+      },
+      {
+        "dependency_type": "runtime",
+        "dev": false,
+        "direct": true,
+        "license": "MIT",
+        "name": "react-dom",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/react-dom/-/react-dom-18.3.1.tgz",
+        "version": "18.3.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "react-is",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/react-is/-/react-is-17.0.2.tgz",
+        "version": "17.0.2"
+      },
+      {
+        "dependency_type": "runtime",
+        "dev": false,
+        "direct": true,
+        "license": "Hippocratic-2.1",
+        "name": "react-leaflet",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/react-leaflet/-/react-leaflet-4.2.1.tgz",
+        "version": "4.2.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "react-refresh",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/react-refresh/-/react-refresh-0.17.0.tgz",
+        "version": "0.17.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": false,
+        "direct": false,
+        "license": "MIT",
+        "name": "react-router",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/react-router/-/react-router-6.30.6.tgz",
+        "version": "6.30.6"
+      },
+      {
+        "dependency_type": "runtime",
+        "dev": false,
+        "direct": true,
+        "license": "MIT",
+        "name": "react-router-dom",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/react-router-dom/-/react-router-dom-6.30.6.tgz",
+        "version": "6.30.6"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "redent",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/redent/-/redent-3.0.0.tgz",
+        "version": "3.0.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "rollup",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/rollup/-/rollup-4.71.1.tgz",
+        "version": "4.71.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "ISC",
+        "name": "saxes",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/saxes/-/saxes-6.0.0.tgz",
+        "version": "6.0.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": false,
+        "direct": false,
+        "license": "MIT",
+        "name": "scheduler",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/scheduler/-/scheduler-0.23.2.tgz",
+        "version": "0.23.2"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "ISC",
+        "name": "semver",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/semver/-/semver-6.3.2.tgz",
+        "version": "6.3.2"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "ISC",
+        "name": "siginfo",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/siginfo/-/siginfo-2.0.0.tgz",
+        "version": "2.0.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "BSD-3-Clause",
+        "name": "source-map-js",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/source-map-js/-/source-map-js-1.3.0.tgz",
+        "version": "1.3.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "stackback",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/stackback/-/stackback-0.0.2.tgz",
+        "version": "0.0.2"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "std-env",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/std-env/-/std-env-3.10.0.tgz",
+        "version": "3.10.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "strip-indent",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/strip-indent/-/strip-indent-3.0.0.tgz",
+        "version": "3.0.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "tinybench",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/tinybench/-/tinybench-2.9.0.tgz",
+        "version": "2.9.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "tinyexec",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/tinyexec/-/tinyexec-0.3.2.tgz",
+        "version": "0.3.2"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "tinypool",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/tinypool/-/tinypool-1.1.1.tgz",
+        "version": "1.1.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "tinyrainbow",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/tinyrainbow/-/tinyrainbow-1.2.0.tgz",
+        "version": "1.2.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "tinyspy",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/tinyspy/-/tinyspy-3.0.2.tgz",
+        "version": "3.0.2"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "tldts",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/tldts/-/tldts-7.6.10.tgz",
+        "version": "7.6.10"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "tldts-core",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/tldts-core/-/tldts-core-7.6.10.tgz",
+        "version": "7.6.10"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "BSD-3-Clause",
+        "name": "tough-cookie",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/tough-cookie/-/tough-cookie-6.1.1.tgz",
+        "version": "6.1.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "tr46",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/tr46/-/tr46-7.0.0.tgz",
+        "version": "7.0.0"
+      },
+      {
+        "dependency_type": "development",
+        "dev": true,
+        "direct": true,
+        "license": "Apache-2.0",
+        "name": "typescript",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/typescript/-/typescript-5.9.3.tgz",
+        "version": "5.9.3"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "undici",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/undici/-/undici-8.14.1.tgz",
+        "version": "8.14.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "update-browserslist-db",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/update-browserslist-db/-/update-browserslist-db-1.4.0.tgz",
+        "version": "1.4.0"
+      },
+      {
+        "dependency_type": "development",
+        "dev": true,
+        "direct": true,
+        "license": "MIT",
+        "name": "vite",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/vite/-/vite-5.4.21.tgz",
+        "version": "5.4.21"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "vite-node",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/vite-node/-/vite-node-2.1.9.tgz",
+        "version": "2.1.9"
+      },
+      {
+        "dependency_type": "development",
+        "dev": true,
+        "direct": true,
+        "license": "MIT",
+        "name": "vitest",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/vitest/-/vitest-2.1.9.tgz",
+        "version": "2.1.9"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "w3c-xmlserializer",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/w3c-xmlserializer/-/w3c-xmlserializer-6.0.0.tgz",
+        "version": "6.0.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "BSD-2-Clause",
+        "name": "webidl-conversions",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/webidl-conversions/-/webidl-conversions-8.0.1.tgz",
+        "version": "8.0.1"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "whatwg-mimetype",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/whatwg-mimetype/-/whatwg-mimetype-5.0.0.tgz",
+        "version": "5.0.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "whatwg-url",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/whatwg-url/-/whatwg-url-17.3.2.tgz",
+        "version": "17.3.2"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "why-is-node-running",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/why-is-node-running/-/why-is-node-running-2.3.0.tgz",
+        "version": "2.3.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "Apache-2.0",
+        "name": "xml-name-validator",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/xml-name-validator/-/xml-name-validator-5.0.0.tgz",
+        "version": "5.0.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "MIT",
+        "name": "xmlchars",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/xmlchars/-/xmlchars-2.2.0.tgz",
+        "version": "2.2.0"
+      },
+      {
+        "dependency_type": "transitive",
+        "dev": true,
+        "direct": false,
+        "license": "ISC",
+        "name": "yallist",
+        "optional": false,
+        "resolved": "https://registry.npmjs.org/yallist/-/yallist-3.1.1.tgz",
+        "version": "3.1.1"
+      }
+    ],
+    "packages_missing_license_metadata": [],
+    "packages_with_license_metadata": 213
+  },
+  "python_direct_count": 17,
+  "python_direct_missing_installed_metadata": [],
+  "python_direct_requirements": [
+    {
+      "installed": true,
+      "license": "Apache Software License",
+      "name": "google-adk",
+      "project_urls": [
+        "changelog, https://github.com/google/adk-python/blob/main/CHANGELOG.md",
+        "documentation, https://google.github.io/adk-docs/",
+        "homepage, https://google.github.io/adk-docs/",
+        "repository, https://github.com/google/adk-python"
+      ],
+      "specifier": "==2.17.1",
+      "version": "2.17.1"
+    },
+    {
+      "installed": true,
+      "license": "BSD-3-Clause",
+      "name": "shapely",
+      "project_urls": [
+        "Documentation, https://shapely.readthedocs.io/",
+        "Repository, https://github.com/shapely/shapely"
+      ],
+      "specifier": "==2.2.0",
+      "version": "2.2.0"
+    },
+    {
+      "installed": true,
+      "license": "MIT",
+      "name": "pyproj",
+      "project_urls": [
+        "homepage, https://pyproj4.github.io/pyproj/",
+        "documentation, https://pyproj4.github.io/pyproj/",
+        "repository, https://github.com/pyproj4/pyproj",
+        "changelog, https://pyproj4.github.io/pyproj/stable/history.html"
+      ],
+      "specifier": "==3.8.0",
+      "version": "3.8.0"
+    },
+    {
+      "installed": true,
+      "license": "BSD-3-Clause",
+      "name": "pandas",
+      "project_urls": [
+        "homepage, https://pandas.pydata.org",
+        "source, https://github.com/pandas-dev/pandas",
+        "documentation, https://pandas.pydata.org/docs/",
+        "changelog, https://pandas.pydata.org/docs/whatsnew/index.html",
+        "issues, https://github.com/pandas-dev/pandas/issues",
+        "funding, https://opencollective.com/pandas"
+      ],
+      "specifier": "==3.1.2",
+      "version": "3.1.2"
+    },
+    {
+      "installed": true,
+      "license": "MIT",
+      "name": "PyYAML",
+      "project_urls": [
+        "Bug Tracker, https://github.com/yaml/pyyaml/issues",
+        "CI, https://github.com/yaml/pyyaml/actions",
+        "Documentation, https://pyyaml.org/wiki/PyYAMLDocumentation",
+        "Mailing lists, http://lists.sourceforge.net/lists/listinfo/yaml-core",
+        "Source Code, https://github.com/yaml/pyyaml"
+      ],
+      "specifier": "==6.0.5",
+      "version": "6.0.5"
+    },
+    {
+      "installed": true,
+      "license": "Dual Licensed - GNU AFFERO GPL 3.0 or Artifex Commercial License",
+      "name": "pymupdf",
+      "project_urls": [
+        "Documentation, https://pymupdf.readthedocs.io/",
+        "Source, https://github.com/pymupdf/pymupdf",
+        "Tracker, https://github.com/pymupdf/PyMuPDF/issues",
+        "Changelog, https://pymupdf.readthedocs.io/en/latest/changes.html"
+      ],
+      "specifier": "==2.3",
+      "version": "2.3"
+    },
+    {
+      "installed": true,
+      "license": "MIT",
+      "name": "python-docx",
+      "project_urls": [
+        "Changelog, https://github.com/python-openxml/python-docx/blob/master/HISTORY.rst",
+        "Documentation, https://python-docx.readthedocs.org/en/latest/",
+        "Homepage, https://github.com/python-openxml/python-docx",
+        "Repository, https://github.com/python-openxml/python-docx"
+      ],
+      "specifier": "==1.2.0",
+      "version": "1.2.0"
+    },
+    {
+      "installed": true,
+      "license": "MIT",
+      "name": "fastapi",
+      "project_urls": [
+        "Homepage, https://github.com/fastapi/fastapi",
+        "Documentation, https://fastapi.tiangolo.com/",
+        "Repository, https://github.com/fastapi/fastapi",
+        "Issues, https://github.com/fastapi/fastapi/issues",
+        "Changelog, https://fastapi.tiangolo.com/release-notes/"
+      ],
+      "specifier": "==0.168.3",
+      "version": "0.168.3"
+    },
+    {
+      "installed": true,
+      "license": "BSD-3-Clause",
+      "name": "uvicorn",
+      "project_urls": [
+        "Changelog, https://github.com/Kludex/uvicorn/releases",
+        "Funding, https://github.com/sponsors/Kludex",
+        "Homepage, https://uvicorn.dev/",
+        "Source, https://github.com/Kludex/uvicorn"
+      ],
+      "specifier": "==0.58.0",
+      "version": "0.58.0"
+    },
+    {
+      "installed": true,
+      "license": "Apache-2.0",
+      "name": "python-multipart",
+      "project_urls": [
+        "Homepage, https://github.com/Kludex/python-multipart",
+        "Documentation, https://kludex.github.io/python-multipart/",
+        "Changelog, https://github.com/Kludex/python-multipart/releases",
+        "Source, https://github.com/Kludex/python-multipart"
+      ],
+      "specifier": "==0.0.37",
+      "version": "0.0.37"
+    },
+    {
+      "installed": true,
+      "license": "MIT",
+      "name": "pytest",
+      "project_urls": [
+        "Changelog, https://docs.pytest.org/en/stable/changelog.html",
+        "Contact, https://docs.pytest.org/en/stable/contact.html",
+        "Funding, https://docs.pytest.org/en/stable/sponsor.html",
+        "Homepage, https://docs.pytest.org/en/latest/",
+        "Source, https://github.com/pytest-dev/pytest",
+        "Tracker, https://github.com/pytest-dev/pytest/issues"
+      ],
+      "specifier": "==9.2.0",
+      "version": "9.2.0"
+    },
+    {
+      "installed": true,
+      "license": "BSD license (see license.txt for details), Copyright (c) 2000-2025, ReportLab Inc.",
+      "name": "reportlab",
+      "project_urls": [],
+      "specifier": ">=4.2,<5",
+      "version": "4.5.1"
+    },
+    {
+      "installed": true,
+      "license": "MIT",
+      "name": "argon2-cffi",
+      "project_urls": [
+        "Documentation, https://argon2-cffi.readthedocs.io/",
+        "Changelog, https://github.com/hynek/argon2-cffi/blob/main/CHANGELOG.md",
+        "GitHub, https://github.com/hynek/argon2-cffi",
+        "Funding, https://github.com/sponsors/hynek",
+        "Tidelift, https://tidelift.com/?utm_source=lifter&utm_medium=referral&utm_campaign=hynek"
+      ],
+      "specifier": "==25.1.0",
+      "version": "25.1.0"
+    },
+    {
+      "installed": true,
+      "license": "MIT",
+      "name": "PyJWT",
+      "project_urls": [
+        "Homepage, https://github.com/jpadilla/pyjwt"
+      ],
+      "specifier": "==2.10.1",
+      "version": "2.10.1"
+    },
+    {
+      "installed": true,
+      "license": "BSD-3-Clause",
+      "name": "python-dotenv",
+      "project_urls": [
+        "Source, https://github.com/theskumar/python-dotenv"
+      ],
+      "specifier": "==1.2.4",
+      "version": "1.2.4"
+    },
+    {
+      "installed": true,
+      "license": "Apache License 2.0",
+      "name": "pytesseract",
+      "project_urls": [],
+      "specifier": "==0.3.13",
+      "version": "0.3.13"
+    },
+    {
+      "installed": true,
+      "license": "MIT-CMU",
+      "name": "pillow",
+      "project_urls": [
+        "Release notes, https://pillow.readthedocs.io/en/stable/releasenotes/index.html",
+        "Changelog, https://github.com/python-pillow/Pillow/releases",
+        "Documentation, https://pillow.readthedocs.io",
+        "Funding, https://tidelift.com/lifter/search/pypi/pillow",
+        "Homepage, https://python-pillow.org",
+        "Mastodon, https://fosstodon.org/@pillow",
+        "Security, https://pillow.readthedocs.io/en/stable/handbook/security.html",
+        "Source, https://github.com/python-pillow/Pillow"
+      ],
+      "specifier": ">=10,<14",
+      "version": "13.0.0"
+    }
+  ],
+  "repository": "fieldproof-zyrelix"
+}

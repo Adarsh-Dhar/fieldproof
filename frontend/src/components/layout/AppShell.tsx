@@ -10,10 +10,11 @@ export default function AppShell() {
   return (
     <ToastProvider>
       <div className="shell">
+        <a className="skip-link" href="#main-content">Skip to main content</a>
         <Sidebar open={navOpen} onClose={() => setNavOpen(false)} />
         <div className="shell-body">
           <Topbar onMenu={() => setNavOpen(true)} />
-          <main className="page">
+          <main className="page" id="main-content" tabIndex={-1}>
             <Outlet />
           </main>
         </div>

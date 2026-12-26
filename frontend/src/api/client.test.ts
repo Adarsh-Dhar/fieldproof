@@ -63,6 +63,19 @@ describe("api error normalization", () => {
     expect(err.message).toContain("Cannot reach");
   });
 
+  it("returns readiness diagnostics for the expected 503 not-ready response", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => mockResponse(503, {
+      ready: false,
+      checks: { database: { ok: true, detail: "ok" },
+                 output_dir: { ok: false, detail: "not writable" } },
+      backend: { version: "2.2.0", build_sha: "local" },
+    })));
+    const result = await api.readyz();
+    expect(result.ready).toBe(false);
+    expect(result.checks.output_dir.ok).toBe(false);
+    expect(result.checks.output_dir.detail).toBe("not writable");
+  });
+
   it("sends upload_mode in the multipart body", async () => {
     const fetchMock = vi.fn(async () => mockResponse(200, { stored: "a.png" }));
     vi.stubGlobal("fetch", fetchMock);

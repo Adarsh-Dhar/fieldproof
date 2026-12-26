@@ -976,19 +976,25 @@ def test_project_runs_returns_api_run_ids(projects):
     write_project(projects)
     ingest.ingest("internal1", "p")
     store.put("api1", "job", "job", {"api_run_id": "api1", "project": "p",
-                                     "status": "finished", "run_id": "internal1"})
+                                     "status": "finished", "run_id": "internal1",
+                                     "mode": "offline", "offline": True})
     # a job still in its starting phase has no internal run yet
     store.put("api2", "job", "job", {"api_run_id": "api2", "project": "p",
-                                     "status": "starting"})
+                                     "status": "starting", "mode": "live",
+                                     "offline": False})
     # a CLI-started audit with no API job record
     store.put("internal2", "meta", "project", {"folder": "p", "files": {}})
+    store.put("internal2", "meta", "offline", False)
     out = api.project_runs("p")
     assert [e["run_id"] for e in out] == ["internal1", "internal2", ""]
     assert out[0]["api_run_id"] == "api1" and out[0]["status"] == "finished"
+    assert out[0]["mode"] == "offline"
     # internal-only run falls back to its own id (read-only endpoints only)
     assert out[1]["api_run_id"] == "internal2"
+    assert out[1]["mode"] == "live"
     # the starting job is listed so it can be monitored
     assert out[2]["api_run_id"] == "api2" and out[2]["status"] == "starting"
+    assert out[2]["mode"] == "live"
 
 
 def test_approval_accepts_internal_run_id(projects):

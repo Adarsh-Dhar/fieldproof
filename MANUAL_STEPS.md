@@ -238,3 +238,16 @@ at :8080 for final acceptance tests**.
 - [ ] §4 Golden path completed end-to-end with exports downloaded
 - [ ] §5 Fresh backup taken + restore drill done + cadence set
 - [ ] §8 Local fixes committed
+
+## 9. Judge-facing presentation (local) 🟡
+
+- [ ] Open `http://localhost:8080/#/presentation` and refresh preflight.
+- [ ] Verify the page labels Live Gemini versus Offline scripted mode.
+- [ ] Provision/restore a server-marked synthetic demo project.
+- [ ] Follow the timed walkthrough and use actual audit/run IDs.
+- [ ] Capture the latest evaluation reports and inspect the known `CLEAN-001`
+      live positive-control finding before describing benchmark results.
+- [ ] Record the walkthrough using `JUDGE_WALKTHROUGH.md`.
+- [ ] Keep API keys, passwords, tokens, client data and restricted precise
+      coordinates out of the recording.
+- [ ] Export the PDF report and evidence ZIP from the final run.

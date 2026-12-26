@@ -182,6 +182,7 @@ export default function Overview() {
           </p>
         </div>
         <div className="row">
+          <Link to="/presentation" className="btn btn-secondary btn-md">Presenter mode</Link>
           {can("projects.manage") &&
             <Link to="/new"><Button>New project</Button></Link>}
           <button onClick={load} disabled={loading}>

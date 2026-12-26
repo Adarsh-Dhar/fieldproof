@@ -16,6 +16,7 @@ import MyWork from "./pages/MyWork";
 import GlobalReports from "./pages/GlobalReports";
 import Settings from "./pages/Settings";
 import DemoMode from "./pages/DemoMode";
+import PresentationMode from "./pages/PresentationMode";
 import NewProject from "./pages/NewProject";
 import ProjectLayout from "./layouts/ProjectLayout";
 import ProjectOverview from "./pages/ProjectOverview";
@@ -260,6 +261,7 @@ export default function App() {
               <Route path="/settings" element={<Settings />} />
               <Route path="/new" element={<NewProject />} />
               <Route path="/demo" element={<DemoMode />} />
+              <Route path="/presentation" element={<PresentationMode />} />
 
               <Route path="/projects/:projectId" element={<ProjectLayout />}>
                 <Route index element={<ProjectOverview />} />

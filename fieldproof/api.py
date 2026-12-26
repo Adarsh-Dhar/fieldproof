@@ -1085,8 +1085,24 @@ def _run_entry(api_id: str, internal: str | None, rec: dict | None) -> dict:
                           or {}).get("started_at")
         except Exception:
             created_at = None
+    offline: bool | None = None
+    if job is not None and "offline" in job:
+        offline = bool(job.get("offline"))
+    elif rec is not None:
+        if "offline" in rec:
+            offline = bool(rec.get("offline"))
+        elif rec.get("mode") in ("offline", "live"):
+            offline = rec.get("mode") == "offline"
+    if offline is None and internal:
+        try:
+            stored_offline = store.get(internal, "meta", "offline")
+            if stored_offline is not None:
+                offline = bool(stored_offline)
+        except Exception:
+            pass
+    mode = ("offline" if offline else "live") if offline is not None else None
     return {"api_run_id": api_id, "run_id": internal or "",
-            "status": status, "created_at": created_at}
+            "status": status, "created_at": created_at, "mode": mode}
 
 
 @app.get("/projects/{project}/runs")
@@ -1115,8 +1131,11 @@ def project_runs(project: str, request: Request = None):
                               or {}).get("started_at")
             except Exception:
                 pass
+            stored_offline = store.get(internal, "meta", "offline")
+            mode = ("offline" if stored_offline else "live") if stored_offline is not None else None
             out.append({"api_run_id": internal, "run_id": internal,
-                        "status": "finished", "created_at": created_at})
+                        "status": "finished", "created_at": created_at,
+                        "mode": mode})
             continue
         seen.add(aid)
         out.append(_run_entry(aid, internal, jobs[aid]))

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   api, ApiError, type DemoPreflight, type DemoScenario, type RunRef,
 } from "../api/client";
@@ -250,8 +250,16 @@ export default function DemoMode() {
   const injectSelected = selected === "inject";
 
   return (
-    <section>
-      <h1>Guided demo</h1>
+    <section className="demo-page">
+      <div className="demo-page-heading">
+        <div>
+          <h1>Guided demo</h1>
+          <p className="page-subtitle">Provision an isolated synthetic project and follow the actual audit workflow.</p>
+        </div>
+        <Link to="/presentation" className="btn btn-secondary btn-md">
+          <span aria-hidden>▶</span> Presenter mode
+        </Link>
+      </div>
       <div className="card">
         <p className="hint">
           Demonstration projects contain <strong>synthetic data only</strong>.

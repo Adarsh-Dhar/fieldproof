@@ -24,6 +24,7 @@ const TOP_LABELS: Record<string, string> = {
   "/settings": "Settings",
   "/new": "New project",
   "/demo": "Guided demo",
+  "/presentation": "Judge walkthrough",
 };
 
 export default function Breadcrumbs() {
