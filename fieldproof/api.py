@@ -1715,6 +1715,12 @@ def update_action_status(run_id: str, finding_id: str,
         "timestamp": now,
         "event_id": event["event_id"],
     })
+    observability.emit(
+        run, "human_remediation_progress", actor_type="human",
+        actor=actor["reviewer"], status=body.status,
+        details={"finding_id": finding_id, "actor_id": actor["actor_id"],
+                 "actor_role": actor["actor_role"],
+                 "evidence_ids": list(body.evidence_ids)})
     return {"event": event}
 
 
@@ -2397,6 +2403,12 @@ def submit_finding_review(run_id: str, body: FindingReviewIn,
             "timestamp": now,
             "run_id": run,
         })
+    observability.emit(
+        run, "human_finding_decision", actor_type="human",
+        actor=actor["reviewer"], status=decision,
+        details={"finding_id": body.finding_id, "decision": decision,
+                 "actor_id": actor["actor_id"], "actor_role": actor["actor_role"],
+                 "evidence_ids": list(body.evidence_ids)})
     return {"event": event}
 
 
@@ -2447,6 +2459,12 @@ def create_evidence_request(run_id: str, body: EvidenceRequestIn,
         "evidence_manifest_sha256": _manifest_sha(run),
     }
     store.put(run, "evidence_request_event", event["event_id"], event)
+    observability.emit(
+        run, "human_evidence_requested", actor_type="human",
+        actor=actor["reviewer"], status="open",
+        details={"request_id": req_id, "finding_id": body.finding_id,
+                 "request_type": body.request_type,
+                 "actor_id": actor["actor_id"]})
     return {"request": {**rec, "events": [event]}}
 
 
@@ -2503,4 +2521,12 @@ def fulfill_evidence_request(run_id: str, request_id: str,
         "timestamp": now,
     }
     store.put(run, "evidence_request_event", event["event_id"], event)
+    observability.emit(
+        run, "human_evidence_request_fulfilled", actor_type="human",
+        actor=actor["reviewer"], status="fulfilled",
+        details={"request_id": request_id,
+                 "finding_id": req.get("finding_id"),
+                 "submission_run_id": sub,
+                 "evidence_ids": list(body.evidence_ids),
+                 "actor_id": actor["actor_id"]})
     return {"request": req}

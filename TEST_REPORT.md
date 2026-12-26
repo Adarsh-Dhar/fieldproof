@@ -1259,3 +1259,58 @@ userEvent timeouts) and passed on isolated and full-suite re-runs.
   now safe for low-quota keys).
 - Ecologist sign-off on `rules.yaml` — `verification_status` remains
   `pending_ecologist_review` by design.
+
+## 17. Agent Execution Observatory — verification (2026-12-26)
+
+Scope: the append-only execution observability stream
+(`fieldproof/observability.py`), its workflow/agent/tool instrumentation,
+the read-only `GET /runs/{run_id}/execution` API, the Observatory UI in
+Audit Execution, and the Review Workbench human-decision events.
+
+### Implementation verified
+
+- All eight agents instrumented (intake, coverage, timing, methodology,
+  integrity, claim_auditor, reviewer, remediation) with per-attempt,
+  retry, success, failure and skipped events.
+- Read-only ADK tools wrapped with duration/success/failure recording.
+- Four deterministic check branches emit `deterministic_check_result`.
+- Claim assessments (`claim_assessed`), adversarial decisions
+  (`review_decision`), remediation plans, human approval request/record,
+  workflow handoffs, and per-rule `guardrail_intervention` events.
+- Human workbench actions emit `human_finding_decision`,
+  `human_evidence_requested`, `human_evidence_request_fulfilled` and
+  `human_remediation_progress`.
+- Every workflow node is guarded so unexpected exceptions close the open
+  stage (`stage_failed`) and the run (`workflow_failed`) — no dangling
+  `stage_started`.
+- Observatory UI: metrics, workflow/stage grid, handoffs, agents, tools,
+  chronological event timeline, All/Failures/Retries/Incomplete filters,
+  and JSON export.
+
+### Verification on this machine (2026-12-26)
+
+| Check | Command | Result |
+|---|---|---|
+| Python compile | `.venv/bin/python -m compileall -q fieldproof tests scripts` | clean |
+| Backend suite (local) | `.venv/bin/python -m pytest tests -q` | **361 passed**, 0 failed (~54s) |
+| Backend suite (Docker) | `docker compose exec backend python -m pytest tests/test_execution_api.py tests/test_fieldproof.py -q` | **22 passed** |
+| Frontend suite | `npm test -- --run` | **183 passed**, 0 failed (27 files) |
+| Frontend build | `npm run build` (`tsc -b && vite build`) | clean |
+| Offline audit | API `POST /projects/demo_flawed_6d067193/runs?offline=true` (run `fc406933`) | 177 events; 8/8 agents success; 16 handoffs; paused at human approval as designed |
+| Live Gemini audit | API `POST /projects/demo_flawed_3137e3af/runs` (run `6186e958`, internal `f9c98f12`) | 195 events; 4 check agents correctly `skipped`; 2 real retries (`agent_attempt_failed` timeout → `agent_retry` → success); **37/37 tool calls parented to the correct agent operation**; 12 handoffs; `claim_assessed`/`review_decision`/`deterministic_check_result` present; paused at approval |
+
+### Acceptance checklist
+
+- [x] All eight agents appear, including correctly skipped ones
+- [x] Every attempt and retry individually visible
+- [x] All registered agent tool calls appear (live run: 37 calls)
+- [x] Tools link to the correct parent agent in a live audit (37/37)
+- [x] Deterministic checks appear with their results
+- [x] Guardrail interventions identify rule and verdict change (unit-tested)
+- [x] Adversarial decisions and claim revisions appear
+- [x] Human finding decisions, evidence requests/fulfilment and remediation progress appear (unit-tested end-to-end through the API)
+- [x] Every handoff visible
+- [x] Unexpected failures recorded (`stage_failed`/`workflow_failed`, unit-tested)
+- [x] Failure/retry/incomplete filters work (frontend-tested)
+- [x] JSON export preserves execution history (`GET /runs/{id}/execution` + UI export)
+- [x] Backend tests, frontend tests and production build pass

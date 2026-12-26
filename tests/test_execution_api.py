@@ -94,6 +94,7 @@ def test_execution_limit_is_validated(client):
 def store_sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "PROJECTS", tmp_path / "projects")
     monkeypatch.setattr(config, "OUTPUT", tmp_path / "runs")
+    monkeypatch.setattr(api, "API_KEY", "")
     config.PROJECTS.mkdir(parents=True, exist_ok=True)
 
 
@@ -193,3 +194,60 @@ def test_active_agent_operation_links_tools_to_running_agent(store_sandbox):
     assert observability.active_agent_operation(run, "claim_auditor") is None
     assert observability.active_agent_operation(run, "unknown") is None
     assert observability.active_agent_operation("", "reviewer") is None
+
+
+def test_human_review_actions_emit_execution_events(store_sandbox):
+    run = "human-run"
+    store.put(run, "meta", "project", {"folder": "demo"})
+    store.put(run, "meta", "evidence_manifest",
+              {"manifest_sha256": "manifest-1"})
+    store.put(run, "finding", "F-1", {
+        "id": "F-1", "node": "timing", "rule": "NBW-WALK-START",
+        "subject": "SV-1", "severity": "high", "status": "failed",
+        "message": "issue", "evidence": []})
+    store.put(run, "action", "F-1", {
+        "finding_id": "F-1", "type": "additional_survey",
+        "priority": "high", "description": "Run a follow-up survey.",
+        "closing_test": "timing check passes", "status": "proposed"})
+    store.put(run, "evidence", "EV-1", {"kind": "evidence"})
+    store.put("human-run-next", "meta", "project", {"folder": "demo"})
+    store.put("human-run-next", "evidence", "EV-9", {"kind": "evidence"})
+
+    client = TestClient(api.app)
+    reviewer = {"reviewer": "Sam Ecologist"}
+
+    r = client.post(f"/runs/{run}/finding-reviews", json={
+        "finding_id": "F-1", "decision": "confirm",
+        "rationale": "checked against the survey records",
+        "acknowledge": True, **reviewer})
+    assert r.status_code == 200, r.text
+
+    r = client.post(f"/runs/{run}/evidence-requests", json={
+        "finding_id": "F-1", "request_type": "supply_documentation",
+        "description": "Please supply the calibration certificate.",
+        **reviewer})
+    assert r.status_code == 200, r.text
+    req_id = r.json()["request"]["id"]
+
+    r = client.post(f"/runs/{run}/evidence-requests/{req_id}/fulfill", json={
+        "submission_run_id": "human-run-next", "evidence_ids": ["EV-9"],
+        "note": "certificate uploaded with re-audit", **reviewer})
+    assert r.status_code == 200, r.text
+
+    r = client.post(f"/runs/{run}/actions/F-1/status", json={
+        "status": "in_progress",
+        "note": "Site team fitted the replacement detector bracket.",
+        "acknowledge": True, **reviewer})
+    assert r.status_code == 200, r.text
+
+    body = client.get(f"/runs/{run}/execution").json()
+    events = {e["event_type"]: e for e in body["events"]
+              if e["actor_type"] == "human"}
+    assert {"human_finding_decision", "human_evidence_requested",
+            "human_evidence_request_fulfilled",
+            "human_remediation_progress"} <= set(events)
+    assert events["human_finding_decision"]["status"] == "confirm"
+    assert events["human_finding_decision"]["details"]["finding_id"] == "F-1"
+    assert events["human_evidence_requested"]["details"]["request_id"] == req_id
+    assert events["human_evidence_request_fulfilled"]["status"] == "fulfilled"
+    assert events["human_remediation_progress"]["status"] == "in_progress"

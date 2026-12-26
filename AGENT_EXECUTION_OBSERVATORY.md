@@ -39,7 +39,15 @@ Tool events include `tool_started`, `tool_completed` and `tool_failed`.
 Decision events include `claim_extraction_result`,
 `deterministic_check_result`, `claim_assessed`, `review_decision`,
 `remediation_plan_saved`, `guardrail_intervention`,
-`human_approval_requested` and `human_approval_recorded`.
+`human_approval_requested`, `human_approval_recorded`,
+`human_finding_decision`, `human_evidence_requested`,
+`human_evidence_request_fulfilled` and `human_remediation_progress`.
+
+The `human_*` events are emitted by the Review Workbench API endpoints, so
+individual reviewer actions — confirming/disputing/marking findings not
+applicable, requesting and fulfilling evidence, and recording remediation
+progress — appear in the same append-only execution history as the agents
+that produced the findings.
 
 `guardrail_intervention` records each deterministic rule that overrides a
 model-proposed verdict, including the rule name, the proposed verdict and the

@@ -25,6 +25,7 @@ SAFE_DETAIL_KEYS = {
     "invocation_id", "function_call_id", "agent_name", "actor_id", "actor_role", "tool_count",
     "claim_count", "page_count", "duration_ms", "files_count",
     "proposed_verdict", "guardrail_rule",
+    "finding_id", "request_id", "decision", "request_type", "submission_run_id",
 }
 
 
