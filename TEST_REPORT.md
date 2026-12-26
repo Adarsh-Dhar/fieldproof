@@ -1404,3 +1404,42 @@ Additional reliability hardening in the final patch:
 - Malformed structured output remains recorded as an agent failure but does
   not inflate the provider circuit-breaker's provider-health failure counter
   or open the circuit; covered by a dedicated regression assertion.
+
+## Reproducible Evaluation and Benchmark Harness — implementation added (verification pending in full application environment)
+
+Added `evaluation/harness.py`, `evaluation/invariants.yaml`, the `evaluate.py`
+CLI and `EVALUATION.md`. The default suite covers the eight core synthetic
+scenarios (`clean`, `flawed`, `intake`, `contra`, `absence`, `overclaim`,
+`method`, `inject`); `--scenarios all` additionally includes the corrected
+positive-control fixture.
+
+The harness creates temporary synthetic project folders and a temporary
+SQLite store for each invocation, hashes all evidence inputs, never mutates
+existing user/demo projects, and does not inject human approval. It writes
+machine-readable JSON and a Markdown report containing environment/build
+metadata, fixture hashes, per-run outcomes, explicit software invariants,
+retry/tool/provider metrics and repeated-run verdict consistency.
+
+Expected deterministic-rule precision/recall is calculated only for fixtures
+with explicit `expected_rules` labels. The advanced fixtures without labelled
+rule ground truth are not assigned invented precision/recall. The old
+single-agent heuristic agreement metric was removed because it is not ground
+truth. Offline mode is explicitly labelled as scripted plumbing evaluation;
+no ecological scientific-accuracy claim is made.
+
+### Patch-preparation verification
+
+- `python -m py_compile evaluation/harness.py evaluate.py tests/test_evaluation_harness.py`: passed.
+- Standalone harness tests, run without the application's global
+  `tests/conftest.py`: **16 passed**. This covered invariant scoring, citation
+  validity, supported-claim evidence, absolute-absence constraints,
+  deterministic check accounting, expected-rule metrics, clean positive
+  control, prompt-injection human gate, input hashing, all nine fixture
+  generators, verdict consistency, CLI arguments, report limitations and
+  temporary workspace isolation.
+- `python evaluate.py --help`: checked separately.
+- Full application pytest collection and actual ADK audit executions were not
+  run in this patch-preparation environment because the pinned `google.adk`
+  dependency is not installed. The full eight-scenario offline and live suites
+  must be run in the local fully provisioned application environment before
+  accepting Workstream 4.

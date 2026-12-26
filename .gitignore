@@ -27,3 +27,6 @@ demo/projects/inject/
 frontend/node_modules/
 frontend/dist/
 frontend/tsconfig.tsbuildinfo
+
+# Reproducible evaluation artefacts (keep source invariants tracked)
+evaluation/results/

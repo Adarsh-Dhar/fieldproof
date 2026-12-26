@@ -38,6 +38,10 @@ COPY fieldproof ./fieldproof
 COPY demo ./demo
 # Operator scripts (manage_user.py account admin, etc.).
 COPY scripts ./scripts
+# Reproducible synthetic evaluation harness; reports are written under the
+# configured FIELDPROOF_OUTPUT volume, never into the packaged demo fixtures.
+COPY evaluation ./evaluation
+COPY evaluate.py ./evaluate.py
 
 # Persistent state (projects, evidence, SQLite stores) lives on the volume.
 RUN mkdir -p /data/projects /data/runs

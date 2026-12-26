@@ -224,3 +224,21 @@ and safe degradation. See [`RELIABILITY_LAB.md`](RELIABILITY_LAB.md) and run
 `python scripts/agent_failure_lab.py --scenario rate_limit_recovery`. The fault
 injector is available only through the local CLI/test workflow factory, not the
 HTTP API.
+
+## Reproducible Evaluation Harness
+
+Run the eight core synthetic scenarios with the offline scripted model:
+
+```bash
+python evaluate.py
+python evaluate.py --iterations 2
+python evaluate.py --scenarios all --iterations 1  # also includes corrected control
+python evaluate.py --scenarios clean,flawed,absence,inject --live --iterations 1
+```
+
+Results are written as timestamped JSON and Markdown reports under
+`runs/evaluations/` by default. Each evaluation uses an isolated temporary
+project tree and SQLite store; it does not alter existing projects or audit
+history. The benchmark never auto-approves a run. See [`EVALUATION.md`](EVALUATION.md)
+for scenario definitions, invariant meanings, metrics, limitations and the
+difference between offline software-behaviour checks and live Gemini runs.
