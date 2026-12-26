@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  api, currentReviewerName, getCurrentUser,
+  api, currentReviewerName, isSessionUser,
   type Finding, type FindingDiff, type ReviewDecision,
   type ReviewWorkbenchData,
 } from "../api/client";
@@ -15,6 +15,7 @@ import {
 import EvidenceReference from "../components/EvidenceReference";
 import StatusBadge from "../components/StatusBadge";
 import EvidenceRequestForm from "../components/review/EvidenceRequestForm";
+import ReviewerIdentity from "../components/review/ReviewerIdentity";
 import EvidenceRequestList from "../components/review/EvidenceRequestList";
 import RemediationProgressForm from "../components/review/RemediationProgressForm";
 import PageHeader from "../components/ui/PageHeader";
@@ -48,7 +49,7 @@ export default function ReviewWorkbench() {
   const [stateFilter, setStateFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [evidenceText, setEvidenceText] = useState("");
-  const sessionUser = getCurrentUser()?.is_user === true;
+  const sessionUser = isSessionUser();
   const [form, setForm] = useState<ReviewFormState>({
     ...emptyReviewForm(), reviewer: currentReviewerName() });
   const [msg, setMsg] = useState("");
@@ -137,14 +138,21 @@ export default function ReviewWorkbench() {
   async function submitReview(e: React.FormEvent) {
     e.preventDefault();
     setFormErr(""); setMsg("");
-    const payload = {
+    const payload: Parameters<typeof api.submitFindingReview>[1] = {
       ...form,
       finding_id: selectedId,
       decision: form.decision as ReviewDecision,
       evidence_ids: [...form.evidence_ids, ...parseList(evidenceText)],
     };
+    // Authenticated sessions: the server derives reviewer identity and
+    // role from the token — never send self-declared overrides.
+    if (sessionUser) {
+      delete payload.reviewer;
+      delete payload.declared_role;
+    }
     const check = canSubmitReview(
-      { ...payload, decision: payload.decision },
+      { ...form, decision: payload.decision,
+        evidence_ids: payload.evidence_ids ?? [] },
       { resolveEligible: selResolveOk, findingId: selectedId,
         sessionUser });
     if (!check.ok) { setFormErr(check.errors.join(" ")); return; }
@@ -173,10 +181,10 @@ export default function ReviewWorkbench() {
     <section>
       <PageHeader title="Ecologist review workbench" />
       <p className="hint">
-        Human finding review and evidence requests. Reviewer roles are
-        self-declared — FieldProof does not verify professional ecological
-        qualifications. Finding-level decisions never approve the audit
-        itself.
+        Human finding review and evidence requests. Decisions are recorded
+        against your authenticated FieldProof account and its verified
+        professional credentials — self-declared roles are not accepted.
+        Finding-level decisions never approve the audit itself.
       </p>
       <Selectors />
       {!runId && <p>Select an audit run.</p>}
@@ -368,6 +376,7 @@ export default function ReviewWorkbench() {
                     evidence reference from this run.
                   </p>
                 )}
+                {sessionUser && <ReviewerIdentity />}
                 <form onSubmit={submitReview} className="review-form">
                   <div className="row">
                     <label>Decision
@@ -383,22 +392,22 @@ export default function ReviewWorkbench() {
                         </option>
                       </select>
                     </label>
-                    <label>Reviewer name
-                      <input value={form.reviewer}
-                        placeholder={sessionUser
-                          ? "your signed-in account" : "required"}
-                        onChange={(e) => setForm({ ...form,
-                          reviewer: e.target.value })} />
-                      {sessionUser &&
-                        <span className="hint">Recorded from your
-                          authenticated session.</span>}
-                    </label>
-                    <label>Self-declared role
-                      <input value={form.declared_role}
-                        placeholder="e.g. ecologist (not verified)"
-                        onChange={(e) => setForm({ ...form,
-                          declared_role: e.target.value })} />
-                    </label>
+                    {!sessionUser && (
+                      <>
+                        <label>Reviewer name
+                          <input value={form.reviewer}
+                            placeholder="required for service/dev sessions"
+                            onChange={(e) => setForm({ ...form,
+                              reviewer: e.target.value })} />
+                        </label>
+                        <label>Self-declared role
+                          <input value={form.declared_role}
+                            placeholder="e.g. ecologist (not verified)"
+                            onChange={(e) => setForm({ ...form,
+                              declared_role: e.target.value })} />
+                        </label>
+                      </>
+                    )}
                   </div>
                   <label>Rationale
                     <textarea rows={3} value={form.rationale}

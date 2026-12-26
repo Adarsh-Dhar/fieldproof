@@ -58,7 +58,7 @@ from pydantic import BaseModel, Field, field_validator
 from starlette.background import BackgroundTask
 from starlette.responses import JSONResponse
 
-from . import cli, config, store
+from . import cli, config, geo_privacy, store
 from .auth import authentication as authn
 from .auth import credentials as auth_credentials
 from .auth import sessions as auth_sessions
@@ -471,9 +471,10 @@ def _auth(request: Request,
         api_key=API_KEY)
 
 
-# Apply auth to every route when FIELDPROOF_API_KEY is configured.
-if API_KEY:
-    app.router.dependencies.append(Depends(_auth))
+# Apply auth to every route. resolve_identity returns the development
+# anonymous identity when no API key is configured, so local development
+# keeps working while production (API key set) enforces credentials.
+app.router.dependencies.append(Depends(_auth))
 
 
 def _identity(request: Request | None) -> dict:
@@ -487,10 +488,36 @@ def _identity(request: Request | None) -> dict:
     ident = getattr(getattr(request, "state", None), "identity", None)
     if ident:
         return ident
-    return {"user_id": "anonymous", "full_name": "", "email": "",
-            "role": "developer", "status": "active",
-            "credentials_status": "unverified", "is_user": False,
-            "permissions": set()}
+    # No identity resolved (auth dependency absent or direct calls in
+    # development/tests): the anonymous developer identity, which only
+    # exists when no API key is configured.
+    return dict(authn.ANONYMOUS_IDENTITY)
+
+
+def _require(request: Request | None, permission: str) -> dict:
+    """Enforce an RBAC permission on the caller; return their identity."""
+    ident = _identity(request)
+    authn.require_permission(ident, permission)
+    return ident
+
+
+def _precise_allowed(request: Request | None) -> bool:
+    """True when the caller may see precise ecological locations."""
+    return geo_privacy.identity_allows_precise(_identity(request))
+
+
+def _audit_sensitive_access(run: str, action: str, request: Request,
+                            **extra) -> None:
+    """Append an access/export audit record for sensitive data events."""
+    ident = _identity(request)
+    try:
+        store.put(run, "access_event", uuid.uuid4().hex, {
+            "event": action, "at": _utcnow_iso(),
+            "actor_id": ident.get("user_id"),
+            "actor_role": ident.get("role"),
+            "is_user": bool(ident.get("is_user")), **extra})
+    except Exception:
+        pass
 
 
 def _actor_fields(request: Request, body_reviewer: str = "",
@@ -642,6 +669,7 @@ def _snapshot(run: str) -> dict:
         "findings": len(store.all_(run, "finding")),
         "verdicts": {c: v["verdict"] for c, v in store.all_(run, "verdict").items()},
         "approval": store.get(run, "meta", "approval") or {"decision": "pending"},
+        "agent_errors": store.all_(run, "agent_error"),
         "offline": bool(store.get(run, "meta", "offline")),
         "runtime": store.get(run, "meta", "runtime") or {},
         "evidence_manifest": store.get(run, "meta", "evidence_manifest") or {},
@@ -649,7 +677,8 @@ def _snapshot(run: str) -> dict:
 
 
 @app.post("/projects")
-def create_project(p: ProjectIn):
+def create_project(p: ProjectIn, request: Request = None):
+    _require(request, "projects.manage")
     name = "".join(ch for ch in p.name if ch.isalnum() or ch in "-_").strip("-_")
     if not name:
         raise HTTPException(400, "project name must contain letters or digits")
@@ -745,7 +774,9 @@ def _validate_upload(name: str, data: bytes, mode: str = "evidence") -> None:
 
 @app.post("/projects/{project}/files")
 async def upload_file(project: str, file: UploadFile = File(...),
-                      upload_mode: str = Form("evidence")):
+                      upload_mode: str = Form("evidence"),
+                      request: Request = None):
+    _require(request, "projects.manage")
     if upload_mode not in UPLOAD_MODES:
         _reject(400, "INVALID_UPLOAD_MODE",
                 "Upload mode must be 'evidence' or 'photos'.")
@@ -804,7 +835,9 @@ class DeleteFileIn(BaseModel):
 
 
 @app.delete("/projects/{project}/files")
-def delete_project_file(project: str, body: DeleteFileIn):
+def delete_project_file(project: str, body: DeleteFileIn,
+                        request: Request = None):
+    _require(request, "projects.manage")
     """Remove a mistakenly uploaded evidence file.
 
     Requires explicit confirmation and appends an audit record so the
@@ -838,30 +871,34 @@ def delete_project_file(project: str, body: DeleteFileIn):
 
 
 @app.get("/projects")
-def list_projects():
+def list_projects(request: Request = None):
+    _require(request, "projects.read")
     if not config.PROJECTS.is_dir():
         return []
     return sorted(p.name for p in config.PROJECTS.iterdir() if p.is_dir())
 
 
 @app.get("/dashboard")
-def get_dashboard():
+def get_dashboard(request: Request = None):
     """Read-only audit overview: project health, findings and recent runs.
 
     Aggregates stored records only — never starts audits, never calls the
     model and never mutates comparison state.
     """
+    _require(request, "audits.read")
     from .dashboard import build_dashboard
     return build_dashboard()
 
 
 @app.get("/reports")
-def list_reports(page: int = 1, page_size: int = 25):
+def list_reports(request: Request = None, page: int = 1,
+                 page_size: int = 25):
     """Paginated audit-report archive across all projects.
 
     Read-only aggregation of stored run records — powers the global
     Reports page. `page` is 1-based; `page_size` is clamped to 1–100.
     """
+    _require(request, "reports.read")
     from .dashboard import build_reports
     return build_reports(page=page, page_size=page_size)
 
@@ -891,9 +928,10 @@ def demo_preflight():
 
 
 @app.post("/demo/projects/{project}/reset")
-def reset_demo_project(project: str):
+def reset_demo_project(project: str, request: Request = None):
     """Delete a synthetic demo project. Refuses anything not marked as a
     server-provisioned synthetic demo."""
+    _require(request, "projects.manage")
     _project_dir_or_404(project)
     from demo import provision
     try:
@@ -903,8 +941,9 @@ def reset_demo_project(project: str):
 
 
 @app.post("/demo/projects")
-def create_demo_project(body: DemoProjectIn):
+def create_demo_project(body: DemoProjectIn, request: Request = None):
     """Provision a synthetic demo project. Creates files only — no audit."""
+    _require(request, "projects.manage")
     from demo import provision
     try:
         return provision.provision_demo_project(body.scenario)
@@ -913,7 +952,7 @@ def create_demo_project(body: DemoProjectIn):
 
 
 @app.post("/demo/projects/{project}/correct")
-def correct_demo_project(project: str):
+def correct_demo_project(project: str, request: Request = None):
     """Apply the corrected evidence pack to a flawed synthetic demo.
 
     Restricted to projects carrying the server-managed demo markers and
@@ -921,6 +960,7 @@ def correct_demo_project(project: str):
     rejected. Replaces only the generated evidence files — project.json
     and unrelated uploads are untouched.
     """
+    _require(request, "projects.manage")
     _project_dir_or_404(project)
     from demo import provision
     try:
@@ -930,7 +970,8 @@ def correct_demo_project(project: str):
 
 
 @app.get("/projects/{project}")
-def project_meta(project: str):
+def project_meta(project: str, request: Request = None):
+    _require(request, "projects.read")
     d = _project_dir_or_404(project)
     meta_path = d / "project.json"
     if not meta_path.is_file():
@@ -939,20 +980,22 @@ def project_meta(project: str):
 
 
 @app.get("/projects/{project}/readiness")
-def project_readiness(project: str):
+def project_readiness(project: str, request: Request = None):
     """Pre-audit evidence readiness: read-only inspection, no audit run."""
+    _require(request, "projects.read")
     _project_dir_or_404(project)
     return inspect_project(project)
 
 
 @app.put("/projects/{project}")
-def update_project(project: str, p: ProjectIn):
+def update_project(project: str, p: ProjectIn, request: Request = None):
     """Update project metadata (project.json).
 
     The folder name is immutable — `name` here is the display name stored
     inside project.json. Validation matches project creation, and an audit
     record is appended so metadata changes are traceable.
     """
+    _require(request, "projects.manage")
     d = _project_dir_or_404(project)
     meta_path = d / "project.json"
     if not meta_path.is_file():
@@ -989,8 +1032,9 @@ def update_project(project: str, p: ProjectIn):
 
 
 @app.get("/projects/{project}/files")
-def project_files(project: str):
+def project_files(project: str, request: Request = None):
     """File inventory for a project folder (path, bytes, sha256, type)."""
+    _require(request, "evidence.read")
     d = _project_dir_or_404(project)
     out = []
     for p in sorted(d.rglob("*")):
@@ -1035,7 +1079,7 @@ def _run_entry(api_id: str, internal: str | None, rec: dict | None) -> dict:
 
 
 @app.get("/projects/{project}/runs")
-def project_runs(project: str):
+def project_runs(project: str, request: Request = None):
     """Audit runs for a project, oldest first.
 
     Returns API-addressable run references — never bare internal ADK run
@@ -1044,6 +1088,7 @@ def project_runs(project: str):
     id is echoed as api_run_id so read-only endpoints keep working, but
     they cannot be monitored live or approved.
     """
+    _require(request, "audits.read")
     _project_dir_or_404(project)
     internals = store.runs_for_project(project)
     jobs = store.jobs_for_project(project)
@@ -1352,6 +1397,7 @@ def start_run(project: str, offline: bool = False,
               acknowledged_manifest_sha256: str | None = None,
               request: Request = None,
               idempotency_key: str | None = Header(default=None)):
+    _require(request, "audits.run")
     _project_dir_or_404(project)
     if idempotency_key:
         prior = store.get(f"idem:{project}", "idempotency", idempotency_key)
@@ -1382,7 +1428,8 @@ def start_run(project: str, offline: bool = False,
 
 
 @app.get("/runs/{run_id}")
-def run_status(run_id: str):
+def run_status(run_id: str, request: Request = None):
+    _require(request, "audits.read")
     job = _JOBS.get(run_id)
     if job:
         internal = job.get("internal")
@@ -1420,27 +1467,37 @@ def run_status(run_id: str):
 
 
 @app.get("/runs/{run_id}/map")
-def run_map(run_id: str):
+def run_map(run_id: str, request: Request = None):
     """Run-scoped geographic evidence for the Evidence Map page.
 
     Read-only: assembles the ingested snapshot (meta.geo, observations,
     findings) into GeoJSON FeatureCollections. Never reads live project
     files, so historical runs keep showing the evidence they assessed.
     """
+    _require(request, "audits.read")
+    run = _resolve(run_id)
+    precise = _precise_allowed(request)
+    if precise:
+        _audit_sensitive_access(run, "precise_map_access", request)
     from . import mapdata
-    return mapdata.map_payload(_resolve(run_id))
+    return mapdata.map_payload(run, precise_locations=precise)
 
 
 @app.get("/runs/{run_id}/trace")
-def run_trace(run_id: str):
+def run_trace(run_id: str, request: Request = None):
     """Evidence traceability graph for the run snapshot.
 
     Nodes are every citable artefact (files, pages, records, geo layers and
     features, claims, findings, challenges, reviews, actions); links are the
     citations between them. Read-only.
     """
+    _require(request, "audits.read")
+    run = _resolve(run_id)
+    precise = _precise_allowed(request)
+    if precise:
+        _audit_sensitive_access(run, "precise_trace_access", request)
     from . import trace
-    return trace.build_trace(_resolve(run_id))
+    return trace.build_trace(run, precise_locations=precise)
 
 
 def _enrich_finding(f: dict) -> dict:
@@ -1459,14 +1516,49 @@ def glossary():
     return {"terms": glossary_mod.as_list()}
 
 
+@app.get("/methodology")
+def methodology(request: Request = None):
+    """Assessment scope, rulebook verification status and limitations.
+
+    Shown persistently in the UI and mirrored in exported reports so the
+    product is never positioned as a certified ecological assessment.
+    """
+    _require(request, "audits.read")
+    from . import checks
+    rb = checks.rulebook()
+    meta = rb.get("meta", {}) if isinstance(rb, dict) else {}
+    guidance = meta.get("guidance", {}) or {}
+    return {
+        "name": meta.get("name", "FieldProof rulebook"),
+        "jurisdiction": meta.get("jurisdiction", ""),
+        "survey_type": meta.get("survey_type", ""),
+        "product_role": meta.get("product_role", "evidence_audit"),
+        "verification_status": meta.get(
+            "verification_status", "unverified"),
+        "guidance": {
+            "organization": guidance.get("organization", ""),
+            "document": guidance.get("document", ""),
+            "edition": guidance.get("edition", ""),
+            "amendment_date": guidance.get("amendment_date", ""),
+        },
+        "limitation": (
+            "FieldProof provides evidence auditing and decision support. "
+            "Its rulebook has not yet received documented professional "
+            "ecologist sign-off and the system does not issue regulatory "
+            "certification."),
+    }
+
+
 @app.get("/runs/{run_id}/findings")
-def run_findings(run_id: str):
+def run_findings(run_id: str, request: Request = None):
+    _require(request, "audits.read")
     return [_enrich_finding(f)
             for f in store.all_(_resolve(run_id), "finding").values()]
 
 
 @app.get("/runs/{run_id}/claims")
-def run_claims(run_id: str):
+def run_claims(run_id: str, request: Request = None):
+    _require(request, "audits.read")
     run = _resolve(run_id)
     verdicts = store.all_(run, "verdict")
     return [{"claim": c, "verdict": verdicts.get(cid, {})}
@@ -1474,7 +1566,7 @@ def run_claims(run_id: str):
 
 
 @app.get("/runs/{run_id}/actions")
-def run_actions(run_id: str):
+def run_actions(run_id: str, request: Request = None):
     """Remediation actions plus the latest HUMAN progress record.
 
     `status` remains the AI proposal (always 'proposed' for generated
@@ -1482,6 +1574,7 @@ def run_actions(run_id: str):
     (proposed / in_progress / awaiting_reaudit). Only a re-audit
     comparison can resolve a finding — there is no manual 'verified'.
     """
+    _require(request, "audits.read")
     run = _resolve(run_id)
     actions = store.all_(run, "action")
     tracking = store.all_(run, "action_status_latest")
@@ -1568,7 +1661,8 @@ def update_action_status(run_id: str, finding_id: str,
 
 
 @app.get("/runs/{run_id}/challenges")
-def run_challenges(run_id: str):
+def run_challenges(run_id: str, request: Request = None):
+    _require(request, "audits.read")
     run = _resolve(run_id)
     return {"challenges": list(store.all_(run, "challenge").values()),
             "reviews": list(store.all_(run, "review").values()),
@@ -1576,11 +1670,15 @@ def run_challenges(run_id: str):
 
 
 @app.get("/runs/{run_id}/evidence/{evidence_id}")
-def run_evidence(run_id: str, evidence_id: str):
+def run_evidence(run_id: str, evidence_id: str, request: Request = None):
     """Retrieve a single evidence record for the frontend evidence viewer."""
-    doc = store.lookup(_resolve(run_id), evidence_id)
+    _require(request, "evidence.read")
+    run = _resolve(run_id)
+    doc = store.lookup(run, evidence_id)
     if doc is None:
         raise HTTPException(404, f"evidence {evidence_id!r} not found")
+    if not _precise_allowed(request):
+        doc = geo_privacy.redact(doc)
     return doc
 
 
@@ -1650,6 +1748,21 @@ def run_source_file(run_id: str, file_path: str, request: Request,
                  f"for {rel_posix!r}")
 
     suffix = target.suffix.lower()
+    # Coordinate-bearing source files (observation CSVs, GeoJSON exports,
+    # coordinate tables) require evidence.precise_locations in addition to
+    # evidence.read — a read-only auditor must not pull raw coordinates
+    # out of the snapshot.
+    has_coords = geo_privacy.file_may_contain_coordinates(target, suffix)
+    if has_coords:
+        if not _precise_allowed(request):
+            _audit_sensitive_access(run, "coordinate_source_denied",
+                                    request, file=rel_posix)
+            raise HTTPException(
+                403, "this evidence file contains precise ecological "
+                     "coordinates; your role does not permit access to "
+                     "precise observation locations")
+        _audit_sensitive_access(run, "coordinate_source_access",
+                                request, file=rel_posix)
     headers = {
         "X-FieldProof-Run-Id": run,
         "X-FieldProof-File": rel_posix,
@@ -1707,6 +1820,15 @@ def submit_approval(run_id: str, body: ApprovalIn,
     decision = body.decision.strip().lower()
     if decision not in ("approve", "reject"):
         raise HTTPException(400, "decision must be 'approve' or 'reject'")
+    if not body.acknowledge:
+        raise HTTPException(
+            400, "approval acknowledgement is required — confirm you "
+                 "have reviewed the evidence and understand this is an "
+                 "evidence review, not a scientific certification")
+    # Final approval requires the audits.approve permission plus verified
+    # professional credentials for authenticated users; the shared service
+    # key can never approve an audit.
+    _require(request, "audits.approve")
     # Approver identity comes from the authenticated session when present;
     # client-supplied names are only a fallback for service/dev callers.
     actor = _actor_fields(request, body.reviewer)
@@ -1770,6 +1892,7 @@ def submit_approval(run_id: str, body: ApprovalIn,
 def reaudit(run_id: str, offline: bool = False,
             acknowledged_manifest_sha256: str | None = None,
             request: Request = None):
+    _require(request, "audits.run")
     job = _JOBS.get(run_id)
     if job:
         project = job["project"]
@@ -1789,7 +1912,7 @@ def reaudit(run_id: str, offline: bool = False,
 
 
 @app.get("/runs/{run_id}/compare")
-def run_compare(run_id: str):
+def run_compare(run_id: str, request: Request = None):
     """Re-audit comparison: this run vs the previous decided run.
 
     Returns report.compare() output — resolved / still-open / new /
@@ -1798,6 +1921,7 @@ def run_compare(run_id: str):
     compare() may persist 'close_test' records (its designed audit trail);
     it is otherwise read-only and creates no jobs.
     """
+    _require(request, "audits.read")
     run = _resolve(run_id)
     project = (store.get(run, "meta", "project") or {}).get("folder") or ""
     from . import report as report_mod
@@ -1822,7 +1946,8 @@ def _resolve_report_run_id(run_id: str) -> str:
 
 
 @app.get("/runs/{run_id}/report", response_class=PlainTextResponse)
-def run_report(run_id: str):
+def run_report(run_id: str, request: Request = None):
+    _require(request, "reports.read")
     run = _resolve_report_run_id(run_id)
     from . import report as report_mod
     path = report_mod.build(run)
@@ -1830,14 +1955,24 @@ def run_report(run_id: str):
 
 
 @app.get("/runs/{run_id}/report.pdf")
-def run_report_pdf(run_id: str,
+def run_report_pdf(run_id: str, request: Request = None,
                    include_precise_observation_locations: bool = False):
     """Download the professional PDF audit report for a run.
 
     Generated from the run's stored snapshot only — it never starts an
     audit, never calls the model and mutates no findings or evidence.
     """
+    _require(request, "reports.export")
+    if include_precise_observation_locations and \
+            not _precise_allowed(request):
+        raise HTTPException(
+            403, "including precise observation locations requires the "
+                 "evidence.precise_locations permission (verified "
+                 "credentials for ecologist reviewers)")
     run = _resolve_report_run_id(run_id)
+    _audit_sensitive_access(
+        run, "report_pdf_export", request,
+        precise_observations=bool(include_precise_observation_locations))
     from . import pdf_report
     path = pdf_report.build_pdf(
         run, include_precise_observation_locations=include_precise_observation_locations)
@@ -1846,7 +1981,7 @@ def run_report_pdf(run_id: str,
 
 
 @app.get("/runs/{run_id}/evidence.zip")
-def run_evidence_zip(run_id: str):
+def run_evidence_zip(run_id: str, request: Request = None):
     """Download the immutable evidence snapshot captured at ingestion.
 
     The archive contains the original project files exactly as they were
@@ -1854,7 +1989,13 @@ def run_evidence_zip(run_id: str):
     included. Every file is re-hashed against the run's evidence manifest
     before packaging; a corrupted or missing snapshot fails closed.
     """
+    _require(request, "evidence.export")
+    # The ZIP ships the original evidence files verbatim — including any
+    # coordinate-bearing sources — so it additionally requires the
+    # precise-locations permission.
+    authn.require_permission(_identity(request), "evidence.precise_locations")
     run = _resolve(run_id)
+    _audit_sensitive_access(run, "evidence_zip_export", request)
     root, expected = _snapshot_root(run)
 
     seen = {}
@@ -1978,8 +2119,9 @@ def _evidence_ok(run: str, prev: str | None, evidence_ids: list[str],
 
 
 @app.get("/runs/{run_id}/review-workbench")
-def review_workbench(run_id: str):
+def review_workbench(run_id: str, request: Request = None):
     """Everything the human review workbench needs for one audit run."""
+    _require(request, "findings.review")
     run = _resolve(run_id)
     project = _project_folder(run)
     findings = {fid: _enrich_finding(f)

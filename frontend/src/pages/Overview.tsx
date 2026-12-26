@@ -13,6 +13,7 @@ import RecentAuditActivity from "../components/dashboard/RecentAuditActivity";
 import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
 import { isEmptyDashboard, metricCards } from "../api/dashboardUtils";
+import MethodologyStatus from "../components/MethodologyStatus";
 
 /** Dashboard metric keys → My Work filter keys. The names differ, so a
  *  raw `?filter=` hand-off would land on "all" instead of the bucket the
@@ -186,6 +187,7 @@ export default function Overview() {
         </div>
       </div>
       {error && <p className="error">{error}</p>}
+      <MethodologyStatus />
       {loading && !data && <p className="hint">Loading dashboard…</p>}
       {data && isEmptyDashboard(data) && !error && (
         <Card>

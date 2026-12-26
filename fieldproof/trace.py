@@ -11,7 +11,7 @@ Read-only: everything comes from the run's stored documents.
 """
 import re
 
-from . import store
+from . import geo_privacy, store
 
 GEO_LAYERS = ("boundary", "habitats", "planned_route", "survey_tracks")
 _LAYER_REF = re.compile(
@@ -34,7 +34,7 @@ def _file_node(path: str, sha: str = "", **fields):
                  sha256=sha, **fields)
 
 
-def build_trace(run: str) -> dict:
+def build_trace(run: str, precise_locations: bool = True) -> dict:
     meta = store.get(run, "meta", "project") or {}
     manifest = store.get(run, "meta", "evidence_manifest") or {}
     files = manifest.get("files") or {}
@@ -115,7 +115,9 @@ def build_trace(run: str) -> dict:
             elif kind == "survey":
                 label_bits.append(rec.get("survey_date") or "")
             add(_node(rid, kind, " ".join(b for b in label_bits if b).strip(),
-                      summary=rec, source_file=rec.get("source_file"),
+                      summary=geo_privacy.redact(rec) if not precise_locations
+            else rec,
+            source_file=rec.get("source_file"),
                       source_row=rec.get("source_row"),
                       file_sha256=rec.get("file_sha256"),
                       hash_verified=hash_ok(rec)))
@@ -147,7 +149,9 @@ def build_trace(run: str) -> dict:
                     or props.get("id") or props.get("type") or "")
             add(_node(f"GEO-{layer}:{i}", "geo_feature",
                       f"{layer}[{i}]" + (f" · {name}" if name else ""),
-                      layer=layer, index=i, properties=props))
+                      layer=layer, index=i,
+                      properties=geo_privacy.redact(props)
+                      if not precise_locations else props))
             link(f"GEO-{layer}:{i}", f"GEO-{layer}", "part_of")
     # non-canonical geo layers (e.g. report_boundary) still get evidence nodes
     for eid, ev in geo_evidence.items():

@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { api, currentReviewerName,
+import { api, currentReviewerName, isSessionUser,
          type EvidenceRequest, type EvidenceRequestType }
   from "../../api/client";
 import { errorMessage } from "../../api/reviewUtils";
+import ReviewerIdentity from "./ReviewerIdentity";
 
 const TYPES: { value: EvidenceRequestType; label: string }[] = [
   { value: "supply_documentation", label: "Supply documentation" },
@@ -19,6 +20,7 @@ export default function EvidenceRequestForm({ runId, findingId,
   findingId: string;
   onCreated: (req: EvidenceRequest) => void;
 }) {
+  const sessionUser = isSessionUser();
   const [form, setForm] = useState({
     request_type: "supply_documentation" as EvidenceRequestType,
     description: "", requested_from: "", due_date: "",
@@ -32,14 +34,15 @@ export default function EvidenceRequestForm({ runId, findingId,
     e.preventDefault();
     setBusy(true); setErr(""); setOk("");
     try {
-      const r = await api.createEvidenceRequest(runId, {
+      const body: Parameters<typeof api.createEvidenceRequest>[1] = {
         finding_id: findingId,
         request_type: form.request_type,
         description: form.description,
         requested_from: form.requested_from,
         due_date: form.due_date || undefined,
-        reviewer: form.reviewer,
-      });
+      };
+      if (!sessionUser) body.reviewer = form.reviewer;
+      const r = await api.createEvidenceRequest(runId, body);
       onCreated(r.request);
       setOk(`Evidence request ${r.request.id.slice(0, 8)} opened.`);
       setForm({ ...form, description: "", requested_from: "",
@@ -53,6 +56,7 @@ export default function EvidenceRequestForm({ runId, findingId,
 
   return (
     <form onSubmit={submit} className="review-form">
+      {sessionUser && <ReviewerIdentity />}
       <div className="row">
         <label>Request type
           <select value={form.request_type}
@@ -78,11 +82,13 @@ export default function EvidenceRequestForm({ runId, findingId,
           onChange={(e) => setForm({ ...form,
             description: e.target.value })} />
       </label>
-      <label>Reviewer name
-        <input value={form.reviewer} placeholder="your signed-in account"
-          onChange={(e) => setForm({ ...form, reviewer: e.target.value })} />
-        <span className="hint">Recorded from your authenticated session.</span>
-      </label>
+      {!sessionUser && (
+        <label>Reviewer name
+          <input value={form.reviewer}
+            placeholder="required for service/dev sessions"
+            onChange={(e) => setForm({ ...form, reviewer: e.target.value })} />
+        </label>
+      )}
       {err && <p className="error">{err}</p>}
       {ok && <p className="ok">{ok}</p>}
       <button type="submit" disabled={busy || !findingId}>

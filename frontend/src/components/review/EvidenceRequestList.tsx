@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { api, currentReviewerName,
+import { api, currentReviewerName, isSessionUser,
          type EvidenceRequest, type RunRef }
   from "../../api/client";
+import ReviewerIdentity from "./ReviewerIdentity";
 import {
   canFulfilRequest, errorMessage, parseEvidenceIds,
   requestEvents, requestStatusLabel,
@@ -17,6 +18,7 @@ export default function EvidenceRequestList({ runId, requests, runs,
   runs: RunRef[];
   onChanged: () => void;
 }) {
+  const sessionUser = isSessionUser();
   const [fulfilFor, setFulfilFor] = useState("");
   const [form, setForm] = useState({ submission_run_id: "",
     evidence_text: "", reviewer: currentReviewerName(), note: "" });
@@ -28,12 +30,13 @@ export default function EvidenceRequestList({ runId, requests, runs,
     e.preventDefault();
     setBusy(true); setErr(""); setOk("");
     try {
-      const r = await api.fulfillEvidenceRequest(runId, fulfilFor, {
+      const body: Parameters<typeof api.fulfillEvidenceRequest>[2] = {
         submission_run_id: form.submission_run_id,
         evidence_ids: parseEvidenceIds(form.evidence_text),
-        reviewer: form.reviewer,
         note: form.note,
-      });
+      };
+      if (!sessionUser) body.reviewer = form.reviewer;
+      const r = await api.fulfillEvidenceRequest(runId, fulfilFor, body);
       setOk(`Request fulfilled from run ${form.submission_run_id}.`);
       setFulfilFor("");
       setForm({ submission_run_id: "", evidence_text: "",
@@ -116,6 +119,7 @@ export default function EvidenceRequestList({ runId, requests, runs,
                 Link evidence supplied by a later audit run of this project.
                 This does not resolve the finding by itself.
               </p>
+              {sessionUser && <ReviewerIdentity />}
               <div className="row">
                 <label>Submission run
                   <select required value={form.submission_run_id}
@@ -129,12 +133,14 @@ export default function EvidenceRequestList({ runId, requests, runs,
                     ))}
                   </select>
                 </label>
-                <label>Reviewer
-                  <input value={form.reviewer}
-                    placeholder="your signed-in account"
-                    onChange={(e) => setForm({ ...form,
-                      reviewer: e.target.value })} />
-                </label>
+                {!sessionUser && (
+                  <label>Reviewer
+                    <input value={form.reviewer}
+                      placeholder="required for service/dev sessions"
+                      onChange={(e) => setForm({ ...form,
+                        reviewer: e.target.value })} />
+                  </label>
+                )}
               </div>
               <label>Evidence IDs (comma separated)
                 <input required value={form.evidence_text}

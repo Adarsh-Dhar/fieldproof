@@ -16,6 +16,7 @@ import ErrorState from "../components/ui/ErrorState";
 import PageHeader from "../components/ui/PageHeader";
 import { formatDateTime, runStatusLabel, severityEntries }
   from "../api/dashboardUtils";
+import MethodologyStatus from "../components/MethodologyStatus";
 
 const SEASONS = ["spring", "summer", "autumn", "winter"];
 const READINESS_TONE = {
@@ -133,6 +134,7 @@ function ProjectOverviewInner({ projectId }: { projectId: string }) {
           </Link>
         } />
       {err && <ErrorState message={err} onRetry={load} />}
+      <MethodologyStatus />
 
       <div className="overview-grid">
         <Card title="Evidence readiness">

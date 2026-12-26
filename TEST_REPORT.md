@@ -1121,3 +1121,141 @@ DNS/domain, restore drills) are tracked in `MANUAL_STEPS.md`.
 - Live Gemini golden-path rehearsal (quota-dependent).
 - Ecologist sign-off on `rules.yaml` (`verification_status: unverified`
   intentionally retained).
+
+## 16. Release-hardening sprint — verification (2026-12-26)
+
+Covers the 12-hour release sprint: complete backend RBAC, sensitive
+coordinate protection, authenticated human oversight, agent-failure
+surfacing, golden-path preflight checklist, methodology status display,
+and a verified backup/restore drill.
+
+### Backend authorization (Phase 1)
+
+- Every protected route in `fieldproof/api.py` now calls
+  `_require(request, <permission>)` — projects CRUD/uploads, audit
+  start/status/map/trace/findings/claims/actions, approval, re-audit,
+  compare, report/PDF/ZIP, finding reviews, evidence requests, demo
+  provisioning/reset/correct.
+- `fieldproof/auth/permissions.py`: added `evidence.export`,
+  `evidence.precise_locations`, and a `developer` role (union of all
+  permissions) used only for the anonymous development identity.
+- `fieldproof/auth/authentication.py`: `require_permission` now enforces
+  the permission set for ALL identity types; the shared API-key service
+  identity is restricted to `SERVICE_PERMISSIONS` (administrator set
+  minus `users.*`, `findings.review`, `audits.approve`) — a service key
+  can never approve an audit or review findings.
+- New `tests/test_authorization_matrix.py`: role × endpoint matrix —
+  read-only auditor cannot start audits or upload; project manager
+  cannot approve; unverified ecologist cannot review; verified ecologist
+  can; service identity cannot approve; anonymous production rejected.
+
+### Sensitive ecological data (Phase 2)
+
+- New `fieldproof/geo_privacy.py`: `evidence.precise_locations` gating,
+  ~1 km coordinate coarsening for map/trace/report payloads, and
+  coordinate-bearing source-file detection.
+- `GET /runs/{id}/map`, `/trace`, `/report`, `/report.pdf` coarsen
+  observation coordinates for callers without the permission;
+  `include_precise_observation_locations=true` on the PDF endpoint is
+  403 without it.
+- `GET /runs/{id}/source/{path}` refuses coordinate-bearing files
+  (CSV/GeoJSON/GPX-like text, JSON with coordinate keys) with 403 for
+  callers lacking the permission; ordinary evidence unaffected.
+- `GET /runs/{id}/evidence.zip` requires `evidence.export` AND
+  `evidence.precise_locations`; ZIP carries
+  `FIELDPROOF_EVIDENCE_MANIFEST.json` with per-file SHA-256 hashes.
+- Sensitive-access events (`coordinate_source_access`,
+  `coordinate_source_denied`, `evidence_zip_export`) are recorded via
+  `_audit_sensitive_access`.
+- New `tests/test_sensitive_locations.py`: read-only auditor gets
+  coarsened map coordinates, 403 on precise PDF flag, 403 on
+  coordinate-bearing source files, 403 on evidence ZIP.
+
+### Authenticated human oversight (Phase 3)
+
+- New `ReviewerIdentity.tsx` shows the signed-in user's name, role and
+  credential-verification status; editable reviewer-name and
+  self-declared-role inputs removed for session users in
+  `ReviewWorkbench`, `Approval`, `EvidenceRequestForm`,
+  `EvidenceRequestList`, `RemediationProgressForm`. Service/dev sessions
+  still supply a reviewer name (backend requires it for non-user
+  identities) and the UI labels it as such.
+- Approval endpoint now requires `audits.approve`, verified credentials
+  for credential-gated roles, the acknowledgement flag, separation of
+  duties (starter ≠ approver unless `FIELDPROOF_ALLOW_SELF_APPROVAL=1`),
+  and duplicate-approval prevention — all enforced server-side.
+
+### Agent reliability (Phase 4)
+
+- `FIELDPROOF_AGENT_MIN_INTERVAL` default raised 0 → 6 s (safe pacing for
+  quota-limited Gemini); retries (6) and timeout (300 s) already existed.
+  `.env.example` documents all three.
+- `/runs/{id}` snapshot now includes `agent_errors`; `AgentProgress`
+  renders per-agent failures, distinguishes quota/rate-limit errors,
+  and warns that the assessment is incomplete — failed stages cannot
+  masquerade as a clean audit. Agent errors were already preserved in
+  the PDF/Markdown reports.
+
+### Golden-path demo (Phase 5)
+
+- `GET /demo/preflight` now returns a `checklist` object: backend_ready,
+  model_provider (missing key reported as offline scripted fallback,
+  never silent), golden_scenario, evidence_readiness (probes a real
+  demo project's readiness), demo_accounts (verified reviewer +
+  manager/administrator presence, or dev-mode explanation),
+  report_export (reportlab probe). `DemoMode.tsx` renders it.
+- Separation of duties for the demo is enforced by the existing
+  approval check — project manager starts, verified ecologist approves.
+
+### Professional usability (Phase 6)
+
+- New `GET /methodology` endpoint returns rulebook scope
+  (NBW · England · BCT 4th ed. amended 2024-03-25),
+  `verification_status: pending_ecologist_review`, and the assessment
+  limitation text.
+- New `MethodologyStatus` component mounted on Overview and
+  ProjectOverview; PDF/Markdown reports already carry the same status
+  and limitation.
+
+### Deployment & recovery (Phase 7)
+
+- `scripts/backup.sh` run for real: backup written to
+  `/tmp/fp-backups-test/fieldproof-backup-20261226T050550Z`
+  (fieldproof.db + adk_sessions.db + projects + runs).
+- Restore drill into `/tmp/fp-restore-check`: `PRAGMA integrity_check`
+  = ok; per-kind row counts identical to live DB (findings 935,
+  claims 593, reviews 186, agent_errors 7, users 3, …).
+- `MANUAL_STEPS.md` §1.2 reversed the declined backup decision —
+  backups now REQUIRED before real client evidence; §2.1 updated to
+  reflect the implemented coordinate policy.
+- `ops/DEPLOY.md`/`render.yaml` already cover persistent disk, exact
+  CORS origin, Auth0, secrets, `/readyz`, single worker.
+
+### Verification on this machine (2026-12-26)
+
+| Check | Command | Result |
+|---|---|---|
+| Python compile | `.venv/bin/python -m compileall -q fieldproof demo tests scripts` | clean |
+| Backend suite | `.venv/bin/python -m pytest tests -q` | **311 passed**, 0 failed (~66s) |
+| Frontend suite | `npm test -- --run` | **180 passed**, 0 failed (26 files) |
+| Frontend build | `npm run build` (`tsc -b && vite build`) | clean — `dist/` 799.97 kB JS |
+| Backup | `bash scripts/backup.sh /tmp/fp-backups-test` | ok (4 entries) |
+| Restore drill | `store.restore_db` → scratch dir | integrity_check ok, counts identical |
+
+Note: two frontend tests flaked once under parallel load (5 s
+userEvent timeouts) and passed on isolated and full-suite re-runs.
+
+### Still pending (manual — see MANUAL_STEPS.md)
+
+- Real `FIELDPROOF_API_KEY` / `FIELDPROOF_TOKEN_SECRET` in production;
+  `FIELDPROOF_ENV=production` deploy.
+- The four role accounts (administrator, project_manager,
+  ecologist_reviewer, read_only_auditor) and actual credential
+  verification by an administrator — `scripts/manage_user.py` /
+  `/auth/users`.
+- Off-box backup destination + schedule (script verified; schedule is
+  dashboard/cron work).
+- Live Gemini golden-path rehearsal (quota-dependent; pacing defaults
+  now safe for low-quota keys).
+- Ecologist sign-off on `rules.yaml` — `verification_status` remains
+  `pending_ecologist_review` by design.

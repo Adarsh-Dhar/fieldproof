@@ -120,11 +120,16 @@ def _number(value):
         return None
 
 
-def _observation_feature(run: str, obs: dict, findings_for: dict) -> dict | None:
+def _observation_feature(run: str, obs: dict, findings_for: dict,
+                         precise: bool = True) -> dict | None:
     lat, lon = _number(obs.get("lat")), _number(obs.get("lon"))
     if lat is None or lon is None or not (-90 <= lat <= 90) \
             or not (-180 <= lon <= 180):
         return None
+    if not precise:
+        # Callers without evidence.precise_locations get ~1 km coarsened
+        # coordinates — enough to show the survey area, never a roost.
+        lat, lon = round(lat, 2), round(lon, 2)
     ci = obs.get("coordinate_ingestion") or {}
     props = {
         "id": obs.get("id"),
@@ -139,6 +144,7 @@ def _observation_feature(run: str, obs: dict, findings_for: dict) -> dict | None
         "time": obs.get("time"),
         "location_name": obs.get("location_name"),
         "lat": lat, "lon": lon,
+        "precise_redacted": not precise,
         "uncertainty_m": _number(obs.get("uncertainty_m")
                                  if obs.get("uncertainty_m") is not None
                                  else ci.get("uncertainty_m")),
@@ -157,12 +163,15 @@ def _observation_feature(run: str, obs: dict, findings_for: dict) -> dict | None
             "properties": props}
 
 
-def _unlocated(obs: dict, reason: str) -> dict:
-    return {"id": obs.get("id"), "reason": reason,
-            "source_file": obs.get("source_file"),
-            "source_row": obs.get("source_row"),
-            "lat": obs.get("lat"), "lon": obs.get("lon"),
-            "file_sha256": obs.get("file_sha256")}
+def _unlocated(obs: dict, reason: str, precise: bool = True) -> dict:
+    entry = {"id": obs.get("id"), "reason": reason,
+             "source_file": obs.get("source_file"),
+             "source_row": obs.get("source_row"),
+             "file_sha256": obs.get("file_sha256")}
+    if precise:
+        entry["lat"] = obs.get("lat")
+        entry["lon"] = obs.get("lon")
+    return entry
 
 
 def _habitat_index(subject: str):
@@ -176,7 +185,7 @@ def _habitat_index(subject: str):
     return None
 
 
-def map_payload(run: str) -> dict:
+def map_payload(run: str, precise_locations: bool = True) -> dict:
     warnings: list[str] = []
     geo = store.get(run, "meta", "geo") or {}
     meta = store.get(run, "meta", "project") or {}
@@ -197,14 +206,16 @@ def map_payload(run: str) -> dict:
             if oid in obs_records:
                 findings_for.setdefault(oid, []).append(f.get("id"))
     for oid, obs in obs_records.items():
-        feat = _observation_feature(run, obs, findings_for)
+        feat = _observation_feature(run, obs, findings_for,
+                                    precise=precise_locations)
         if feat is None:
             lat, lon = _number(obs.get("lat")), _number(obs.get("lon"))
             if lat is None or lon is None:
                 reason = "missing or non-numeric latitude/longitude"
             else:
                 reason = "coordinates outside valid range"
-            unlocated.append(_unlocated(obs, reason))
+            unlocated.append(_unlocated(obs, reason,
+                                        precise=precise_locations))
         else:
             obs_fc["features"].append(feat)
     layers["observations"] = obs_fc
@@ -290,6 +301,7 @@ def map_payload(run: str) -> dict:
                            or meta.get("evidence_manifest_sha256") or "",
         "layers": layers,
         "unlocated_observations": unlocated,
+        "precise_locations": bool(precise_locations),
         "related_findings": related_findings,
         "warnings": warnings,
     }

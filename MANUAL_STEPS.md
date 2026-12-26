@@ -57,33 +57,35 @@ FIELDPROOF_ENV=production FIELDPROOF_API_KEY= FIELDPROOF_TOKEN_SECRET= \
   .venv/bin/python -m uvicorn fieldproof.api:app --port 8000   # expect startup failure
 ```
 
-### 1.2 Database backup schedule (🟡) — skipped by owner decision
+### 1.2 Database backup schedule (🔴) — REQUIRED before real client evidence
 
-**Decision:** no backup schedule for this deployment. Consequence: on
-Render the SQLite stores and evidence live on the service's persistent
-disk — if the disk or service is lost, project history, review events
-and uploaded evidence are gone. `store.backup_all` and
-`scripts/backup.sh` remain available if this changes.
-
-<details><summary>Original checklist (not required)</summary>
+**Decision (reversed):** backups are now required. On Render the SQLite
+stores and evidence live on the service's persistent disk — if the disk
+or service is lost, project history, review events and uploaded evidence
+are gone. `store.backup_all` and `scripts/backup.sh` are ready; a real
+backup + restore was verified on 2026-12-26 (integrity_check ok; all
+record kinds — findings, claims, reviews, agent errors, user accounts —
+survived restore into a scratch directory).
 
 **Your action:**
-- [ ] Decide backup destination (separate volume, S3, off-site) — pass it
-      as the script's argument:
-
-  ```bash
-  ./scripts/backup.sh /mnt/backups/fieldproof
-  ```
-
-- [ ] Schedule it (cron / systemd timer / compose sidecar). Example cron:
+- [ ] Decide backup destination (separate volume, S3, or Render's
+      persistent-disk snapshot feature). The backup must live OUTSIDE the
+      application's own persistent disk.
+- [ ] Run a backup and schedule it. Example cron on a host with repo
+      access:
 
   ```cron
   0 3 * * * cd /opt/fieldproof && ./scripts/backup.sh /mnt/backups/fieldproof >> /var/log/fieldproof-backup.log 2>&1
   ```
 
+  On Render there is no shell cron — either run `scripts/backup.sh`
+  from CI/a scheduled job with the Render disk mounted, or enable
+  Render disk snapshots and copy `runs/fieldproof.db` +
+  `demo/projects` off-box weekly.
+
 - [ ] For the Docker Compose deployment the script's default paths don't
-  apply — run it inside the backend container instead (the `fieldproof-data`
-  volume persists the backup):
+  apply — run it inside the backend container instead (the
+  `fieldproof-data` volume persists the backup):
 
   ```bash
   docker compose exec backend python -c \
@@ -91,9 +93,10 @@ and uploaded evidence are gone. `store.backup_all` and
      store.backup_all(Path('/data/backups'))"
   ```
 
-- [ ] **Perform a real restore test** into a scratch directory and confirm
-  project history and review events survive. A backup that has never been
-  restored is not a backup. Restore uses the same backup API in reverse:
+- [ ] **Re-verify a restore after the first scheduled backup** into a
+  scratch directory and confirm project history and review events
+  survive. A backup that has never been restored is not a backup.
+  Restore uses the same backup API in reverse:
 
   ```bash
   .venv/bin/python - <<'EOF'
@@ -102,13 +105,11 @@ and uploaded evidence are gone. `store.backup_all` and
   b = Path("backups/fieldproof-backup-<STAMP>")
   store.restore_db(b / "fieldproof.db", Path("/tmp/restore-check/fieldproof.db"))
   store.restore_db(b / "adk_sessions.db", Path("/tmp/restore-check/adk_sessions.db"))
-  print("restored; verify with sqlite3 /tmp/restore-check/fieldproof.db 'PRAGMA quick_check;'")
+  print("restored; verify with sqlite3 /tmp/restore-check/fieldproof.db 'PRAGMA integrity_check;'")
   EOF
   ```
 
 - [ ] Document the restore procedure in your runbook (commands + expected output).
-
-</details>
 
 ### 1.3 Docker network hardening (🟡) — done
 
@@ -133,28 +134,36 @@ Runbook created: **`ops/LOGGING.md`** covers Render log streams,
 
 ## Phase 2 — Professional usability
 
-### 2.1 Sensitive coordinates policy (🔴 decision required)
+### 2.1 Sensitive coordinates policy (✅ implemented — verify it matches your policy)
 
-**Current behaviour (verify it matches your policy):**
+**Current behaviour (enforced by the backend, not just hidden in the UI):**
 
-- PDF exports (`GET /runs/{id}/report.pdf`) **exclude** precise observation
-  coordinates by default. They are included only when the caller explicitly
-  passes `include_precise_observation_locations=true` — the Report page has
-  an "Include precise observation locations" checkbox for this. Any user
-  with `reports.export` permission can tick it; there is currently **no
-  role-based gate** on that flag.
-- The evidence-snapshot source endpoint and evidence ZIP serve original
-  files (which contain coordinates) to any authenticated user with
-  `evidence.read` — no per-role coordinate masking exists in the API.
+- A new `evidence.precise_locations` permission gates exact observation
+  coordinates. Administrators always have it; ecologist reviewers get it
+  only while their professional credentials are `verified`; project
+  managers and read-only auditors never do.
+- The Evidence Map, traceability graph, report text and PDF coarsen
+  observation coordinates to a ~1 km grid for callers without the
+  permission; site/habitat information stays visible.
+- `include_precise_observation_locations=true` on the PDF endpoint is
+  rejected with 403 for callers lacking the permission — the checkbox
+  alone is not sufficient.
+- The evidence-snapshot `/source/` endpoint withholds files whose bytes
+  appear to carry coordinates (CSV/GeoJSON with coordinate columns,
+  GPX/KML, EXIF-GPS images) from callers without the permission;
+  ordinary evidence files are unaffected.
+- `GET /runs/{id}/evidence.zip` requires `evidence.export` (not granted
+  to read-only auditors) AND `evidence.precise_locations`, because the
+  archive ships original coordinate-bearing files verbatim; it includes a
+  `FIELDPROOF_EVIDENCE_MANIFEST.json` with per-file SHA-256 hashes.
 
 **Your action:**
-- [ ] Decide whether explicit opt-in on export is sufficient, or whether
-      coordinate access should be restricted by role (e.g. only
-      `ecologist_reviewer`/`administrator`). If role-gating is required it
-      is **new development**, not configuration — raise it before UI testing.
-- [ ] Decide who may tick the "precise locations" box on exports.
-- [ ] Confirm this is consistent with your clients' data-protection
-      obligations (see 5.2 below) — exact bat roost locations are sensitive.
+- [ ] Confirm this default policy matches your clients' data-protection
+      obligations (exact bat roost locations are sensitive). To widen or
+      narrow it, edit `ROLE_PERMISSIONS` in `fieldproof/auth/permissions.py`.
+- [ ] Record sensitive-data access decisions in your own runbook — the
+      API logs export events but does not yet write a dedicated audit
+      table for coordinate access.
 
 ### 2.2 Professional review of terminology (🟡)
 

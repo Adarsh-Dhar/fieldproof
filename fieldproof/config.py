@@ -14,8 +14,9 @@ AGENT_RETRIES = int(os.getenv("FIELDPROOF_AGENT_RETRIES", "6"))
 AGENT_TIMEOUT = float(os.getenv("FIELDPROOF_AGENT_TIMEOUT", "300"))
 # Minimum seconds between LLM agent calls. Free-tier Gemini keys allow only
 # ~10-15 requests/minute; without pacing, parallel check nodes burst past it
-# and agents fail even with retries. 0 disables pacing.
-AGENT_MIN_INTERVAL = float(os.getenv("FIELDPROOF_AGENT_MIN_INTERVAL", "0"))
+# and agents fail even with retries. 6s (~10 calls/min) is a safe starting
+# point for low-quota accounts; 0 disables pacing.
+AGENT_MIN_INTERVAL = float(os.getenv("FIELDPROOF_AGENT_MIN_INTERVAL", "6"))
 MAX_FILE_BYTES = int(os.getenv("FIELDPROOF_MAX_FILE_MB", "50")) * 1024 * 1024
 # API server settings (fieldproof.api)
 # FIELDPROOF_ENV: "development" (default) allows auth-free local use;

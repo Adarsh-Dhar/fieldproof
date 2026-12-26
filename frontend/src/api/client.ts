@@ -46,6 +46,12 @@ export function signOut() {
 export function currentReviewerName(): string {
   return getCurrentUser()?.full_name ?? "";
 }
+/** True when the caller is an authenticated individual user (not the
+ *  shared service key or an anonymous dev session). Review forms use the
+ *  server-derived identity and hide self-declared reviewer fields. */
+export function isSessionUser(): boolean {
+  return getCurrentUser()?.is_user === true;
+}
 
 /** Normalized API error: never a raw HTTP dump, always user-facing text. */
 export class ApiError extends Error {
@@ -76,7 +82,8 @@ const STATUS_MESSAGES: Record<number, string> = {
   500: "Server encountered an unexpected error.",
 };
 
-function friendlyMessage(status: number, detail: any): { code: string; message: string } {
+function friendlyMessage(status: number, detail: any,
+                         hadToken = false): { code: string; message: string } {
   if (detail && typeof detail === "object") {
     const code = String(detail.code ?? "");
     const message = String(detail.message ?? "");
@@ -86,11 +93,16 @@ function friendlyMessage(status: number, detail: any): { code: string; message: 
     return { code: code || `HTTP_${status}`, message: STATUS_MESSAGES[status] ?? `Request failed (${status}).` };
   }
   const text = typeof detail === "string" ? detail : "";
-  // Auth failures: prefer the backend's specific reason ("invalid email or
-  // password", "invalid API key") over the generic session-expired text —
-  // the latter is only a fallback when the server gives no detail.
-  if (status === 401) return { code: "UNAUTHORIZED",
-    message: text || STATUS_MESSAGES[401] };
+  // Auth failures: a 401 on a request that carried a session token means
+  // the session expired — say so. A 401 with no token (e.g. a login
+  // attempt) keeps the backend's specific reason ("invalid email or
+  // password", "invalid API key").
+  if (status === 401) {
+    if (hadToken) return { code: "UNAUTHORIZED",
+      message: STATUS_MESSAGES[401] };
+    return { code: "UNAUTHORIZED",
+      message: text || STATUS_MESSAGES[401] };
+  }
   return { code: `HTTP_${status}`, message: text || STATUS_MESSAGES[status] || `Request failed (${status}).` };
 }
 
@@ -125,7 +137,7 @@ async function req<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
     try {
       detail = (await res.json()).detail ?? detail;
     } catch { /* non-JSON error */ }
-    const { code, message } = friendlyMessage(res.status, detail);
+    const { code, message } = friendlyMessage(res.status, detail, !!token);
     const ra = res.headers.get("Retry-After");
     throw new ApiError(res.status, code, message,
       ra ? parseInt(ra, 10) || null : null);
@@ -158,7 +170,7 @@ async function reqBlob(path: string, opts: RequestInit = {}): Promise<Blob> {
     try {
       detail = (await res.json()).detail ?? detail;
     } catch { /* non-JSON error (e.g. an HTML error page) */ }
-    const { code, message } = friendlyMessage(res.status, detail);
+    const { code, message } = friendlyMessage(res.status, detail, !!token);
     const ra = res.headers.get("Retry-After");
     throw new ApiError(res.status, code, message,
       ra ? parseInt(ra, 10) || null : null);
@@ -198,6 +210,7 @@ export const api = {
       body: JSON.stringify({ decision, note }) }),
   glossary: () => req<{ terms: { id: string; term: string;
                                 definition: string }[] }>("/glossary"),
+  methodology: () => req<MethodologyStatus>("/methodology"),
   listProjects: () => req<string[]>("/projects"),
   createProject: (p: ProjectIn) =>
     req("/projects", { method: "POST", body: JSON.stringify(p) }),
@@ -428,6 +441,8 @@ export interface RunStatus {
   findings?: number;
   verdicts?: Record<string, string>;
   approval?: { decision?: string; reviewer?: string };
+  /** Per-agent failure records persisted by the backend ({agent, error, attempts}). */
+  agent_errors?: Record<string, { agent?: string; error?: string; attempts?: number }>;
   /** True when the audit ran with the scripted offline model. */
   offline?: boolean;
 }
@@ -934,8 +949,25 @@ export interface DemoProjectResult {
   file_count: number;
 }
 
+export interface MethodologyStatus {
+  name: string;
+  jurisdiction: string;
+  survey_type: string;
+  product_role: string;
+  verification_status: string;
+  guidance: {
+    organization: string;
+    document: string;
+    edition: string;
+    amendment_date: string;
+  };
+  limitation: string;
+}
+
 export interface DemoPreflight {
   ready: boolean;
   checks: Record<string, { ok: boolean; detail: string }>;
   offline_fallback: boolean;
+  /** Golden-path demonstration checklist (accounts, readiness, exports). */
+  checklist?: Record<string, { ok: boolean; detail: string }>;
 }

@@ -273,6 +273,21 @@ export default function DemoMode() {
                 </li>
               ))}
             </ul>
+            {preflight.checklist && (
+              <>
+                <p className="hint" style={{ marginBottom: "0.25rem" }}>
+                  <strong>Demonstration checklist</strong> — verify before
+                  presenting the golden path:
+                </p>
+                <ul className="plain">
+                  {Object.entries(preflight.checklist).map(([k, c]) => (
+                    <li key={k}>
+                      {c.ok ? "✓" : "✗"} {k.replace(/_/g, " ")}: {c.detail}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </details>
         )}
 

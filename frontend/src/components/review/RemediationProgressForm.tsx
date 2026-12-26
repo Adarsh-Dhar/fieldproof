@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { api, currentReviewerName,
+import { api, currentReviewerName, isSessionUser,
          type ActionItem, type ActionStatusBody }
   from "../../api/client";
 import { errorMessage, parseEvidenceIds } from "../../api/reviewUtils";
+import ReviewerIdentity from "./ReviewerIdentity";
 import StatusBadge from "../StatusBadge";
 
 const STATUSES: { value: ActionStatusBody["status"]; label: string }[] = [
@@ -21,6 +22,7 @@ export default function RemediationProgressForm({ runId, action,
   action: ActionItem;
   onSaved: () => void;
 }) {
+  const sessionUser = isSessionUser();
   const [form, setForm] = useState({
     status: "in_progress" as ActionStatusBody["status"],
     reviewer: currentReviewerName(), note: "", evidence_text: "",
@@ -41,13 +43,14 @@ export default function RemediationProgressForm({ runId, action,
     }
     setBusy(true); setErr(""); setOk("");
     try {
-      await api.updateActionStatus(runId, action.finding_id, {
+      const body: ActionStatusBody = {
         status: form.status,
-        reviewer: form.reviewer,
         note: form.note,
         evidence_ids: parseEvidenceIds(form.evidence_text),
         acknowledge: form.acknowledge,
-      });
+      };
+      if (!sessionUser) body.reviewer = form.reviewer;
+      await api.updateActionStatus(runId, action.finding_id, body);
       setOk(`Remediation progress recorded for ${action.finding_id}.`);
       setForm({ ...form, reviewer: currentReviewerName(), note: "",
                 evidence_text: "", acknowledge: false });
@@ -81,6 +84,7 @@ export default function RemediationProgressForm({ runId, action,
           Cited evidence: {action.tracking_evidence_ids.join(", ")}
         </p>
       )}
+      {sessionUser && <ReviewerIdentity />}
       <form onSubmit={submit} className="review-form">
         <div className="row">
           <label>Progress
@@ -91,11 +95,14 @@ export default function RemediationProgressForm({ runId, action,
                 {s.label}</option>)}
             </select>
           </label>
-          <label>Reviewer name
-            <input value={form.reviewer} placeholder="your signed-in account"
-              onChange={(e) => setForm({ ...form,
-                reviewer: e.target.value })} />
-          </label>
+          {!sessionUser && (
+            <label>Reviewer name
+              <input value={form.reviewer}
+                placeholder="required for service/dev sessions"
+                onChange={(e) => setForm({ ...form,
+                  reviewer: e.target.value })} />
+            </label>
+          )}
         </div>
         <label>Notes (required, minimum 10 characters)
           <textarea required minLength={10} rows={3} value={form.note}

@@ -28,14 +28,21 @@ ANONYMOUS_IDENTITY = {
     "user_id": "anonymous", "full_name": "", "email": "",
     "role": "developer", "status": "active",
     "credentials_status": "unverified", "is_user": False,
-    "permissions": set(),
+    "permissions": perms.permissions_for("developer"),
 }
+
+# The shared API key authenticates a trusted *service* channel, not a
+# person. It gets the operational permission set but can never perform
+# human decisions: user management, finding review and audit approval
+# stay exclusive to authenticated, credential-verified user sessions.
+SERVICE_PERMISSIONS = perms.permissions_for("administrator") - {
+    "users.manage", "users.read", "findings.review", "audits.approve"}
 
 SERVICE_IDENTITY = {
     "user_id": "service", "full_name": "Service / API key", "email": "",
     "role": "service", "status": "active",
     "credentials_status": "unverified", "is_user": False,
-    "permissions": set(),
+    "permissions": set(SERVICE_PERMISSIONS),
 }
 
 
@@ -120,19 +127,21 @@ def current_identity(
 
 
 def require_permission(identity: dict, permission: str) -> None:
-    """Enforce a role permission for user identities.
+    """Enforce a permission for every identity type.
 
-    Service-key and anonymous identities bypass RBAC (they are trusted
-    operator channels in dev); user sessions are checked strictly.
+    User sessions, service keys and the development-only anonymous
+    identity are all checked against their granted permission set — the
+    shared API key no longer bypasses RBAC. Human review/approval and
+    precise-location permissions additionally require a verified
+    professional credential, and only for authenticated user sessions.
     """
-    if not identity.get("is_user"):
-        return
-    if not perms.has_permission(identity, permission):
+    if permission not in (identity.get("permissions") or set()):
         raise HTTPException(
-            403, f"your role ({identity.get('role')}) does not permit "
+            403, f"identity {identity.get('user_id')!r} "
+                 f"(role {identity.get('role')}) does not permit "
                  f"{permission}")
-    if permission in perms.CREDENTIAL_GATED and not \
-            perms.credential_allows(identity, permission):
+    if identity.get("is_user") and \
+            not perms.credential_allows(identity, permission):
         raise HTTPException(
             403, "this action requires a verified professional credential; "
                  "ask an administrator to verify your credentials")

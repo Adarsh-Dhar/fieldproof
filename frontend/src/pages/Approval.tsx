@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError, currentReviewerName,
+import { api, ApiError, currentReviewerName, getCurrentUser,
+         getToken, isSessionUser,
          type RunStatus } from "../api/client";
 import { useSelection } from "../api/selection";
 import StatusBadge from "../components/StatusBadge";
+import ReviewerIdentity from "../components/review/ReviewerIdentity";
 import PageHeader from "../components/ui/PageHeader";
 import Card from "../components/ui/Card";
 
@@ -14,6 +16,10 @@ export default function Approval() {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const sessionUser = isSessionUser();
+  // A stored token without a user record means the shared service key —
+  // approvals from it are refused by the backend.
+  const serviceSession = !sessionUser && !!getToken();
 
   // Poll while a run is selected so the page notices when the audit pauses
   // for approval (or finishes) without a manual refresh.
@@ -42,8 +48,13 @@ export default function Approval() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setErr("");
+    const body: Parameters<typeof api.submitApproval>[1] = {
+      decision: form.decision, comment: form.comment,
+      acknowledge: form.acknowledge,
+    };
+    if (!sessionUser) body.reviewer = form.reviewer;
     try {
-      await api.submitApproval(runId!, form);
+      await api.submitApproval(runId!, body);
       setMsg("Approval submitted — the audit will resume and finish.");
       setTimeout(() => api.runStatus(runId!).then(setStatus)
         .catch((e) => setErr(String(e?.message ?? e))), 3000);
@@ -51,6 +62,7 @@ export default function Approval() {
   }
 
   const decided = status?.approval?.decision && status.approval.decision !== "pending";
+  const creds = getCurrentUser()?.credentials_status;
 
   return (
     <section>
@@ -64,6 +76,22 @@ export default function Approval() {
               <p>The audit is paused at the human-review step.</p>
               {status.approval_message &&
                 <pre className="approval-msg">{status.approval_message}</pre>}
+              {sessionUser && <ReviewerIdentity />}
+              {serviceSession && (
+                <p className="error">
+                  This session is authenticated with the shared service
+                  key, not an individual account. The server will refuse
+                  approval — sign in as a verified reviewer instead.
+                </p>
+              )}
+              {sessionUser && creds !== "verified" && (
+                <p className="error">
+                  Your professional credentials are{" "}
+                  <strong>{creds || "unverified"}</strong>. Approval
+                  requires a verified credential — ask an administrator to
+                  verify them first.
+                </p>
+              )}
               <form onSubmit={submit}>
                 <label>Decision
                   <select value={form.decision}
@@ -72,13 +100,15 @@ export default function Approval() {
                     <option value="reject">reject</option>
                   </select>
                 </label>
-                <label>Reviewer name
-                  <input value={form.reviewer}
-                    placeholder="your signed-in account"
-                    onChange={(e) => setForm({ ...form, reviewer: e.target.value })} />
-                  <span className="hint">For authenticated sessions the
-                    server records your account identity.</span>
-                </label>
+                {!sessionUser && (
+                  <label>Reviewer name
+                    <input value={form.reviewer}
+                      placeholder="required for service/dev sessions"
+                      onChange={(e) => setForm({ ...form, reviewer: e.target.value })} />
+                    <span className="hint">For authenticated sessions the
+                      server records your account identity.</span>
+                  </label>
+                )}
                 <label>Comment
                   <input value={form.comment}
                     onChange={(e) => setForm({ ...form, comment: e.target.value })} />

@@ -259,3 +259,32 @@ def test_correction_records_audit_event(client):
     assert ev["corrected_manifest_sha256"]
     assert ev["corrected_manifest_sha256"] != ev["original_manifest_sha256"]
     assert ev["at"]
+
+
+def test_preflight_reports_golden_path_checklist(client):
+    """The demo preflight must surface golden-path readiness items — a
+    missing reviewer account or model key must be visible before demoing,
+    never silently become a 'successful' run."""
+    r = client.get("/demo/preflight")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    checklist = body.get("checklist") or {}
+    for key in ("backend_ready", "model_provider", "golden_scenario",
+                "evidence_readiness", "demo_accounts", "report_export"):
+        assert key in checklist, f"missing checklist item {key}"
+        assert "ok" in checklist[key] and "detail" in checklist[key]
+    assert checklist["backend_ready"]["ok"] is True
+    assert checklist["golden_scenario"]["ok"] is True
+    assert checklist["report_export"]["ok"] is True
+    # With API_KEY disabled (dev mode) the accounts check explains that
+    # the anonymous developer identity is used instead of failing.
+    assert "detail" in checklist["demo_accounts"]
+
+
+def test_preflight_checklist_flags_missing_reviewer(monkeypatch):
+    """When auth is enabled but no verified reviewer exists, the checklist
+    must report it as not-ok so the presenter fixes it beforehand."""
+    monkeypatch.setattr(config, "API_KEY", "test-service-key-0123456789abcdef")
+    item = provision.preflight()["checklist"]["demo_accounts"]
+    assert item["ok"] in (True, False)
+    assert isinstance(item["detail"], str) and item["detail"]

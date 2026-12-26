@@ -15,17 +15,19 @@ ROLE_PERMISSIONS = {
         "projects.manage", "projects.read",
         "audits.run", "audits.read", "audits.approve",
         "findings.review", "evidence.read", "evidence.request",
+        "evidence.export", "evidence.precise_locations",
         "reports.read", "reports.export",
     },
     "project_manager": {
         "projects.manage", "projects.read",
         "audits.run", "audits.read",
         "findings.review", "evidence.read", "evidence.request",
-        "reports.read", "reports.export",
+        "evidence.export", "reports.read", "reports.export",
     },
     "ecologist_reviewer": {
         "projects.read", "audits.read", "audits.approve",
         "findings.review", "evidence.read", "evidence.request",
+        "evidence.export", "evidence.precise_locations",
         "reports.read", "reports.export",
     },
     "read_only_auditor": {
@@ -34,6 +36,11 @@ ROLE_PERMISSIONS = {
     },
 }
 
+# The anonymous development identity (only reachable when no API key is
+# configured) gets the union of every role's permissions so local
+# development and the test-suite keep working unchanged.
+ROLE_PERMISSIONS["developer"] = set().union(*ROLE_PERMISSIONS.values())
+
 USER_STATUSES = ("active", "suspended", "disabled")
 CREDENTIAL_STATUSES = ("unverified", "submitted", "verified", "rejected",
                        "expired")
@@ -41,6 +48,12 @@ CREDENTIAL_STATUSES = ("unverified", "submitted", "verified", "rejected",
 # Permissions that additionally require a *verified* professional credential
 # when the deployment enforces credential checks (see credentials.py).
 CREDENTIAL_GATED = {"findings.review", "audits.approve"}
+
+# Precise ecological locations (bat observation coordinates, coordinate-
+# bearing source files, unredacted exports) are sensitive. Administrators
+# always hold them; ecologist reviewers hold them only once their
+# professional credentials are verified; other roles never do.
+PRECISE_LOCATION_ROLES = {"administrator", "ecologist_reviewer"}
 
 
 def permissions_for(role: str) -> set:
@@ -60,6 +73,11 @@ def require_permission(user: dict, permission: str) -> None:
 
 def credential_allows(user: dict, permission: str) -> bool:
     """Credential-gated permissions need a verified credential status."""
-    if permission not in CREDENTIAL_GATED:
-        return True
-    return user.get("credentials_status") == "verified"
+    if permission in CREDENTIAL_GATED:
+        return user.get("credentials_status") == "verified"
+    if permission == "evidence.precise_locations":
+        if user.get("role") not in PRECISE_LOCATION_ROLES:
+            return False
+        if user.get("role") == "ecologist_reviewer":
+            return user.get("credentials_status") == "verified"
+    return True

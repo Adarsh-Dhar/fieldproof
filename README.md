@@ -81,7 +81,16 @@ Credential-gated actions (`findings.review`, `audits.approve`) additionally
 require `credentials_status == "verified"`, recorded by an administrator via
 the credentials endpoints. Separation of duties: the user who started an
 audit cannot approve it unless `FIELDPROOF_ALLOW_SELF_APPROVAL=1` (the
-approval is then flagged as a recorded exception).
+approval is then flagged as a recorded exception). Every protected route
+enforces its permission server-side; the service identity gets the
+operational set but can never review findings or approve audits.
+Precise ecological coordinates (observation points, coordinate-bearing
+source files, precise PDF flags, evidence ZIPs) require the additional
+`evidence.precise_locations` permission — administrators always, verified
+ecologist reviewers only, never project managers or read-only auditors;
+other callers see coordinates coarsened to ~1 km. `GET /methodology`
+exposes the rulebook scope, verification status and assessment
+limitation shown persistently in the UI and reports.
 
 **Production:** set `FIELDPROOF_ENV=production` — the app refuses to start
 without a strong `FIELDPROOF_API_KEY` (≥32 chars), a distinct

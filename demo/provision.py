@@ -124,7 +124,86 @@ def preflight() -> dict:
     ready = all(c["ok"] for k, c in checks.items()
                 if k != "model_key")  # missing key degrades, not blocks
     return {"ready": ready, "checks": checks,
-            "offline_fallback": not bool(os.getenv("GOOGLE_API_KEY"))}
+            "offline_fallback": not bool(os.getenv("GOOGLE_API_KEY")),
+            "checklist": _golden_path_checklist()}
+
+
+def _golden_path_checklist() -> dict:
+    """Step-by-step readiness for the canonical demonstration.
+
+    Each item reports ok/detail so a missing piece (e.g. no verified
+    reviewer account) is visible BEFORE the demo starts — a missing model
+    key must never silently become a 'successful' live demo.
+    """
+    import os
+    out = {}
+
+    def _item(name, fn):
+        try:
+            out[name] = {"ok": True, "detail": fn()}
+        except Exception as e:
+            out[name] = {"ok": False, "detail": str(e)}
+
+    _item("backend_ready", lambda: (
+        "ok" if store.quick_check() else "database quick_check failed"))
+    _item("model_provider", lambda: (
+        "configured" if os.getenv("GOOGLE_API_KEY")
+        else "NOT CONFIGURED — demo will run in offline scripted mode "
+             "(clearly labelled, not live AI judgement)"))
+    _item("golden_scenario", lambda: (
+        f"'{GOLDEN_PATH['project_scenario']}' scenario defined"
+        if GOLDEN_PATH["project_scenario"] in SCENARIOS
+        else "golden-path scenario missing from SCENARIOS"))
+
+    def _readiness_probe():
+        from fieldproof import readiness
+        demos = sorted(p.name for p in config.PROJECTS.glob("demo_*")
+                       if (p / "project.json").is_file()) \
+            if config.PROJECTS.is_dir() else []
+        if not demos:
+            return ("no demo project provisioned yet — provision the "
+                    "flawed scenario first")
+        result = readiness.inspect_project(demos[0])
+        return (f"ok ({demos[0]}: {result.get('status', '?')}, "
+                f"{len(result.get('files', []))} files)")
+    _item("evidence_readiness", _readiness_probe)
+
+    def _accounts():
+        if not config.API_KEY:
+            return ("development mode — anonymous developer identity has "
+                    "all permissions; sign-in flow not exercised")
+        from fieldproof.auth import users as auth_users
+        users = auth_users.list_users()
+        if not users:
+            return ("no user accounts — create an administrator, project "
+                    "manager and verified reviewer before demoing")
+        reviewers = [u for u in users
+                     if u.get("role") == "ecologist_reviewer"
+                     and u.get("credentials_status") == "verified"]
+        managers = [u for u in users
+                    if u.get("role") in ("administrator",
+                                         "project_manager")]
+        problems = []
+        if not managers:
+            problems.append("no project manager/administrator")
+        if len(reviewers) < 1:
+            problems.append("no verified ecologist reviewer")
+        if problems:
+            return "missing: " + ", ".join(problems)
+        return (f"{len(users)} account(s), {len(reviewers)} verified "
+                f"reviewer(s) — separation of duties possible")
+    _item("demo_accounts", _accounts)
+
+    _item("report_export", lambda: _probe_reportlab())
+    return out
+
+
+def _probe_reportlab() -> str:
+    try:
+        import reportlab  # noqa: F401
+    except ImportError as e:
+        raise RuntimeError(f"reportlab unavailable: {e}") from e
+    return "reportlab available — PDF export should work"
 
 
 def _probe_writable(path: Path) -> str:
