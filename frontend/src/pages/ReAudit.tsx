@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, ApiError, type ProjectReadiness } from "../api/client";
 import { useSelection } from "../api/selection";
+import { useAuth } from "../context/AuthContext";
 import { auditBlocked, startDisabled, startErrorMessage,
          warningsNeedAck } from "./auditGate";
 import PageHeader from "../components/ui/PageHeader";
@@ -10,6 +11,7 @@ import Card from "../components/ui/Card";
 export default function ReAudit() {
   const { project, runId, runs, chooseRun, refreshRuns, Selectors } =
     useSelection();
+  const { can } = useAuth();
   const [offline, setOffline] = useState(false);
   const [readiness, setReadiness] = useState<ProjectReadiness | null>(null);
   const [ackWarnings, setAckWarnings] = useState(false);
@@ -125,10 +127,13 @@ export default function ReAudit() {
           Offline mode (scripted model)
         </label>
         <button onClick={start}
-                disabled={!runId || busy ||
+                disabled={!can("audits.run") || !runId || busy ||
                           startDisabled(readiness, warningsAcknowledged)}>
           {busy ? "Starting…" : "Start re-audit"}
         </button>
+        {!can("audits.run") &&
+          <p className="hint">Your role cannot start audits — ask a
+            project manager.</p>}
         {err && <p className="error">{err}</p>}
       </Card>
     </section>

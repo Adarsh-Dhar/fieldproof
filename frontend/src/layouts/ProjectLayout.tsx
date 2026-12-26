@@ -17,14 +17,24 @@ export default function ProjectLayout() {
   const { projectId = "" } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const { projects, projectsLoaded, project, setProject,
-          runId, runs, runsLoaded, runsProject, chooseRun, loadError } =
-    useSelection();
+          runId, runs, runsLoaded, runsProject, chooseRun, loadError,
+          refreshProjects } = useSelection();
   const runParam = searchParams.get("run") ?? "";
   // Keyed by project AND param: two projects can legitimately carry the
   // same ?run= value while meaning different runs, so each project must
   // validate the deep link against its own run list.
   const appliedRunParam = useRef("");
   const appliedKey = `${projectId}:${runParam}`;
+  // The project list is fetched once at startup — a project created
+  // afterwards (New project, guided demo) is missing until refetched.
+  // Retry the directory once per unknown id before declaring 404.
+  const retriedProject = useRef("");
+  useEffect(() => {
+    if (!projectsLoaded || projects.includes(projectId)) return;
+    if (retriedProject.current === projectId) return;
+    retriedProject.current = projectId;
+    refreshProjects();
+  }, [projectsLoaded, projects, projectId, refreshProjects]);
 
   useEffect(() => {
     if (projectId && project !== projectId) setProject(projectId);

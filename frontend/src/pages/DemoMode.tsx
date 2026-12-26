@@ -4,6 +4,7 @@ import {
   api, ApiError, type DemoPreflight, type DemoScenario, type RunRef,
 } from "../api/client";
 import { useSelection } from "../api/selection";
+import { useAuth } from "../context/AuthContext";
 import {
   clearDemoSession, DEMO_STEPS, isStepComplete, loadDemoSession,
   markStepComplete, newDemoSession, saveDemoSession, updateSession,
@@ -16,6 +17,8 @@ import type { DemoStep } from "../api/demoUtils";
 export default function DemoMode() {
   const navigate = useNavigate();
   const { setProject, projects, projectsLoaded } = useSelection();
+  const { can } = useAuth();
+  const canManage = can("projects.manage");
 
   const [scenarios, setScenarios] = useState<DemoScenario[]>([]);
   const [scenariosError, setScenariosError] = useState("");
@@ -313,7 +316,13 @@ export default function DemoMode() {
                   "configured API quota."}
               </p>
             )}
-            <button onClick={createDemo} disabled={!selected || creating}>
+            {!canManage && (
+              <p className="hint">Your role can view this page but cannot
+                create or modify demo projects — sign in as a project
+                manager or administrator.</p>
+            )}
+            <button onClick={createDemo}
+                    disabled={!selected || creating || !canManage}>
               {creating ? "Creating…" : "Create synthetic demo project"}
             </button>
           </>
@@ -340,7 +349,8 @@ export default function DemoMode() {
                   This action is restricted to the current synthetic demo
                   project. It does not modify real projects.
                 </p>
-                <button onClick={applyCorrection} disabled={creating}>
+                <button onClick={applyCorrection}
+                        disabled={creating || !canManage}>
                   {creating
                     ? "Applying correction…"
                     : "Apply corrected evidence pack"}
@@ -352,7 +362,7 @@ export default function DemoMode() {
                 Start a different scenario
               </button>{" "}
               <button className="link" onClick={resetDemo}
-                      disabled={resetting}>
+                      disabled={resetting || !canManage}>
                 {resetting ? "Deleting…" : "Delete this demo project"}
               </button>
             </p>

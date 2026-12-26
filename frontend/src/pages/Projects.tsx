@@ -14,6 +14,7 @@ import LoadingState from "../components/ui/LoadingState";
 import ErrorState from "../components/ui/ErrorState";
 import { formatDateTime, projectLocation, runStatusLabel }
   from "../api/dashboardUtils";
+import { useAuth } from "../context/AuthContext";
 
 type SortKey = "recent" | "name" | "status";
 type ViewMode = "grid" | "table";
@@ -25,6 +26,7 @@ const VIEW_KEY = "fp_projects_view";
  *  Files. */
 export default function Projects() {
   const [params] = useSearchParams();
+  const { can } = useAuth();
   const needProject = params.get("need_project") === "1";
   const [data, setData] = useState<DashboardData | null>(null);
   const [err, setErr] = useState("");
@@ -96,7 +98,9 @@ export default function Projects() {
     <div>
       <PageHeader title="Projects"
         subtitle="All ecological audit projects on this workspace."
-        actions={<Link to="/new"><Button>New project</Button></Link>} />
+        actions={can("projects.manage")
+          ? <Link to="/new"><Button>New project</Button></Link>
+          : undefined} />
 
       {needProject && (
         <p className="approval-msg">
@@ -144,7 +148,7 @@ export default function Projects() {
               message={data.projects.length === 0
                 ? "Create a project or try the guided demo."
                 : "Try a different search or filter."}
-              action={data.projects.length === 0 &&
+              action={data.projects.length === 0 && can("projects.manage") &&
                 <Link to="/new"><Button>New project</Button></Link>} />
             </Card>
           )}

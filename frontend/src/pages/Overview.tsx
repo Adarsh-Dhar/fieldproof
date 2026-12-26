@@ -14,6 +14,7 @@ import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
 import { isEmptyDashboard, metricCards } from "../api/dashboardUtils";
 import MethodologyStatus from "../components/MethodologyStatus";
+import { useAuth } from "../context/AuthContext";
 
 /** Dashboard metric keys → My Work filter keys. The names differ, so a
  *  raw `?filter=` hand-off would land on "all" instead of the bucket the
@@ -30,6 +31,7 @@ const workFilter = (key: string) => WORK_FILTER_MAP[key] ?? key;
 export default function Overview() {
   const navigate = useNavigate();
   const { setProject } = useSelection();
+  const { can } = useAuth();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -180,7 +182,8 @@ export default function Overview() {
           </p>
         </div>
         <div className="row">
-          <Link to="/new"><Button>New project</Button></Link>
+          {can("projects.manage") &&
+            <Link to="/new"><Button>New project</Button></Link>}
           <button onClick={load} disabled={loading}>
             {loading ? "Refreshing…" : "Refresh"}
           </button>

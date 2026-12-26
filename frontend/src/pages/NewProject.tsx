@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type ProjectIn } from "../api/client";
+import { useAuth } from "../context/AuthContext";
+import Card from "../components/ui/Card";
 
 export default function NewProject() {
   const nav = useNavigate();
+  const { can } = useAuth();
   const [f, setF] = useState<ProjectIn>({
     name: "", lat: 52.0, lon: -1.5, jurisdiction: "England",
     survey_type: "NBW", timezone: "Europe/London", as_of: "",
@@ -22,6 +25,19 @@ export default function NewProject() {
       nav(`/projects/${encodeURIComponent(id)}/evidence/files`);
     } catch (ex: any) { setErr(String(ex.message ?? ex)); }
     finally { setBusy(false); }
+  }
+
+  if (!can("projects.manage")) {
+    return (
+      <section>
+        <h1>New project</h1>
+        <Card>
+          <p>Your role does not permit creating projects. Ask a project
+            manager or administrator to create the project, or sign in
+            with an account that has project-management access.</p>
+        </Card>
+      </section>
+    );
   }
 
   return (

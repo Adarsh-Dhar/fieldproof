@@ -322,7 +322,10 @@ def auth_me(request: Request):
     identity = getattr(request.state, "identity", None)
     if not identity:
         raise HTTPException(401, "not authenticated")
-    return {k: v for k, v in identity.items() if k != "permissions"} | {
+    # Never echo credential material back to the client.
+    public = {k: v for k, v in identity.items()
+              if k not in ("permissions", "password_hash")}
+    return public | {
         "permissions": sorted(identity.get("permissions") or [])}
 
 

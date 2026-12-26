@@ -3,7 +3,10 @@
 
 import { getAuth0Token } from "../auth0";
 
-const BASE = (import.meta as any).env?.VITE_API_URL ?? "/api";
+// `||` not `??`: Docker builds bake VITE_API_URL="" (empty but defined)
+// when the ARG is unset — an empty base would send API calls to SPA
+// routes that return index.html instead of JSON.
+const BASE = (import.meta as any).env?.VITE_API_URL || "/api";
 // Bearer token minted by POST /auth/session. The shared API key itself is
 // never stored in or shipped with the frontend bundle.
 const TOKEN_KEY = "fp_token";
@@ -112,8 +115,15 @@ async function accessToken(): Promise<string> {
   return (await getAuth0Token()) ?? getToken();
 }
 
+// Credential-minting endpoints are public: a stale bearer token must not
+// be attached (it would make a bad-password 401 look like an expired
+// session) and their 401s are credential failures, not session expiry.
+const PUBLIC_AUTH_PATHS = ["/auth/session", "/auth/login", "/auth/register"];
+
 async function req<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
   const token = await accessToken();
+  const isPublicAuth = PUBLIC_AUTH_PATHS.some((p) => path.startsWith(p));
+  const hadToken = !!token && !isPublicAuth;
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, {
@@ -122,7 +132,7 @@ async function req<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
         ...(opts.body && !(opts.body instanceof FormData)
           ? { "Content-Type": "application/json" }
           : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(hadToken ? { Authorization: `Bearer ${token}` } : {}),
         ...(opts.headers ?? {}),
       },
     });
@@ -137,7 +147,7 @@ async function req<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
     try {
       detail = (await res.json()).detail ?? detail;
     } catch { /* non-JSON error */ }
-    const { code, message } = friendlyMessage(res.status, detail, !!token);
+    const { code, message } = friendlyMessage(res.status, detail, hadToken);
     const ra = res.headers.get("Retry-After");
     throw new ApiError(res.status, code, message,
       ra ? parseInt(ra, 10) || null : null);

@@ -47,6 +47,9 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   const [err, setErr] = useState("");
   const [who, setWho] = useState(getCurrentUser());
   const [sso, setSso] = useState(false);
+  // null = not yet fetched; the UI stays permissive until /auth/me
+  // resolves (the backend remains the enforcement point regardless).
+  const [perms, setPerms] = useState<string[] | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -72,6 +75,15 @@ function AuthGate({ children }: { children: React.ReactNode }) {
             ? "login" : "ok"));
     })();
   }, []);
+
+  // Load the session's permission set once authenticated so pages can
+  // hide actions the role cannot perform (backend still enforces).
+  useEffect(() => {
+    if (state !== "ok") { setPerms(null); return; }
+    api.me()
+      .then((m) => setPerms(m.permissions ?? []))
+      .catch(() => setPerms([]));
+  }, [state]);
 
   async function submitUser(e: React.FormEvent) {
     e.preventDefault(); setErr("");
@@ -112,6 +124,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     }
     signOut();
     setWho(null);
+    setPerms(null);
     setState("login");
   }
 
@@ -203,8 +216,12 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       </section>
     );
   }
+  const can = (permission: string) =>
+    perms === null || perms.includes(permission);
   return (
-    <AuthContext.Provider value={{ user: who, logout }}>
+    <AuthContext.Provider value={{
+      user: who, permissions: perms ?? [], can, logout,
+    }}>
       {children}
     </AuthContext.Provider>
   );

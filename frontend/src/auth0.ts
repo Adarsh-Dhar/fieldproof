@@ -9,7 +9,8 @@ export interface Auth0Config {
   client_id: string;
 }
 
-const BASE = (import.meta as any).env?.VITE_API_URL ?? "/api";
+// `||` not `??`: an empty baked VITE_API_URL must still fall back to /api.
+const BASE = (import.meta as any).env?.VITE_API_URL || "/api";
 const REDIRECT_URI = `${window.location.origin}/`;
 
 let cfg: Auth0Config | null | undefined;

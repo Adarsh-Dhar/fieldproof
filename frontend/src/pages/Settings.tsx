@@ -118,21 +118,29 @@ function CredentialsCard({ me, isAdmin }: { me: Me; isAdmin: boolean }) {
     }
   }
 
+  const isReviewer = me.role === "ecologist_reviewer";
+
   return (
     <Card title="Professional credentials">
       <p className="hint">Submit qualification details for verification.
         Review decisions additionally require verified credentials when the
         deployment enforces credential checks.</p>
-      <form onSubmit={submit}>
-        <label>Credential details (JSON or free text)
-          <textarea rows={3} value={details}
-            onChange={(e) => setDetails(e.target.value)}
-            placeholder='{"body": "CIEEM", "level": "Member"}' />
-        </label>
-        {err && <p className="error">{err}</p>}
-        {msg && <p className="ok">{msg}</p>}
-        <Button disabled={busy}>{busy ? "Submitting…" : "Submit for verification"}</Button>
-      </form>
+      {isReviewer ? (
+        <form onSubmit={submit}>
+          <label>Credential details (JSON or free text)
+            <textarea rows={3} value={details}
+              onChange={(e) => setDetails(e.target.value)}
+              placeholder='{"body": "CIEEM", "level": "Member"}' />
+          </label>
+          {err && <p className="error">{err}</p>}
+          {msg && <p className="ok">{msg}</p>}
+          <Button disabled={busy}>{busy ? "Submitting…" : "Submit for verification"}</Button>
+        </form>
+      ) : (
+        <p className="hint">Only ecologist reviewer accounts submit
+          credentials — your role does not hold professional
+          qualifications to verify.</p>
+      )}
       {creds && creds.length > 0 && (
         <table>
           <thead>

@@ -3,7 +3,9 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError, type ProjectReadiness, type RunStatus }
   from "../api/client";
 import { useSelection } from "../api/selection";
+import { useAuth } from "../context/AuthContext";
 import AgentProgress from "../components/AgentProgress";
+import AgentExecutionTrace from "../components/AgentExecutionTrace";
 import StatusBadge from "../components/StatusBadge";
 import PageHeader from "../components/ui/PageHeader";
 import Card from "../components/ui/Card";
@@ -18,6 +20,7 @@ const READINESS_LABEL = {
 
 export default function AuditExecution() {
   const { project, runId, chooseRun, refreshRuns, Selectors } = useSelection();
+  const { can } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [offline, setOffline] = useState(false);
   const [status, setStatus] = useState<RunStatus | null>(null);
@@ -164,10 +167,13 @@ export default function AuditExecution() {
           Offline mode (scripted model — clearly labelled, not AI judgement)
         </label>
         <button onClick={start}
-                disabled={!project ||
+                disabled={!can("audits.run") || !project ||
                           startDisabled(readiness, warningsAcknowledged)}>
           Start audit
         </button>
+        {!can("audits.run") &&
+          <p className="hint">Your role cannot start audits — ask a
+            project manager.</p>}
         {err && <p className="error">{err}</p>}
       </Card>
       {status && (
@@ -202,6 +208,9 @@ export default function AuditExecution() {
             <pre className="approval-msg">{status.approval_message}</pre>
           )}
           <AgentProgress status={status} />
+          {(status.api_run_id || runId) && (
+            <AgentExecutionTrace runId={status.api_run_id || runId!} status={status} />
+          )}
           {status.approval && status.approval.decision && (
             <p>Decision: <StatusBadge value={status.approval.decision} /></p>
           )}

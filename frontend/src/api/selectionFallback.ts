@@ -9,5 +9,6 @@ export const FALLBACK: ProjectSelection = {
   runsProject: "",
   chooseRun: () => {},
   refreshRuns: async () => {},
+  refreshProjects: async () => {},
   loadError: "",
 };

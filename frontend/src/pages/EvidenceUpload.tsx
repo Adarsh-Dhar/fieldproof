@@ -7,6 +7,7 @@ import {
 } from "../api/uploadPlan";
 import PageHeader from "../components/ui/PageHeader";
 import Card from "../components/ui/Card";
+import { useAuth } from "../context/AuthContext";
 
 interface FailedUpload { path: string; message: string }
 interface Progress {
@@ -28,6 +29,8 @@ function pickedFrom(list: FileList | null, mode: UploadMode): PickedFile[] {
 
 export default function EvidenceUpload() {
   const { project, Selectors } = useSelection();
+  const { can } = useAuth();
+  const canManage = can("projects.manage");
   const [files, setFiles] = useState<FileInfo[]>([]);
   const [err, setErr] = useState("");
   const [plan, setPlan] = useState<SelectionPlan | null>(null);
@@ -57,7 +60,10 @@ export default function EvidenceUpload() {
     setProgress(null); setDone(false); setSelected(new Set());
     setDelMsg(""); }, [project]); // eslint-disable-line
 
-  const deletable = files.filter((f) => f.path !== "project.json");
+  // File listing is visible to evidence.read holders; upload and delete
+  // controls require projects.manage (enforced by the backend too).
+  const deletable = canManage
+    ? files.filter((f) => f.path !== "project.json") : [];
   const allSelected = deletable.length > 0 && selected.size === deletable.length;
 
   function toggleFile(path: string) {
@@ -218,6 +224,12 @@ export default function EvidenceUpload() {
           <p>Upload the report (PDF/DOCX/MD/TXT), observations.csv, surveys.csv,
             GeoJSON files and photos. Existing files are never overwritten.</p>
 
+          {!canManage && (
+            <p className="hint">Your role can view project files but cannot
+              upload or delete evidence — sign in as a project manager or
+              administrator.</p>
+          )}
+          {canManage && (<>
           <p>
             <strong>Upload survey documents and data</strong>{" "}
             <span className="hint">(PDF, DOCX, CSV, GeoJSON, JSON, MD, TXT,
@@ -238,6 +250,7 @@ export default function EvidenceUpload() {
               onChange={(e) => { inspect(e.target.files, "photos");
                                  e.target.value = ""; }} />
           </p>
+          </>)}
 
           {err && <p className="error">{err}</p>}
 
@@ -364,7 +377,8 @@ export default function EvidenceUpload() {
                   <td>
                     <input type="checkbox" checked={selected.has(f.path)}
                       onChange={() => toggleFile(f.path)}
-                      disabled={deleting || f.path === "project.json"}
+                      disabled={deleting || !canManage ||
+                                f.path === "project.json"}
                       aria-label={`Select ${f.path}`} />
                   </td>
                   <td><code>{f.path}</code>{f.path === "project.json" && " (protected)"}</td>

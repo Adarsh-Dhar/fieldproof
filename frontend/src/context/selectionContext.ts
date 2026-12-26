@@ -19,6 +19,9 @@ export interface ProjectSelection {
   /** Re-fetch the active project's run list (e.g. after starting a new
    *  audit) so selectors and deep-link validation see the new run. */
   refreshRuns: () => Promise<void>;
+  /** Re-fetch the project directory (e.g. after creating a project or
+   *  when the URL names a project missing from the cached list). */
+  refreshProjects: () => Promise<void>;
   loadError: string;
 }
 

@@ -4,6 +4,7 @@ import {
   CircleHelp, PanelLeftClose, PanelLeftOpen, Settings as SettingsIcon,
 } from "lucide-react";
 import { Link, NavLink } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 const LINKS = [
   { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
@@ -18,6 +19,7 @@ const COLLAPSED_KEY = "fp_sidebar_collapsed";
 export default function Sidebar({ open, onClose }: {
   open: boolean; onClose: () => void;
 }) {
+  const { can } = useAuth();
   const [collapsed, setCollapsed] = useState(
     () => localStorage.getItem(COLLAPSED_KEY) === "1");
 
@@ -46,11 +48,13 @@ export default function Sidebar({ open, onClose }: {
             {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
           </button>
         </div>
-        <Link to="/new" className="sidebar-new" onClick={onClose}
-              title={collapsed ? "New project" : undefined}>
-          <span className="sidebar-new-plus">+</span>
-          <span className="sidebar-new-label">New project</span>
-        </Link>
+        {can("projects.manage") && (
+          <Link to="/new" className="sidebar-new" onClick={onClose}
+                title={collapsed ? "New project" : undefined}>
+            <span className="sidebar-new-plus">+</span>
+            <span className="sidebar-new-label">New project</span>
+          </Link>
+        )}
         <nav>
           {LINKS.map(({ to, label, icon: Icon, ...rest }) => (
             <NavLink key={to} to={to} end={"end" in rest ? rest.end : false}

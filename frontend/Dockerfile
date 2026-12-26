@@ -6,8 +6,9 @@ COPY package.json package-lock.json* ./
 RUN npm ci || npm install
 COPY . .
 # VITE_API_URL is baked at build time; leave unset to use same-origin /api,
-# which nginx proxies to the backend service.
-ARG VITE_API_URL=
+# which nginx proxies to the backend service. Default to "/api" explicitly —
+# an empty string would override the client's fallback and break all calls.
+ARG VITE_API_URL=/api
 ENV VITE_API_URL=${VITE_API_URL}
 RUN npm run build
 

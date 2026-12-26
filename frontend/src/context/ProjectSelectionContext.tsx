@@ -40,6 +40,18 @@ export function ProjectSelectionProvider({ children }: { children: ReactNode }) 
   // request in flight, and it must not overwrite the newer A response.
   const reqSeq = useRef(0);
 
+  const refreshProjects = useCallback(async () => {
+    try {
+      const ps = await api.listProjects();
+      setProjects(ps);
+      setLoadError("");
+    } catch (e: any) {
+      setLoadError(`Could not reach the API: ${e.message}`);
+    } finally {
+      setProjectsLoaded(true);
+    }
+  }, []);
+
   useEffect(() => {
     api.listProjects().then((ps) => {
       setProjects(ps);
@@ -143,7 +155,8 @@ export function ProjectSelectionProvider({ children }: { children: ReactNode }) 
 
   const value: ProjectSelection = {
     projects, projectsLoaded, project, setProject,
-    runId, runs, runsLoaded, runsProject, chooseRun, refreshRuns, loadError,
+    runId, runs, runsLoaded, runsProject, chooseRun, refreshRuns,
+    refreshProjects, loadError,
   };
   return (
     <SelectionContext.Provider value={value}>
