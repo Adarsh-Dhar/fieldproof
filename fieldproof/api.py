@@ -1619,6 +1619,122 @@ def run_claims(run_id: str, request: Request = None):
             for cid, c in store.all_(run, "claim").items()]
 
 
+@app.get("/runs/{run_id}/claims/{claim_id}/history")
+def claim_deliberation_history(run_id: str, claim_id: str,
+                               request: Request = None):
+    """Return one claim's append-only AI deliberation and evidence lineage.
+
+    Claim history is readable with audits.read. Reviewer notes, evidence
+    requests and human remediation notes are independently filtered by their
+    established permissions. Original evidence content remains behind the
+    evidence.read endpoint and is fetched lazily by EvidenceReference.
+    """
+    identity = _require(request, "audits.read")
+    run = _resolve(run_id)
+    from . import deliberation
+    result = deliberation.build_history(run, claim_id)
+    if result is None:
+        raise HTTPException(404, "claim not found in this audit run")
+
+    def permitted(permission: str) -> bool:
+        try:
+            authn.require_permission(identity, permission)
+            return True
+        except HTTPException as exc:
+            if exc.status_code == 403:
+                return False
+            raise
+
+    review_access = permitted("findings.review")
+    request_access = permitted("evidence.request")
+    remediation_access = permitted("remediation.update")
+    result["human_review_access"] = review_access
+    result["evidence_request_access"] = request_access
+    result["remediation_access"] = remediation_access
+    precise_access = _precise_allowed(request)
+    if precise_access:
+        _audit_sensitive_access(
+            run, "claim_deliberation_precise_access", request,
+            claim_id=claim_id)
+
+    # Protect precise ecological locations that may appear inside free text,
+    # not just in structured coordinate fields. Apply the same treatment to
+    # all narrative records returned by this endpoint.
+    if not precise_access:
+        def redact_fields(items, fields):
+            for item in items or []:
+                for key in fields:
+                    if isinstance(item.get(key), str):
+                        item[key] = geo_privacy.redact_text(item[key])
+
+        redact_fields([result.get("claim", {})], ("quote", "source_locator"))
+        redact_fields([result.get("current_verdict", {})],
+                      ("reasoning", "safer_wording"))
+        redact_fields(result.get("revisions"),
+                      ("proposed_reasoning", "final_reasoning", "safer_wording"))
+        redact_fields(result.get("adversarial_events"), ("question", "challenge_reason"))
+        redact_fields(result.get("legacy_challenges"), ("question", "challenge_reason"))
+        redact_fields(result.get("human_reviews"), ("rationale",))
+        redact_fields(result.get("evidence_requests"),
+                      ("description", "requested_item", "instructions", "fulfil_note"))
+        redact_fields(result.get("evidence_request_events"), ("note",))
+        redact_fields(result.get("remediation_events"), ("note",))
+        redact_fields(result.get("related_findings"),
+                      ("subject", "message", "description", "recommendation"))
+        redact_fields(result.get("remediation_actions"), ("description",))
+        for action in result.get("remediation_actions", []):
+            tracking = action.get("tracking") or {}
+            if isinstance(tracking.get("note"), str):
+                tracking["note"] = geo_privacy.redact_text(tracking["note"])
+        for event in result.get("timeline", []):
+            redact_fields([event], ("reasoning", "question", "rationale", "note"))
+
+    # Apply permissions to each category independently. Project managers can
+    # see their evidence-request/remediation workflow without gaining access
+    # to credential-gated ecologist review notes. Auditors see only AI history.
+    if not review_access:
+        result["human_reviews"] = []
+        result["timeline"] = [
+            item for item in result.get("timeline", [])
+            if item.get("event_type") != "human_review"
+        ]
+    if not request_access:
+        result["evidence_requests"] = []
+        result["evidence_request_events"] = []
+        result["timeline"] = [
+            item for item in result.get("timeline", [])
+            if item.get("event_type") != "evidence_request"
+        ]
+    if not remediation_access:
+        result["remediation_events"] = []
+        for action in result.get("remediation_actions", []):
+            action.pop("tracking", None)
+        result["timeline"] = [
+            item for item in result.get("timeline", [])
+            if item.get("event_type") != "remediation_progress"
+        ]
+
+    hidden_relationships = set()
+    if not review_access:
+        hidden_relationships.add("human_review")
+    if not request_access:
+        hidden_relationships.update(("evidence_request_fulfilment",
+                                     "evidence_request_event"))
+    if not remediation_access:
+        hidden_relationships.add("human_remediation_progress")
+    if hidden_relationships:
+        for reference in result.get("evidence_lineage", []):
+            reference["relationships"] = [
+                rel for rel in reference.get("relationships", [])
+                if rel not in hidden_relationships
+            ]
+        result["evidence_lineage"] = [
+            item for item in result.get("evidence_lineage", [])
+            if item["relationships"]
+        ]
+    return result
+
+
 @app.get("/runs/{run_id}/actions")
 def run_actions(run_id: str, request: Request = None):
     """Remediation actions plus the latest HUMAN progress record.
@@ -1675,6 +1791,12 @@ def update_action_status(run_id: str, finding_id: str,
     action = store.get(run, "action", finding_id)
     if action is None:
         raise HTTPException(404, "remediation action not found")
+    related_finding = store.get(run, "finding", finding_id) or {}
+    claim_ids = list(related_finding.get("claim_ids") or [])
+    if related_finding.get("claim_id"):
+        claim_ids.append(related_finding["claim_id"])
+    claim_ids = sorted(set(claim_ids))
+    claim_id = claim_ids[0] if len(claim_ids) == 1 else None
     if not body.acknowledge:
         raise HTTPException(
             400,
@@ -1690,6 +1812,8 @@ def update_action_status(run_id: str, finding_id: str,
     event = {
         "event_id": uuid.uuid4().hex,
         "finding_id": finding_id,
+        "claim_id": claim_id,
+        "claim_ids": claim_ids,
         "run_id": run,
         "status": body.status,
         "reviewer": actor["reviewer"],
@@ -1705,6 +1829,8 @@ def update_action_status(run_id: str, finding_id: str,
     store.put(run, "action_status_event", event["event_id"], event)
     store.put(run, "action_status_latest", finding_id, {
         "finding_id": finding_id,
+        "claim_id": claim_id,
+        "claim_ids": claim_ids,
         "run_id": run,
         "status": body.status,
         "reviewer": actor["reviewer"],
@@ -2373,10 +2499,18 @@ def submit_finding_review(run_id: str, body: FindingReviewIn,
         elif prev and store.lookup(prev, eid) is not None:
             evidence_sources[eid] = prev
 
+    related_finding = current or ((diff or {}).get("previous_finding") or {})
+    claim_ids = list(related_finding.get("claim_ids") or [])
+    if related_finding.get("claim_id"):
+        claim_ids.append(related_finding["claim_id"])
+    claim_ids = sorted(set(claim_ids))
+    claim_id = claim_ids[0] if len(claim_ids) == 1 else None
     now = _utcnow()
     event = {
         "event_id": uuid.uuid4().hex,
         "finding_id": body.finding_id,
+        "claim_id": claim_id,
+        "claim_ids": claim_ids,
         "run_id": run,
         "reviewer": actor["reviewer"],
         "declared_role": actor["declared_role"],
@@ -2425,17 +2559,26 @@ def create_evidence_request(run_id: str, body: EvidenceRequestIn,
             "This audit is finalised. Start a re-audit "
             "to create new evidence requests.")
     project = _project_folder(run)
-    if store.get(run, "finding", body.finding_id) is None:
+    related_finding = store.get(run, "finding", body.finding_id)
+    if related_finding is None:
         prev = store.previous_run(project, run) if project else None
-        if not prev or store.get(prev, "finding", body.finding_id) is None:
+        related_finding = store.get(prev, "finding", body.finding_id) if prev else None
+        if related_finding is None:
             raise HTTPException(404, "finding not found in this run or its "
                                      "approved-baseline comparison")
+    claim_ids = list(related_finding.get("claim_ids") or [])
+    if related_finding.get("claim_id"):
+        claim_ids.append(related_finding["claim_id"])
+    claim_ids = sorted(set(claim_ids))
+    claim_id = claim_ids[0] if len(claim_ids) == 1 else None
     req_id = uuid.uuid4().hex
     now = _utcnow()
     rec = {
         "id": req_id,
         "run_id": run,
         "finding_id": body.finding_id,
+        "claim_id": claim_id,
+        "claim_ids": claim_ids,
         "request_type": body.request_type,
         "description": body.description,
         "requested_item": body.description,
@@ -2451,6 +2594,9 @@ def create_evidence_request(run_id: str, body: EvidenceRequestIn,
     event = {
         "event_id": uuid.uuid4().hex,
         "request_id": req_id,
+        "finding_id": body.finding_id,
+        "claim_id": claim_id,
+        "claim_ids": claim_ids,
         "event": "created",
         "run_id": run,
         "reviewer": actor["reviewer"],
@@ -2511,6 +2657,9 @@ def fulfill_evidence_request(run_id: str, request_id: str,
     event = {
         "event_id": uuid.uuid4().hex,
         "request_id": request_id,
+        "finding_id": req.get("finding_id"),
+        "claim_id": req.get("claim_id"),
+        "claim_ids": req.get("claim_ids", []),
         "event": "fulfilled",
         "run_id": run,
         "reviewer": actor["reviewer"],

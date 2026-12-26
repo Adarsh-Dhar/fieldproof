@@ -170,6 +170,18 @@ def _text_has_coordinates(text: str) -> bool:
     return bool(_COORD_WORD.search(text) or _COORD_PAIR.search(text))
 
 
+def redact_text(text: str) -> str:
+    """Coarsely remove coordinate pairs embedded in free-text narratives.
+
+    Structured coordinate fields are handled by ``redact``. This companion
+    protects quoted passages, model reasoning and reviewer notes that may
+    repeat a precise lat/lon pair as prose.
+    """
+    if not isinstance(text, str):
+        return text
+    return _COORD_PAIR.sub("[precise coordinates redacted]", text)
+
+
 def _pdf_has_coordinates(path) -> bool:
     """Scan extracted PDF text and embedded images; fail closed when the
     file or any embedded image is unreadable."""

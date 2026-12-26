@@ -754,3 +754,31 @@ button.dashboard-click { font: inherit; color: inherit; text-align: inherit; }
   .exec-operation summary { flex-wrap: wrap; }
   .exec-operation-meta { width: 100%; padding-left: 18px; }
 }
+
+/* Claim deliberation and evidence lineage */
+.claim-deliberation-toggle { margin-top: 10px; }
+.claim-deliberation-toggle button { min-height: 34px; }
+.claim-deliberation-panel { margin-top: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface, #fff); }
+.claim-deliberation-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.claim-deliberation-header-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.claim-deliberation-muted { color: var(--muted); font-size: 12px; margin: 4px 0; }
+.claim-deliberation-time { color: var(--muted); font-size: 11px; margin-left: auto; }
+.claim-deliberation-notice { border: 1px solid #e6c36a; background: #fff9e8; color: #71520b; border-radius: 6px; padding: 9px 11px; font-size: 12px; }
+.claim-deliberation-section { border-top: 1px solid var(--line); padding: 12px 0; }
+.claim-deliberation-section h4 { margin: 0 0 9px; font-size: 13px; }
+.claim-deliberation-event { border: 1px solid var(--line); border-radius: 7px; padding: 10px; margin: 8px 0; }
+.claim-deliberation-event p { font-size: 13px; white-space: pre-wrap; }
+.claim-deliberation-reasoning { background: var(--panel, #f7f8fa); border-radius: 6px; padding: 9px; margin: 8px 0; }
+.claim-deliberation-reasoning strong, .claim-deliberation-columns strong { font-size: 12px; }
+.claim-deliberation-reasoning p { margin: 5px 0 0; white-space: pre-wrap; }
+.claim-deliberation-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 8px 0; }
+.claim-deliberation-evidence { margin: 5px 0; }
+.claim-deliberation-guardrails { margin-top: 9px; border-left: 3px solid #c58a28; padding: 7px 10px; background: #fffaf0; }
+.claim-deliberation-guardrails > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; }
+.claim-deliberation-lineage { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; border-bottom: 1px dashed var(--line); padding: 7px 0; font-size: 12px; }
+.claim-deliberation-relations { display: block; color: var(--muted); font-size: 11px; margin-top: 3px; }
+@media (max-width: 720px) {
+  .claim-deliberation-columns { grid-template-columns: 1fr; }
+  .claim-deliberation-lineage { flex-direction: column; }
+  .claim-deliberation-time { margin-left: 0; }
+}

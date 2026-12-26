@@ -1314,3 +1314,14 @@ Audit Execution, and the Review Workbench human-decision events.
 - [x] Failure/retry/incomplete filters work (frontend-tested)
 - [x] JSON export preserves execution history (`GET /runs/{id}/execution` + UI export)
 - [x] Backend tests, frontend tests and production build pass
+
+## Claim Deliberation and Evidence Lineage — implementation added after the reported test baseline
+
+The claim-deliberation workstream adds append-only claim assessment revisions, separate adversarial-review events, deterministic guardrail summaries, claim-to-finding association, and a permission-filtered claim history API/UI. The details and storage model are documented in `CLAIM_DELIBERATION.md`.
+
+New tests added after the previously reported backend/frontend totals:
+
+- `tests/test_claim_deliberation.py`
+- `frontend/src/components/ClaimDeliberation.test.tsx`
+
+**Verification status:** these new tests are not included in the historical counts above. Python `compileall` succeeded during patch preparation. Backend pytest collection could not be completed in the patch-preparation environment because `google.adk` was not installed (`ModuleNotFoundError: google.adk`). Frontend dependencies were not installed in that environment, so frontend tests and `npm run build` were not independently executed. Run the new tests and full suites in the fully provisioned local project before marking this workstream accepted.

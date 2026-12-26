@@ -263,6 +263,10 @@ export const api = {
   trace: (id: string) => req<TraceData>(`/runs/${id}/trace`),
   compare: (id: string) => req<CompareData>(`/runs/${id}/compare`),
   claims: (id: string) => req<ClaimVerdictPair[]>(`/runs/${id}/claims`),
+  claimHistory: (runId: string, claimId: string) =>
+    req<ClaimDeliberationHistory>(
+      `/runs/${encodeURIComponent(runId)}/claims/${encodeURIComponent(claimId)}/history`,
+    ),
   actions: (id: string) => req<ActionItem[]>(`/runs/${id}/actions`),
   updateActionStatus: (
     runId: string,
@@ -730,6 +734,9 @@ export interface ClaimVerdictPair {
     quote: string;
     page?: number;
     source_locator?: string;
+    source_file_id?: string;
+    start_offset?: number;
+    end_offset?: number;
     type: string;
     species_group?: string;
   };
@@ -743,6 +750,120 @@ export interface ClaimVerdictPair {
     disputed?: boolean;
     human_review_required?: boolean;
   };
+}
+
+export interface ClaimRevision {
+  revision_id: string;
+  run_id: string;
+  claim_id: string;
+  version: number;
+  round: number;
+  actor: string;
+  assessment_status: string;
+  proposed_verdict?: string | null;
+  final_verdict: string;
+  proposed_reasoning?: string;
+  final_reasoning?: string;
+  evidence_for: string[];
+  evidence_against: string[];
+  missing: string[];
+  safer_wording?: string;
+  evidence_ids: string[];
+  guardrail_events: {
+    rule?: string;
+    proposed_verdict?: string;
+    final_verdict?: string;
+    status?: string;
+    event_id?: string;
+  }[];
+  timestamp: string;
+}
+
+export interface ClaimDeliberationEvent {
+  event_id: string;
+  run_id?: string;
+  claim_id: string;
+  actor: string;
+  round: number;
+  result: string;
+  question?: string;
+  challenge_reason?: string;
+  evidence_ids?: string[];
+  invalid_evidence_ids?: string[];
+  timestamp?: string;
+  legacy_record?: boolean;
+}
+
+export interface ClaimEvidenceLineage {
+  evidence_id: string;
+  source_run_id: string;
+  relationships: string[];
+  exists: boolean;
+  source_file?: string | null;
+  source_row?: number | string | null;
+  source_page?: number | null;
+  sha256?: string | null;
+}
+
+export interface ClaimDeliberationTimelineEvent {
+  timeline_id: string;
+  event_type: "assessment" | "adversarial_review" | "human_review"
+    | "evidence_request" | "remediation_progress" | string;
+  timestamp?: string;
+  actor?: string;
+  round?: number;
+  version?: number;
+  status?: string;
+  proposed_verdict?: string | null;
+  final_verdict?: string;
+  reasoning?: string;
+  question?: string;
+  reason_code?: string;
+  actor_role?: string;
+  rationale?: string;
+  note?: string;
+  finding_id?: string;
+  request_id?: string;
+  evidence_ids?: string[];
+  invalid_evidence_ids?: string[];
+  guardrail_events?: ClaimRevision["guardrail_events"];
+  legacy_record?: boolean;
+}
+
+export interface ClaimDeliberationHistory {
+  run_id: string;
+  claim: ClaimVerdictPair["claim"];
+  current_verdict: ClaimVerdictPair["verdict"];
+  current_review_status?: string | null;
+  revisions: ClaimRevision[];
+  adversarial_events: ClaimDeliberationEvent[];
+  legacy_challenges: {
+    claim_id: string;
+    round: number;
+    question?: string;
+    evidence_ids?: string[];
+    challenge_reason?: string;
+  }[];
+  human_reviews: HumanReviewEvent[];
+  related_findings: Finding[];
+  evidence_requests: EvidenceRequest[];
+  evidence_request_events: {
+    event_id: string;
+    request_id: string;
+    event: string;
+    timestamp: string;
+    evidence_ids?: string[];
+    submission_run_id?: string;
+    note?: string;
+  }[];
+  remediation_actions: (ActionItem & { tracking?: Record<string, any> })[];
+  remediation_events: Record<string, any>[];
+  timeline: ClaimDeliberationTimelineEvent[];
+  evidence_lineage: ClaimEvidenceLineage[];
+  history_complete: boolean;
+  human_review_access: boolean;
+  evidence_request_access: boolean;
+  remediation_access: boolean;
 }
 
 export interface ActionItem {

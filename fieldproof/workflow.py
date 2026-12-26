@@ -17,7 +17,7 @@ from google.adk.events import RequestInput
 from google.adk.workflow import START, JoinNode, node
 from pydantic import ValidationError
 
-from . import agents, checks, config, observability, report, store
+from . import agents, checks, config, deliberation, observability, report, store
 from .ingest import ingest, records
 
 log = logging.getLogger("fieldproof")
@@ -316,17 +316,29 @@ def _finding_relevant(f: dict, claim: dict, scope: set) -> bool:
 
 
 def _guard_intervention(run: str, claim: dict, rule: str,
-                        proposed: str, v: dict) -> None:
-    """Record one deterministic guardrail overriding the model's verdict."""
-    observability.emit(
+                        proposed: str, v: dict) -> dict | None:
+    """Record one deterministic guardrail decision, including no-op rejection."""
+    final_verdict = v.get("verdict")
+    return observability.emit(
         run, "guardrail_intervention", actor_type="decision",
-        actor="deterministic_guard", status="intervened",
+        actor="deterministic_guard",
+        status="intervened" if proposed != final_verdict else "citation_rejected",
         details={"claim_id": claim.get("claim_id"), "reason_code": rule,
-                 "proposed_verdict": proposed, "verdict": v.get("verdict")})
+                 "proposed_verdict": proposed, "verdict": final_verdict})
 
 
-def guard(run: str, claim: dict, v: dict) -> dict:
-    """Code limits on what the model may conclude."""
+def guard(run: str, claim: dict, v: dict,
+          interventions: list[dict] | None = None) -> dict:
+    """Code limits on what the model may conclude.
+
+    When ``interventions`` is supplied, append the exact deterministic events
+    that changed or constrained this assessment so the revision record can
+    show model proposal versus guarded result.
+    """
+    def record_intervention(rule: str, proposed: str) -> None:
+        event = _guard_intervention(run, claim, rule, proposed, v)
+        if event is not None and interventions is not None:
+            interventions.append(event)
     evidence_for, bad_for, expanded_for = _normalize_citations(
         run, v.get("evidence_for", []))
     evidence_against, bad_against, expanded_against = _normalize_citations(
@@ -340,9 +352,7 @@ def guard(run: str, claim: dict, v: dict) -> dict:
         proposed = v["verdict"]
         v.update(verdict="cannot_assess",
                  reasoning=f"Rejected: cited unknown evidence {bad}. " + v["reasoning"])
-        if proposed != "cannot_assess":
-            _guard_intervention(run, claim, "unknown_evidence_citations",
-                                proposed, v)
+        record_intervention("unknown_evidence_citations", proposed)
 
     # An absolute absence claim can never be 'supported' by survey records.
     if _is_absolute_absence(claim) and v["verdict"] in ("supported", "partly_supported"):
@@ -350,7 +360,7 @@ def guard(run: str, claim: dict, v: dict) -> dict:
         v.update(verdict="cannot_assess",
                  reasoning="Capped by rule: finite survey records cannot establish an "
                            "absolute species absence. " + v["reasoning"])
-        _guard_intervention(run, claim, "absolute_absence_cap", proposed, v)
+        record_intervention("absolute_absence_cap", proposed)
 
     # An observed non-detection cannot stand over critical or unassessed gaps
     # that are RELEVANT to this claim — an unrelated critical finding does not
@@ -366,7 +376,7 @@ def guard(run: str, claim: dict, v: dict) -> dict:
                  reasoning="Capped by rule: a non-detection cannot be confirmed over "
                            "critical or unassessed survey gaps relevant to this "
                            "claim. " + v["reasoning"])
-        _guard_intervention(run, claim, "non_detection_over_gaps", proposed, v)
+        record_intervention("non_detection_over_gaps", proposed)
 
     # 'supported' requires at least one valid supporting evidence reference.
     if v["verdict"] == "supported" and not _valid_ids(run, v.get("evidence_for", [])):
@@ -374,8 +384,7 @@ def guard(run: str, claim: dict, v: dict) -> dict:
         v.update(verdict="cannot_assess",
                  reasoning="Downgraded: a 'supported' verdict requires at least one "
                            "valid supporting evidence reference. " + v["reasoning"])
-        _guard_intervention(run, claim, "missing_supporting_evidence",
-                            proposed, v)
+        record_intervention("missing_supporting_evidence", proposed)
     return v
 
 
@@ -795,14 +804,27 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
                 "reviewer_question": questions.get(cid),
                 "previous": store.get(run, "verdict", cid)},
                 parent_operation_id=stage_op)
+            agent_succeeded = out is not None
             if out is None:
                 failures += 1
                 out = {"verdict": "cannot_assess",
                        "reasoning": "The auditor did not run; this claim cannot be assessed",
                        "evidence_for": [], "evidence_against": [], "missing": []}
+            proposed = dict(out) if agent_succeeded else None
             v = dict(out)
             v["claim_id"] = cid
-            guarded = guard(run, claims[cid], v)
+            guardrail_events: list[dict] = []
+            guarded = guard(run, claims[cid], v, interventions=guardrail_events)
+            # Preserve each assessment before the latest verdict is replaced
+            # by a later adversarially requested revision.
+            deliberation.record_assessment(
+                run, cid,
+                round_number=int(ctx.state.get("round", 0) or 0),
+                proposed=proposed,
+                guarded=guarded,
+                guardrail_events=guardrail_events,
+                assessment_status="success" if agent_succeeded else "agent_failed",
+            )
             store.put(run, "verdict", cid, guarded)
             observability.emit(
                 run, "claim_assessed", actor_type="decision", actor="claim_auditor",
@@ -864,6 +886,9 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
                 store.put(run, "review", rid, {"claim_id": cid, "round": rounds,
                                                "result": "not_run"})
                 store.put(run, "review_status", cid, "not_run")
+                deliberation.record_adversarial_review(
+                    run, cid, round_number=rounds, result="not_run",
+                    challenge_reason="reviewer_agent_failed")
                 store.put(run, "verdict", cid,
                           {**verdict, "human_review_required": True})
                 observability.emit(run, "review_decision", actor_type="decision",
@@ -881,6 +906,10 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
                     "invalid_ids": invalid,
                     **({"resolved_citations": expanded} if expanded else {})})
                 store.put(run, "review_status", cid, "invalid")
+                deliberation.record_adversarial_review(
+                    run, cid, round_number=rounds, result="invalid_evidence",
+                    invalid_evidence_ids=invalid,
+                    challenge_reason="unknown_evidence_reference")
                 store.put(run, "verdict", cid,
                           {**verdict, "human_review_required": True})
                 observability.emit(run, "review_decision", actor_type="decision",
@@ -896,6 +925,9 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
                                                **({"resolved_citations": expanded}
                                                   if expanded else {})})
                 store.put(run, "review_status", cid, "accepted")
+                deliberation.record_adversarial_review(
+                    run, cid, round_number=rounds, result="accepted",
+                    evidence_ids=valid)
                 observability.emit(run, "review_decision", actor_type="decision",
                                    actor="adversarial_reviewer", operation_id=stage_op,
                                    status="accepted",
@@ -914,6 +946,11 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
                                            "question": challenge["question"],
                                            "evidence_ids": valid})
             store.put(run, "review_status", cid, "challenged")
+            deliberation.record_adversarial_review(
+                run, cid, round_number=rounds, result="challenged",
+                question=challenge["question"],
+                challenge_reason=challenge["challenge_reason"],
+                evidence_ids=valid)
             observability.emit(run, "review_decision", actor_type="decision",
                                actor="adversarial_reviewer", operation_id=stage_op,
                                status="challenged",
@@ -977,6 +1014,14 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
                     "critical" if v["verdict"] in ("contradicted", "not_supported") else "high",
                     f"Claim {cid} is {v['verdict'].replace('_', ' ')}",
                     _valid_ids(run, v.get("evidence_against", [])))
+                previous_claim_finding = problems.get(f["id"]) or {}
+                claim_ids = set(previous_claim_finding.get("claim_ids", []))
+                if previous_claim_finding.get("claim_id"):
+                    claim_ids.add(previous_claim_finding["claim_id"])
+                claim_ids.add(cid)
+                f["claim_ids"] = sorted(claim_ids)
+                if len(claim_ids) == 1:
+                    f["claim_id"] = cid
                 store.put(run, "finding", f["id"], f)
                 problems[f["id"]] = f
         valid_actions = set()

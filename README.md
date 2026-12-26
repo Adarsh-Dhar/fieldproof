@@ -57,6 +57,7 @@ uvicorn fieldproof.api:app --port 8000
 | `POST /projects/{id}/runs?offline=true` | Start an audit (returns job id; `Idempotency-Key` header supported) |
 | `GET /runs/{id}` | Status, check/execution statuses, awaiting-approval flag |
 | `GET /runs/{id}/execution` | Append-only agent, tool, stage, decision and handoff trace (`audits.read`) |
+| `GET /runs/{id}/claims/{claim_id}/history` | Claim assessment revisions, deterministic guardrails, adversarial review and permission-filtered evidence lineage (`audits.read`) |
 | `GET /runs/{id}/findings` `/claims` `/actions` | Results |
 | `GET /runs/{id}/source/{path}` | Original evidence file from the immutable audit snapshot (SHA-256 verified; `?row=N` for CSV/text previews) |
 | `POST /runs/{id}/approval` | Submit `{decision, comment, acknowledge}` while paused — approver identity comes from the session |
@@ -64,7 +65,7 @@ uvicorn fieldproof.api:app --port 8000
 | `GET /runs/{id}/report` `/report.pdf` `/evidence.zip` | Report and evidence exports |
 | `GET /demo/preflight` · `POST /demo/projects/{id}/reset` | Golden-path demo checks and synthetic-project cleanup |
 
-The Agent Execution Observatory is documented in `AGENT_EXECUTION_OBSERVATORY.md`. It reads append-only, privacy-conscious events from each audit run and can be opened from the Audit Execution page.
+The Agent Execution Observatory is documented in `AGENT_EXECUTION_OBSERVATORY.md`. It reads append-only, privacy-conscious events from each audit run and can be opened from the Audit Execution page. Claim Deliberation and Evidence Lineage is documented in `CLAIM_DELIBERATION.md`; expand an individual claim in Claim Review to inspect model revisions, deterministic guardrail interventions, adversarial decisions, authorised human review records and source lineage.
 
 The audit worker blocks at the human-review step until `POST .../approval`
 supplies a decision. Job records persist in `FIELDPROOF_OUTPUT/fieldproof.db`

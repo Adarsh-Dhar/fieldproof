@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, type ClaimVerdictPair, type Challenges } from "../api/client";
 import { useSelection } from "../api/selection";
 import EvidenceReference from "../components/EvidenceReference";
+import ClaimDeliberation from "../components/ClaimDeliberation";
 import StatusBadge from "../components/StatusBadge";
 import PageHeader from "../components/ui/PageHeader";
 import Card from "../components/ui/Card";
@@ -14,9 +15,10 @@ export default function ClaimReview() {
   const [pairs, setPairs] = useState<ClaimVerdictPair[]>([]);
   const [ch, setCh] = useState<Challenges | null>(null);
   const [err, setErr] = useState("");
+  const [expandedClaims, setExpandedClaims] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    setPairs([]); setCh(null); setErr("");
+    setPairs([]); setCh(null); setErr(""); setExpandedClaims({});
     if (runId) {
       api.claims(runId).then(setPairs)
         .catch((e) => setErr(`Could not load claims: ${e.message}`));
@@ -73,6 +75,24 @@ export default function ClaimReview() {
               )}
               {v.safer_wording && (
                 <p className="safer">Supportable wording: {v.safer_wording}</p>
+              )}
+              <div className="claim-deliberation-toggle">
+                <button
+                  type="button"
+                  className="secondary"
+                  aria-expanded={!!expandedClaims[c.claim_id]}
+                  onClick={() => setExpandedClaims((current) => ({
+                    ...current,
+                    [c.claim_id]: !current[c.claim_id],
+                  }))}
+                >
+                  {expandedClaims[c.claim_id]
+                    ? "Hide deliberation history"
+                    : "View deliberation and evidence lineage"}
+                </button>
+              </div>
+              {expandedClaims[c.claim_id] && (
+                <ClaimDeliberation runId={runId} claimId={c.claim_id} />
               )}
             </div>
           ))}
