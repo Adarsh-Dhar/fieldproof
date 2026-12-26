@@ -38,8 +38,17 @@ Tool events include `tool_started`, `tool_completed` and `tool_failed`.
 
 Decision events include `claim_extraction_result`,
 `deterministic_check_result`, `claim_assessed`, `review_decision`,
-`remediation_plan_saved`, `human_approval_requested` and
-`human_approval_recorded`.
+`remediation_plan_saved`, `guardrail_intervention`,
+`human_approval_requested` and `human_approval_recorded`.
+
+`guardrail_intervention` records each deterministic rule that overrides a
+model-proposed verdict, including the rule name, the proposed verdict and the
+final verdict — so guardrail action is visible per claim rather than only in
+the aggregate verdict.
+
+Every workflow node is wrapped so an unexpected exception closes the open
+stage with `stage_failed` and the run with `workflow_failed`; a `stage_started`
+event can never be left dangling without a terminal event.
 
 ## Privacy model
 
@@ -59,7 +68,8 @@ score.
 2. Sign in using an account with permission to read audits.
 3. Open a project's Audit Execution page and select a run.
 4. Expand **Execution Observatory**.
-5. Use Workflow, Agents, Tools and Event timeline tabs.
+5. Use the All / Failures / Retries / Incomplete filter chips to isolate
+   problem events across the Workflow, Agents, Tools and Event timeline tabs.
 6. Export the safe execution trace as JSON when needed.
 
 The JSON export contains hashes and summaries, not full source contents.

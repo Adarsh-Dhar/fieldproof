@@ -24,6 +24,7 @@ SAFE_DETAIL_KEYS = {
     "output_schema", "result_count", "round", "accepted",
     "invocation_id", "function_call_id", "agent_name", "actor_id", "actor_role", "tool_count",
     "claim_count", "page_count", "duration_ms", "files_count",
+    "proposed_verdict", "guardrail_rule",
 }
 
 

@@ -690,6 +690,12 @@ button.dashboard-click { font: inherit; color: inherit; text-align: inherit; }
 .exec-observatory-summary { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 10px 0;
   color: var(--muted); font-size: 11px; border-bottom: 1px solid var(--line); }
 .exec-observatory-summary strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.exec-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.exec-filter-chip { border: 1px solid var(--line); background: #fff; color: var(--muted);
+  border-radius: 999px; padding: 4px 11px; font: inherit; font-size: 11px; cursor: pointer; }
+.exec-filter-chip:hover { background: var(--bg); color: var(--ink); }
+.exec-filter-chip.active { background: var(--accent); border-color: var(--accent);
+  color: #fff; font-weight: 700; }
 .exec-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 12px 0 14px; overflow-x: auto; }
 .exec-tabs button { border: 0; border-bottom: 2px solid transparent; padding: 9px 12px;
   background: transparent; cursor: pointer; white-space: nowrap; color: var(--muted); font: inherit; font-size: 12px; }

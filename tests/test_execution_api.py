@@ -2,7 +2,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from fieldproof import api, config, observability, store
+from fieldproof import api, config, observability, store, workflow
 
 
 @pytest.fixture()
@@ -88,3 +88,108 @@ def test_execution_limit_is_validated(client):
     store.put(run, "meta", "project", {"folder": "demo"})
     assert client.get(f"/runs/{run}/execution?limit=0").status_code == 400
     assert client.get(f"/runs/{run}/execution?limit=5001").status_code == 400
+
+
+@pytest.fixture()
+def store_sandbox(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "PROJECTS", tmp_path / "projects")
+    monkeypatch.setattr(config, "OUTPUT", tmp_path / "runs")
+    config.PROJECTS.mkdir(parents=True, exist_ok=True)
+
+
+def test_guardrail_intervention_is_recorded_per_rule(store_sandbox):
+    run = "guard-run"
+    store.put(run, "meta", "project", {"folder": "demo"})
+    claim = {"claim_id": "C-1", "type": "species_absence",
+             "quote": "The site contains no bats."}
+
+    verdict = workflow.guard(run, claim, {
+        "verdict": "supported", "reasoning": "model says so",
+        "evidence_for": [], "evidence_against": []})
+    assert verdict["verdict"] == "cannot_assess"
+
+    events = [e for e in store.all_(run, "execution_event").values()
+              if e["event_type"] == "guardrail_intervention"]
+    assert len(events) == 1
+    assert events[0]["actor"] == "deterministic_guard"
+    assert events[0]["details"]["reason_code"] == "absolute_absence_cap"
+    assert events[0]["details"]["proposed_verdict"] == "supported"
+    assert events[0]["details"]["verdict"] == "cannot_assess"
+
+
+def test_unknown_evidence_citation_guardrail_is_recorded(store_sandbox):
+    run = "guard-citation-run"
+    store.put(run, "meta", "project", {"folder": "demo"})
+    claim = {"claim_id": "C-2", "type": "other", "quote": "A quote."}
+
+    verdict = workflow.guard(run, claim, {
+        "verdict": "supported", "reasoning": "model says so",
+        "evidence_for": ["NOPE-1"], "evidence_against": []})
+    assert verdict["verdict"] == "cannot_assess"
+
+    events = [e for e in store.all_(run, "execution_event").values()
+              if e["event_type"] == "guardrail_intervention"]
+    assert [e["details"]["reason_code"] for e in events] == [
+        "unknown_evidence_citations"]
+
+
+def test_unexpected_stage_exception_records_stage_and_workflow_failure(store_sandbox):
+    run = "stage-fail-run"
+    store.put(run, "meta", "project", {"folder": "demo"})
+
+    @workflow._guard_stage
+    def boom():
+        workflow._begin_stage(run, "intake")
+        raise RuntimeError("unexpected boom")
+
+    with pytest.raises(RuntimeError):
+        boom()
+
+    events = list(store.all_(run, "execution_event").values())
+    types = [e["event_type"] for e in events]
+    assert "stage_started" in types
+    assert "stage_failed" in types
+    assert "workflow_failed" in types
+    failed = next(e for e in events if e["event_type"] == "stage_failed")
+    assert failed["status"] == "failed"
+    assert failed["error_code"] == "RuntimeError"
+
+
+def test_stage_guard_ignores_already_terminal_stage(store_sandbox):
+    run = "stage-terminal-run"
+    store.put(run, "meta", "project", {"folder": "demo"})
+
+    @workflow._guard_stage
+    def completes_then_raises():
+        op = workflow._begin_stage(run, "intake")
+        observability.emit(run, "stage_completed", actor_type="stage",
+                           actor="intake", operation_id=op, status="success")
+        raise RuntimeError("late boom")
+
+    with pytest.raises(RuntimeError):
+        completes_then_raises()
+
+    events = list(store.all_(run, "execution_event").values())
+    stage_events = [e for e in events
+                    if e.get("actor_type") == "stage"
+                    and e["event_type"].startswith("stage_")]
+    assert [e["event_type"] for e in stage_events] == [
+        "stage_started", "stage_completed"]
+    assert any(e["event_type"] == "workflow_failed" for e in events)
+
+
+def test_active_agent_operation_links_tools_to_running_agent(store_sandbox):
+    run = "parent-run"
+    store.put(run, "meta", "project", {"folder": "demo"})
+    observability.emit(run, "agent_started", actor_type="agent",
+                       actor="claim_auditor", operation_id="op-a1")
+    observability.emit(run, "agent_completed", actor_type="agent",
+                       actor="claim_auditor", operation_id="op-a1",
+                       status="success")
+    observability.emit(run, "agent_started", actor_type="agent",
+                       actor="reviewer", operation_id="op-a2")
+
+    assert observability.active_agent_operation(run, "reviewer") == "op-a2"
+    assert observability.active_agent_operation(run, "claim_auditor") is None
+    assert observability.active_agent_operation(run, "unknown") is None
+    assert observability.active_agent_operation("", "reviewer") is None

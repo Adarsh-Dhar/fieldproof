@@ -42,12 +42,25 @@ def observed_tool(fn: Callable) -> Callable:
 
         operation_id = uuid.uuid4().hex
         started = time.monotonic()
-        invocation_id = getattr(context, "invocation_id", None)
+        # ADK 2.x exposes the invocation context publicly; fall back to the
+        # private attribute for older versions so parent correlation degrades
+        # gracefully instead of breaking the tool call.
+        invocation_context = None
+        get_ctx = getattr(context, "get_invocation_context", None)
+        if callable(get_ctx):
+            try:
+                invocation_context = get_ctx()
+            except Exception:
+                invocation_context = None
+        if invocation_context is None:
+            invocation_context = getattr(context, "_invocation_context", None)
+        invocation_id = (getattr(invocation_context, "invocation_id", None)
+                         or getattr(context, "invocation_id", None))
         function_call_id = getattr(context, "function_call_id", None)
-        invocation_context = getattr(context, "_invocation_context", None)
         active_agent = getattr(invocation_context, "agent", None)
         agent_name = (getattr(context, "agent_name", None)
-                      or getattr(active_agent, "name", None))
+                      or getattr(active_agent, "name", None)
+                      or getattr(active_agent, "canonical_name", None))
         parent_operation_id = observability.active_agent_operation(run_id, agent_name)
         safe_details = {
             "tool_name": fn.__name__,

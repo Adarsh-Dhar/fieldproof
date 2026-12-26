@@ -1,5 +1,8 @@
 """The ADK graph: ingest -> intake -> 4 checks -> join -> audit <-> review -> plan -> approval."""
 import asyncio
+import contextvars
+import functools
+import inspect
 import json
 import logging
 import random
@@ -129,6 +132,82 @@ def _status(run: str, key: str, value: str) -> None:
     store.put(run, "check_status", key, value)
 
 
+# The stage a node is currently executing, so an unexpected exception can
+# still close it. ContextVars are per-asyncio-Task, so parallel check nodes
+# each see their own scope.
+_stage_scope: contextvars.ContextVar = contextvars.ContextVar(
+    "fieldproof_open_stage", default=None)
+
+
+def _begin_stage(run: str, actor: str, **emit_kwargs) -> str:
+    """Open a stage: emit stage_started and remember it for the failure guard."""
+    op = uuid.uuid4().hex
+    _stage_scope.set({"run": run, "actor": actor, "operation_id": op,
+                      "started": time.monotonic()})
+    observability.emit(run, "stage_started", actor_type="stage", actor=actor,
+                       operation_id=op, **emit_kwargs)
+    return op
+
+
+def _fail_open_stage(exc: BaseException) -> None:
+    """Close the open stage and the workflow after an unexpected error.
+
+    Nodes record their own expected failures; this catches whatever escapes
+    so a stage_started never dangles without a terminal event. Stages that
+    already recorded a terminal event are left alone.
+    """
+    scope = _stage_scope.get()
+    run = (scope or {}).get("run")
+    if not run:
+        return
+    events = list(store.all_(run, "execution_event").values())
+    terminal = {"stage_completed", "stage_failed", "stage_skipped"}
+    op = scope.get("operation_id")
+    if op and not any(e.get("operation_id") == op
+                      and e.get("event_type") in terminal for e in events):
+        observability.emit(
+            run, "stage_failed", actor_type="stage",
+            actor=scope.get("actor", "workflow"), operation_id=op,
+            status="failed",
+            duration_ms=int((time.monotonic() - scope["started"]) * 1000),
+            error=exc)
+    if not any(e.get("event_type") == "workflow_failed" for e in events):
+        observability.emit(run, "workflow_failed", actor_type="workflow",
+                           actor="fieldproof", status="failed", error=exc)
+
+
+def _guard_stage(fn):
+    """Ensure an unexpected node exception closes the open stage + workflow."""
+    if inspect.isasyncgenfunction(fn):
+        @functools.wraps(fn)
+        async def gen_wrapper(*args, **kwargs):
+            try:
+                async for item in fn(*args, **kwargs):
+                    yield item
+            except Exception as exc:
+                _fail_open_stage(exc)
+                raise
+        return gen_wrapper
+    if asyncio.iscoroutinefunction(fn):
+        @functools.wraps(fn)
+        async def async_wrapper(*args, **kwargs):
+            try:
+                return await fn(*args, **kwargs)
+            except Exception as exc:
+                _fail_open_stage(exc)
+                raise
+        return async_wrapper
+
+    @functools.wraps(fn)
+    def sync_wrapper(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except Exception as exc:
+            _fail_open_stage(exc)
+            raise
+    return sync_wrapper
+
+
 def _is_absolute_absence(claim: dict) -> bool:
     """True only for claims of absolute absence, not observed non-detections.
 
@@ -236,6 +315,16 @@ def _finding_relevant(f: dict, claim: dict, scope: set) -> bool:
     return False
 
 
+def _guard_intervention(run: str, claim: dict, rule: str,
+                        proposed: str, v: dict) -> None:
+    """Record one deterministic guardrail overriding the model's verdict."""
+    observability.emit(
+        run, "guardrail_intervention", actor_type="decision",
+        actor="deterministic_guard", status="intervened",
+        details={"claim_id": claim.get("claim_id"), "reason_code": rule,
+                 "proposed_verdict": proposed, "verdict": v.get("verdict")})
+
+
 def guard(run: str, claim: dict, v: dict) -> dict:
     """Code limits on what the model may conclude."""
     evidence_for, bad_for, expanded_for = _normalize_citations(
@@ -248,14 +337,20 @@ def guard(run: str, claim: dict, v: dict) -> dict:
         v["resolved_citations"] = expanded
     bad = bad_for + bad_against
     if bad:
+        proposed = v["verdict"]
         v.update(verdict="cannot_assess",
                  reasoning=f"Rejected: cited unknown evidence {bad}. " + v["reasoning"])
+        if proposed != "cannot_assess":
+            _guard_intervention(run, claim, "unknown_evidence_citations",
+                                proposed, v)
 
     # An absolute absence claim can never be 'supported' by survey records.
     if _is_absolute_absence(claim) and v["verdict"] in ("supported", "partly_supported"):
+        proposed = v["verdict"]
         v.update(verdict="cannot_assess",
                  reasoning="Capped by rule: finite survey records cannot establish an "
                            "absolute species absence. " + v["reasoning"])
+        _guard_intervention(run, claim, "absolute_absence_cap", proposed, v)
 
     # An observed non-detection cannot stand over critical or unassessed gaps
     # that are RELEVANT to this claim — an unrelated critical finding does not
@@ -266,16 +361,21 @@ def guard(run: str, claim: dict, v: dict) -> dict:
             and _finding_relevant(f, claim, scope)]
     if claim.get("type") in ("absence", "species_absence") and gaps \
             and v["verdict"] in ("supported", "partly_supported"):
+        proposed = v["verdict"]
         v.update(verdict="not_supported",
                  reasoning="Capped by rule: a non-detection cannot be confirmed over "
                            "critical or unassessed survey gaps relevant to this "
                            "claim. " + v["reasoning"])
+        _guard_intervention(run, claim, "non_detection_over_gaps", proposed, v)
 
     # 'supported' requires at least one valid supporting evidence reference.
     if v["verdict"] == "supported" and not _valid_ids(run, v.get("evidence_for", [])):
+        proposed = v["verdict"]
         v.update(verdict="cannot_assess",
                  reasoning="Downgraded: a 'supported' verdict requires at least one "
                            "valid supporting evidence reference. " + v["reasoning"])
+        _guard_intervention(run, claim, "missing_supporting_evidence",
+                            proposed, v)
     return v
 
 
@@ -444,6 +544,7 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
 
     def load_project(node_input):
         text = node_input if isinstance(node_input, str) else "".join(p.text or "" for p in node_input.parts)
+        _stage_scope.set(None)
         run = uuid.uuid4().hex[:8]
         workflow_started = time.monotonic()
         store.put(run, "meta", "runtime", {
@@ -456,9 +557,7 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
             run, "workflow_started", actor_type="workflow", actor="fieldproof",
             details={"mode": "offline" if offline else "live"},
         )
-        ingestion_op = uuid.uuid4().hex
-        observability.emit(run, "stage_started", actor_type="stage",
-                           actor="ingestion", operation_id=ingestion_op)
+        ingestion_op = _begin_stage(run, "ingestion")
         try:
             ingest(run, text)
             store.put(run, "meta", "offline", offline)
@@ -485,13 +584,14 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
             raise
         return Event(output=run, state={"run_id": run, "round": 0})
 
+    load_project = _guard_stage(load_project)
+
     @node(rerun_on_resume=True)
+    @_guard_stage
     async def intake(ctx: Context, node_input: str):
         run = node_input
-        stage_op = uuid.uuid4().hex
+        stage_op = _begin_stage(run, "intake")
         stage_started = time.monotonic()
-        observability.emit(run, "stage_started", actor_type="stage",
-                           actor="intake", operation_id=stage_op)
         pages = [{"page": p["page"], "locator": p.get("locator"), "text": p["text"]}
                  for p in records(run, "page")]
         page_docs = records(run, "page")
@@ -592,10 +692,8 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
     def checker(name: str):
         async def check(ctx: Context, node_input: str):
             run = node_input
-            check_operation = uuid.uuid4().hex
+            check_operation = _begin_stage(run, f"{name}_check")
             check_started = time.monotonic()
-            observability.emit(run, "stage_started", actor_type="stage",
-                               actor=f"{name}_check", operation_id=check_operation)
             check_error = None
             try:
                 found = checks.CHECKS[name](run)
@@ -673,14 +771,14 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
                          "target_stage": "join_checks"},
             )
             return len(found)
-        return node(check, name=f"check_{name}", rerun_on_resume=True)
+        return node(_guard_stage(check), name=f"check_{name}", rerun_on_resume=True)
 
     join = JoinNode(name="join_checks")
 
     @node(rerun_on_resume=True)
+    @_guard_stage
     async def audit(ctx: Context, node_input):
         run, questions = ctx.state["run_id"], ctx.state.get("questions", {})
-        stage_op = uuid.uuid4().hex
         stage_started = time.monotonic()
         claims = store.all_(run, "claim")
         failures = 0
@@ -688,9 +786,8 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
                            actor="join_checks_to_claim_auditor",
                            details={"source_stage": "join_checks",
                                     "target_stage": "claim_audit"})
-        observability.emit(run, "stage_started", actor_type="stage",
-                           actor="claim_audit", operation_id=stage_op,
-                           details={"round": ctx.state.get("round", 0)})
+        stage_op = _begin_stage(run, "claim_audit",
+                                details={"round": ctx.state.get("round", 0)})
         for cid in (questions or claims):
             out = await ask(ctx, "claim_auditor", {
                 "claim_id": cid, "claim": claims[cid],
@@ -744,15 +841,14 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
         return list(questions or claims)
 
     @node(rerun_on_resume=True)
+    @_guard_stage
     async def review(ctx: Context, node_input: list):
         run, rounds, questions = ctx.state["run_id"], ctx.state["round"] + 1, {}
-        stage_op = uuid.uuid4().hex
         stage_started = time.monotonic()
         claims = store.all_(run, "claim")
         failures = 0
-        observability.emit(run, "stage_started", actor_type="stage",
-                           actor="adversarial_review", operation_id=stage_op,
-                           details={"round": rounds})
+        stage_op = _begin_stage(run, "adversarial_review",
+                                details={"round": rounds})
         for cid in node_input:
             verdict = store.get(run, "verdict", cid)
             out = await ask(ctx, "reviewer", {"claim_id": cid, "claim": claims[cid],
@@ -862,16 +958,15 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
                     state={"round": rounds, "questions": questions})
 
     @node(rerun_on_resume=True)
+    @_guard_stage
     async def remediate(ctx: Context, node_input: str):
         run = node_input
-        stage_op = uuid.uuid4().hex
         stage_started = time.monotonic()
         observability.emit(run, "handoff", actor_type="handoff",
                            actor="review_to_remediation",
                            details={"source_stage": "adversarial_review",
                                     "target_stage": "remediation"})
-        observability.emit(run, "stage_started", actor_type="stage",
-                           actor="remediation", operation_id=stage_op)
+        stage_op = _begin_stage(run, "remediation")
         problems = dict(store.all_(run, "finding"))
         for cid, v in store.all_(run, "verdict").items():
             if v["verdict"] != "supported" or v.get("disputed"):
@@ -985,7 +1080,8 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
                         "review remain open. " if critical or disputed or needs_human
                         else "")
         if iid not in ctx.resume_inputs:
-            approval_op = uuid.uuid4().hex
+            approval_op = _begin_stage(run, "approval",
+                                       status="awaiting_approval")
             observability.emit(run, "human_approval_requested", actor_type="human",
                                actor="reviewer", operation_id=approval_op,
                                status="awaiting_approval",
@@ -994,9 +1090,6 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
                                              "human_review_required": len(needs_human)},
                                details={"finding_count": len(critical),
                                         "claim_count": len(disputed) + len(needs_human)})
-            observability.emit(run, "stage_started", actor_type="stage",
-                               actor="approval", operation_id=approval_op,
-                               status="awaiting_approval")
             yield RequestInput(
                 interrupt_id=iid,
                 message=f"{pending_note}Draft report: {report.build(run)}\n\n"
@@ -1032,6 +1125,9 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
         approval_op = next((event.get("operation_id")
                             for event in reversed(list(store.all_(run, "execution_event").values()))
                             if event.get("event_type") == "human_approval_requested"), None) or uuid.uuid4().hex
+        _stage_scope.set({"run": run, "actor": "approval",
+                          "operation_id": approval_op,
+                          "started": time.monotonic()})
         observability.emit(
             run, "human_approval_recorded", actor_type="human", actor=reviewer or "reviewer",
             operation_id=approval_op, status=decision,
@@ -1054,7 +1150,7 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
                            details={"status": decision})
         yield Event(output={"run_id": run, "decision": decision, "report": report.build(run)})
 
-    approve = node(approval, name="human_review", rerun_on_resume=True)
+    approve = node(_guard_stage(approval), name="human_review", rerun_on_resume=True)
     check_nodes = tuple(checker(n) for n in checks.CHECKS)
     return Workflow(name="fieldproof", edges=[
         (START, load_project, intake, check_nodes, join, audit, review),

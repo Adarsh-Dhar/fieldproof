@@ -6,6 +6,39 @@ import { api, ApiError, type ExecutionEvent, type ExecutionOperation,
          type ExecutionTrace, type RunStatus } from "../api/client";
 
 type Tab = "workflow" | "agents" | "tools" | "events";
+type ProblemFilter = "all" | "failures" | "retries" | "incomplete";
+
+const PROBLEM_FILTERS: { id: ProblemFilter; title: string }[] = [
+  { id: "all", title: "All" },
+  { id: "failures", title: "Failures" },
+  { id: "retries", title: "Retries" },
+  { id: "incomplete", title: "Incomplete" },
+];
+
+const INCOMPLETE_STATUSES = new Set([
+  "partial", "skipped", "not_run", "incomplete", "not_applicable",
+  "awaiting_approval", "running", "challenged", "disputed", "invalid",
+]);
+
+function eventMatchesFilter(event: ExecutionEvent, filter: ProblemFilter): boolean {
+  if (filter === "all") return true;
+  const status = (event.status ?? "").toLowerCase();
+  const type = event.event_type;
+  if (filter === "failures") {
+    return type.includes("failed") || type.includes("failure")
+      || !!event.error_code || status === "failed" || status === "invalid_evidence";
+  }
+  if (filter === "retries") return type.includes("retry");
+  return INCOMPLETE_STATUSES.has(status) || type.endsWith("_skipped");
+}
+
+function operationMatchesFilter(item: ExecutionOperation, filter: ProblemFilter): boolean {
+  if (filter === "all") return true;
+  const status = (item.status ?? "").toLowerCase();
+  if (filter === "failures") return status === "failed" || !!item.error_code;
+  if (filter === "retries") return item.retries > 0;
+  return INCOMPLETE_STATUSES.has(status);
+}
 
 function formatDuration(value?: number | null): string {
   if (value == null) return "—";
@@ -38,10 +71,15 @@ function Metric({ label: title, value, icon }: {
   );
 }
 
-function OperationList({ items, kind }: {
+function OperationList({ items, kind, emptyHint }: {
   items: ExecutionOperation[]; kind: "agent" | "tool" | "stage";
+  emptyHint?: string;
 }) {
-  if (!items.length) return <div className="exec-empty">No {kind} events have been recorded yet.</div>;
+  if (!items.length) return (
+    <div className="exec-empty">
+      {emptyHint ?? `No ${kind} events have been recorded yet.`}
+    </div>
+  );
   return (
     <div className="exec-operation-list">
       {items.map((item) => (
@@ -112,6 +150,7 @@ export default function AgentExecutionTrace({
   const [trace, setTrace] = useState<ExecutionTrace | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("workflow");
+  const [filter, setFilter] = useState<ProblemFilter>("all");
   const [refreshing, setRefreshing] = useState(false);
 
   const terminal = !!status?.finished || !!status?.error || !!status?.awaiting_approval;
@@ -146,6 +185,24 @@ export default function AgentExecutionTrace({
   const handoffs = useMemo(
     () => (trace?.events ?? []).filter((event) => event.event_type === "handoff"),
     [trace],
+  );
+
+  const visibleAgents = useMemo(
+    () => (trace?.agents ?? []).filter((item) => operationMatchesFilter(item, filter)),
+    [trace, filter],
+  );
+  const visibleTools = useMemo(
+    () => (trace?.tools ?? []).filter((item) => operationMatchesFilter(item, filter)),
+    [trace, filter],
+  );
+  const visibleStages = useMemo(
+    () => (trace?.stages ?? []).filter((item) => operationMatchesFilter(item, filter)),
+    [trace, filter],
+  );
+  const visibleEvents = useMemo(
+    () => [...(trace?.events ?? [])].reverse()
+      .filter((event) => eventMatchesFilter(event, filter)),
+    [trace, filter],
   );
 
   function downloadTrace() {
@@ -210,6 +267,17 @@ export default function AgentExecutionTrace({
             <span><strong>{summary?.agent_duration_ms ? formatDuration(summary.agent_duration_ms) : "—"}</strong> agent time</span>
           </div>
 
+          <div className="exec-filters" role="group" aria-label="Problem filters">
+            {PROBLEM_FILTERS.map(({ id, title }) => (
+              <button key={id} type="button"
+                className={`exec-filter-chip ${filter === id ? "active" : ""}`}
+                aria-pressed={filter === id}
+                onClick={() => setFilter(id)}>
+                {title}
+              </button>
+            ))}
+          </div>
+
           <div className="exec-tabs" role="tablist" aria-label="Execution views">
             {([
               ["workflow", "Workflow"], ["agents", "Agents"],
@@ -225,14 +293,18 @@ export default function AgentExecutionTrace({
           {tab === "workflow" && (
             <div className="exec-workflow-view">
               <div className="exec-stage-grid">
-                {trace.stages.map((stage) => (
+                {visibleStages.map((stage) => (
                   <div key={stage.operation_id} className="exec-stage-card">
                     <div className="exec-stage-title">{label(stage.name)}</div>
                     <span className={`exec-status ${stateClass(stage.status)}`}>{label(stage.status)}</span>
                     <div className="exec-stage-meta">{formatDuration(stage.duration_ms)}</div>
                   </div>
                 ))}
-                {!trace.stages.length && <div className="exec-empty">Stage events will appear as the workflow progresses.</div>}
+                {!visibleStages.length && <div className="exec-empty">
+                  {filter === "all"
+                    ? "Stage events will appear as the workflow progresses."
+                    : `No stages match the "${label(filter)}" filter.`}
+                </div>}
               </div>
               <h3><GitBranch size={16} /> Workflow handoffs</h3>
               <div className="exec-handoff-list">
@@ -247,12 +319,18 @@ export default function AgentExecutionTrace({
               </div>
             </div>
           )}
-          {tab === "agents" && <OperationList items={trace.agents} kind="agent" />}
-          {tab === "tools" && <OperationList items={trace.tools} kind="tool" />}
+          {tab === "agents" && <OperationList items={visibleAgents} kind="agent"
+            emptyHint={filter === "all" ? undefined : `No agents match the "${label(filter)}" filter.`} />}
+          {tab === "tools" && <OperationList items={visibleTools} kind="tool"
+            emptyHint={filter === "all" ? undefined : `No tools match the "${label(filter)}" filter.`} />}
           {tab === "events" && (
             <div className="exec-event-list">
-              {[...trace.events].reverse().map((event) => <EventRow key={event.event_id} event={event} />)}
-              {!trace.events.length && <div className="exec-empty">No execution events have been recorded yet.</div>}
+              {visibleEvents.map((event) => <EventRow key={event.event_id} event={event} />)}
+              {!visibleEvents.length && <div className="exec-empty">
+                {filter === "all"
+                  ? "No execution events have been recorded yet."
+                  : `No events match the "${label(filter)}" filter.`}
+              </div>}
             </div>
           )}
           <footer className="exec-observatory-footer">
