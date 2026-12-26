@@ -1327,7 +1327,7 @@ New tests added after the previously reported backend/frontend totals:
 **Verification status:** these new tests are not included in the historical counts above. Python `compileall` succeeded during patch preparation. Backend pytest collection could not be completed in the patch-preparation environment because `google.adk` was not installed (`ModuleNotFoundError: google.adk`). Frontend dependencies were not installed in that environment, so frontend tests and `npm run build` were not independently executed. Run the new tests and full suites in the fully provisioned local project before marking this workstream accepted.
 
 
-## Agent Reliability Lab implementation (new; verification pending)
+## Agent Reliability Lab implementation
 
 Added `fieldproof/reliability.py`, a local-only `scripts/agent_failure_lab.py`,
 provider failure classification, per-run circuit breaking, deterministic fault
@@ -1339,10 +1339,36 @@ workflow-stage failures and refusal to approve a degraded run. The execution
 panel also displays classified error categories, skipped agents and stage
 failures from the actual event stream.
 
-The new tests have **not been counted as passing in this report** until run in
-an environment with the pinned `google-adk` dependency installed. The local
-fault simulator uses the scripted `OfflineModel` for non-injected responses;
-it validates software behaviour, not live Gemini or ecological accuracy.
+The local fault simulator uses the scripted `OfflineModel` for non-injected
+responses; it validates software behaviour, not live Gemini or ecological
+accuracy.
+
+### Local acceptance verification (completed)
+
+Run in the fully provisioned local environment on 2026-12-26:
+
+- `pytest tests/test_agent_reliability.py` — **31 passed** (local `.venv` and
+  inside the backend container).
+- `pytest tests/test_agent_reliability.py tests/test_reliability_api.py`
+  inside the backend container — **55 passed**.
+- Full backend suite `pytest tests -q` — **403 passed**.
+- Frontend `npm test -- --run` — **190 passed** (28 files);
+  `npm run build` — succeeded.
+- `docker compose down` + `up -d --build` — both containers healthy.
+- All eight fault-lab scenarios executed via
+  `docker compose exec backend python scripts/agent_failure_lab.py --scenario ...`:
+  - `rate_limit_recovery`, `service_unavailable_recovery`, `timeout_recovery`:
+    circuit stays `closed`, bounded retries recorded, deterministic checks ran.
+  - `malformed_output`: `invalid_output` failure, no provider-circuit impact,
+    run `partial`.
+  - `daily_quota_exhausted`, `billing_failure`, `authentication_failure`:
+    circuit `open` on first terminal failure, remaining agents skipped,
+    deterministic checks still ran, run `partial`.
+  - `repeated_transient_circuit_open`: circuit opens at the configured
+    threshold, run `partial`.
+- Degraded-run approval block verified by
+  `test_degraded_run_cannot_be_approved`: approval is auto-rejected and the
+  report carries `INCOMPLETE EXECUTION` / `SAFE DEGRADATION` markers.
 
 ### Patch-preparation verification for Agent Reliability Lab
 
