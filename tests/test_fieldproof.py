@@ -37,6 +37,21 @@ def test_flawed_project_defects_are_found():
     assert set(store.all_(out["run_id"], "action")) == set(store.all_(out["run_id"], "finding"))
 
 
+def test_offline_run_persists_execution_observability_events():
+    created = []
+    out = run("flawed", on_run_created=created.append)
+    events = list(store.all_(out["run_id"], "execution_event").values())
+    assert created == [out["run_id"]]
+    assert events
+    event_types = {event["event_type"] for event in events}
+    assert {"workflow_started", "stage_started", "stage_completed",
+            "agent_started", "agent_attempt_started", "agent_completed",
+            "handoff", "claim_assessed", "human_approval_requested",
+            "human_approval_recorded", "workflow_completed"} <= event_types
+    assert all("quote" not in event for event in events)
+    assert all("coordinates" not in event for event in events)
+
+
 def test_clean_project_has_no_findings():
     out = run("clean")
     assert store.all_(out["run_id"], "claim")

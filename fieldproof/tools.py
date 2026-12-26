@@ -1,11 +1,22 @@
-"""Read-only tools for agents. No tool writes, sends or executes anything."""
+"""Read-only tools for agents. No tool writes, sends or executes anything.
+
+Registered tools are wrapped with privacy-conscious execution telemetry.
+Tool arguments/results are hashed and reduced to structural counts; raw source
+text, observations and coordinates are never copied into the observability log.
+"""
+from __future__ import annotations
+
 import json
+import time
 import urllib.parse
 import urllib.request
+import uuid
+from functools import wraps
+from typing import Callable
 
 from google.adk.tools import ToolContext
 
-from . import checks, config, store
+from . import checks, config, observability, store
 from .ingest import records
 
 
@@ -13,12 +24,78 @@ def _run(ctx: ToolContext) -> str:
     return ctx.state["run_id"]
 
 
+def observed_tool(fn: Callable) -> Callable:
+    """Instrument a synchronous ADK tool while preserving its signature."""
+    @wraps(fn)
+    def wrapped(*args, **kwargs):
+        context = kwargs.get("tool_context")
+        if context is None:
+            context = next((arg for arg in args if isinstance(arg, ToolContext)), None)
+        run_id = ""
+        if context is not None:
+            try:
+                run_id = str(context.state.get("run_id") or "")
+            except Exception:
+                run_id = ""
+        if not run_id:
+            return fn(*args, **kwargs)
+
+        operation_id = uuid.uuid4().hex
+        started = time.monotonic()
+        invocation_id = getattr(context, "invocation_id", None)
+        function_call_id = getattr(context, "function_call_id", None)
+        invocation_context = getattr(context, "_invocation_context", None)
+        active_agent = getattr(invocation_context, "agent", None)
+        agent_name = (getattr(context, "agent_name", None)
+                      or getattr(active_agent, "name", None))
+        parent_operation_id = observability.active_agent_operation(run_id, agent_name)
+        safe_details = {
+            "tool_name": fn.__name__,
+            "invocation_id": invocation_id,
+            "function_call_id": function_call_id,
+            "agent_name": agent_name,
+        }
+        # Exclude the injected ToolContext from the digest input.
+        input_args = {
+            "args": [arg for arg in args if not isinstance(arg, ToolContext)],
+            "kwargs": {key: value for key, value in kwargs.items()
+                        if key != "tool_context"},
+        }
+        observability.emit(
+            run_id, "tool_started", actor_type="tool", actor=fn.__name__,
+            operation_id=operation_id, parent_operation_id=parent_operation_id,
+            input_value=input_args, details=safe_details,
+        )
+        try:
+            result = fn(*args, **kwargs)
+        except Exception as exc:
+            observability.emit(
+                run_id, "tool_failed", actor_type="tool", actor=fn.__name__,
+                operation_id=operation_id, parent_operation_id=parent_operation_id,
+                duration_ms=int((time.monotonic() - started) * 1000),
+                input_value=input_args, error=exc,
+                details={**safe_details, "status": "failed"},
+            )
+            raise
+        observability.emit(
+            run_id, "tool_completed", actor_type="tool", actor=fn.__name__,
+            operation_id=operation_id, parent_operation_id=parent_operation_id,
+            duration_ms=int((time.monotonic() - started) * 1000),
+            input_value=input_args, output_value=result,
+            details={**safe_details, "status": "success"},
+        )
+        return result
+    return wrapped
+
+
+@observed_tool
 def get_evidence(evidence_ids: list[str], tool_context: ToolContext) -> dict:
     """Return the evidence records with these IDs. Unknown IDs return null."""
     run = _run(tool_context)
     return {i: store.lookup(run, i) for i in evidence_ids[:30]}
 
 
+@observed_tool
 def query_observations(species_contains: str, tool_context: ToolContext) -> list[dict]:
     """Return observations matching a species name, record ID or survey ID.
 
@@ -35,11 +112,13 @@ def query_observations(species_contains: str, tool_context: ToolContext) -> list
             or q in (o.get("survey_id") or "").lower()][:100]
 
 
+@observed_tool
 def list_survey_visits(tool_context: ToolContext) -> list[dict]:
     """Return every survey visit with its dates, activity times, method and weather."""
     return records(_run(tool_context), "survey")
 
 
+@observed_tool
 def search_project_text(query: str, tool_context: ToolContext) -> list[dict]:
     """Search report pages/blocks for a phrase and return matching passages."""
     hits = []
@@ -56,19 +135,20 @@ def search_project_text(query: str, tool_context: ToolContext) -> list[dict]:
     return hits
 
 
+@observed_tool
 def get_findings(tool_context: ToolContext) -> list[dict]:
     """Return all findings produced by the checks in this run."""
     return list(store.all_(_run(tool_context), "finding").values())
 
 
-def get_rule(rule_id: str) -> dict:
+@observed_tool
+def get_rule(rule_id: str, tool_context: ToolContext = None) -> dict:
     """Return the rulebook entry for a rule ID, including its source reference."""
     return checks.get_rule(rule_id)
 
 
-def next_survey_window(today: str) -> dict:
-    """Disabled: FieldProof has no ecologist-verified seasonal rulebook, so it
-    cannot compute a defensible survey window. The ecologist must advise."""
+def next_survey_window(today: str, tool_context: ToolContext = None) -> dict:
+    """Disabled: no ecologist-verified seasonal rulebook is available."""
     return {"unavailable": "No verified seasonal rulebook; the ecologist must "
                           "advise on the appropriate survey window."}
 
@@ -84,14 +164,16 @@ def _gbif(path: str, params: dict) -> dict:
         return {"unavailable": str(e)}
 
 
-def match_taxon(scientific_name: str) -> dict:
-    """Check a scientific name against the GBIF taxonomy (supplementary only:
-    a taxonomy match never proves a field identification)."""
+@observed_tool
+def match_taxon(scientific_name: str, tool_context: ToolContext = None) -> dict:
+    """Check a scientific name against GBIF; a match never proves field identity."""
     return _gbif("species/match", {"name": scientific_name})
 
 
-def get_public_records(species: str, lat: float, lon: float) -> dict:
-    """Public GBIF records near a point. Context only: never proof of presence or absence on site."""
+@observed_tool
+def get_public_records(species: str, lat: float, lon: float,
+                       tool_context: ToolContext = None) -> dict:
+    """GBIF context only: never proof of presence or absence on site."""
     return _gbif("occurrence/search", {"scientificName": species, "limit": 20,
                                        "decimalLatitude": f"{lat - .1},{lat + .1}",
                                        "decimalLongitude": f"{lon - .1},{lon + .1}"})

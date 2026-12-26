@@ -246,6 +246,8 @@ export const api = {
                { method: "POST" });
   },
   runStatus: (id: string) => req<RunStatus>(`/runs/${id}`),
+  execution: (id: string, limit = 2000) =>
+    req<ExecutionTrace>(`/runs/${encodeURIComponent(id)}/execution?limit=${limit}`),
   findings: (id: string) => req<Finding[]>(`/runs/${id}/findings`),
   mapData: (id: string) => req<MapData>(`/runs/${id}/map`),
   trace: (id: string) => req<TraceData>(`/runs/${id}/trace`),
@@ -425,6 +427,72 @@ export interface RunRef {
   status: string;
   /** When the run record was created (job record or runtime start). */
   created_at?: string | null;
+}
+
+export interface ExecutionEvent {
+  event_id: string;
+  timestamp: string;
+  timestamp_ns: number;
+  event_type: string;
+  actor_type: string;
+  actor: string;
+  operation_id?: string | null;
+  parent_operation_id?: string | null;
+  status?: string | null;
+  attempt?: number | null;
+  duration_ms?: number | null;
+  input_sha256?: string | null;
+  input_shape?: Record<string, any> | null;
+  output_sha256?: string | null;
+  output_shape?: Record<string, any> | null;
+  error_type?: string | null;
+  error_code?: string | null;
+  retryable?: boolean | null;
+  details?: Record<string, any>;
+}
+
+export interface ExecutionOperation {
+  operation_id: string;
+  name: string;
+  status: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+  duration_ms?: number | null;
+  attempts: number;
+  retries: number;
+  failures: number;
+  parent_operation_id?: string | null;
+  error_code?: string | null;
+  result_shape?: Record<string, any> | null;
+}
+
+export interface ExecutionTrace {
+  run_id: string;
+  api_run_id: string;
+  mode: "offline" | "live" | string;
+  job_status?: string;
+  generated_at: string;
+  truncated: boolean;
+  summary: {
+    event_count: number;
+    agent_operations: number;
+    agent_attempts: number;
+    successful_agents: number;
+    failed_agents: number;
+    running_agents: number;
+    skipped_agents: number;
+    tool_calls: number;
+    failed_tool_calls: number;
+    retries: number;
+    handoffs: number;
+    stage_failures: number;
+    agent_duration_ms: number;
+    tool_duration_ms: number;
+  };
+  agents: ExecutionOperation[];
+  tools: ExecutionOperation[];
+  stages: ExecutionOperation[];
+  events: ExecutionEvent[];
 }
 
 export interface RunStatus {

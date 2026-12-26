@@ -14,7 +14,7 @@ from google.adk.events import RequestInput
 from google.adk.workflow import START, JoinNode, node
 from pydantic import ValidationError
 
-from . import agents, checks, config, report, store
+from . import agents, checks, config, observability, report, store
 from .ingest import ingest, records
 
 log = logging.getLogger("fieldproof")
@@ -279,7 +279,7 @@ def guard(run: str, claim: dict, v: dict) -> dict:
     return v
 
 
-def build_workflow(model=None, offline: bool = False) -> Workflow:
+def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Workflow:
     team = agents.build(model)
     # Pace LLM calls so bursts of agent nodes stay under per-minute API rate
     # limits. Shared across all ask() calls in this workflow. asyncio.Lock is
@@ -308,20 +308,40 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                 await asyncio.sleep(wait)
             _last_call[0] = time.monotonic()
 
-    async def ask(ctx: Context, name: str, payload: dict):
-        """Run one agent. Returns a dict, or None if it could not run.
+    async def ask(ctx: Context, name: str, payload: dict,
+                  parent_operation_id: str | None = None):
+        """Run one specialist agent and persist safe execution telemetry.
 
-        Retries only transient failures (429/5xx, timeouts, connection errors)
-        with bounded exponential backoff, jitter and Retry-After support.
-        Quota exhaustion, malformed input and schema-validation failures are
-        not retried. Every failure is persisted against the agent stage so it
-        is visible in the report instead of masquerading as a clean audit.
+        The actual prompt/result remain inside ADK. Observability receives only
+        content digests, structural summaries, attempt metadata and safe IDs.
         """
         run = ctx.state.get("run_id", "")
+        operation_id = uuid.uuid4().hex
+        started = time.monotonic()
+        input_payload = payload
         last_error = "agent produced no output"
         last_exc = None
+        output_schema = getattr(team[name], "output_schema", None)
+        observability.emit(
+            run, "agent_started", actor_type="agent", actor=name,
+            operation_id=operation_id,
+            parent_operation_id=parent_operation_id,
+            input_value=input_payload,
+            details={"output_schema": getattr(output_schema, "__name__", "unknown"),
+                     "max_attempts": config.AGENT_RETRIES + 1,
+                     "mode": "offline" if offline else "live"},
+        )
         for attempt in range(config.AGENT_RETRIES + 1):
             retryable = False
+            attempt_started = time.monotonic()
+            observability.emit(
+                run, "agent_attempt_started", actor_type="agent", actor=name,
+                operation_id=operation_id,
+                parent_operation_id=parent_operation_id,
+                attempt=attempt + 1,
+                details={"attempt": attempt + 1,
+                         "max_attempts": config.AGENT_RETRIES + 1},
+            )
             try:
                 await _pace()
                 out = await asyncio.wait_for(
@@ -329,63 +349,149 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                                  node_input=json.dumps(payload, default=str)),
                     timeout=config.AGENT_TIMEOUT)
                 if out is not None:
-                    return team[name].output_schema.model_validate(out).model_dump()
+                    validated = team[name].output_schema.model_validate(out).model_dump()
+                    observability.emit(
+                        run, "agent_attempt_succeeded", actor_type="agent",
+                        actor=name, operation_id=operation_id,
+                        parent_operation_id=parent_operation_id,
+                        attempt=attempt + 1,
+                        duration_ms=int((time.monotonic() - attempt_started) * 1000),
+                        output_value=validated,
+                        details={"attempt": attempt + 1},
+                    )
+                    observability.emit(
+                        run, "agent_completed", actor_type="agent", actor=name,
+                        operation_id=operation_id,
+                        parent_operation_id=parent_operation_id,
+                        status="success",
+                        duration_ms=int((time.monotonic() - started) * 1000),
+                        output_value=validated,
+                        details={"attempt": attempt + 1,
+                                 "output_schema": getattr(output_schema, "__name__", "unknown")},
+                    )
+                    return validated
                 last_error = "agent returned no output"
                 retryable = True  # empty output may be transient
+                last_exc = last_error
             except asyncio.TimeoutError:
                 last_error = (f"agent timed out after "
                               f"{config.AGENT_TIMEOUT:.0f}s")
-                last_exc = None
+                last_exc = last_error
                 retryable = True
             except ValidationError as e:
                 last_error = f"malformed agent output: {e}"
+                last_exc = e
             except Exception as e:
                 cause = _unwrap_agent_error(e)
                 if isinstance(cause, ValidationError):
                     last_error = f"malformed agent output: {cause}"
                     last_exc = cause
-                    break
-                last_error = str(cause) or str(e)
-                last_exc = cause
-                low = last_error.lower()
-                # Retry only transient transport/quota-window errors; quota
-                # exhaustion, auth and malformed input are not retryable.
-                retryable = any(k in low for k in RETRYABLE)
-                if retryable and any(k in low for k in FATAL):
-                    # A short Retry-After means a per-minute rate window, not
-                    # exhausted quota — worth waiting out. Daily-quota errors
-                    # carry retry delays of hours and stay fatal.
-                    hinted = _retry_after_seconds(last_exc)
-                    retryable = hinted is not None and hinted <= 120
-            if not retryable or attempt == config.AGENT_RETRIES:
+                    retryable = False
+                else:
+                    last_error = str(cause) or str(e)
+                    last_exc = cause
+                    low = last_error.lower()
+                    # Retry only transient transport/quota-window errors; quota
+                    # exhaustion, auth and malformed input are not retryable.
+                    retryable = any(k in low for k in RETRYABLE)
+                    if retryable and any(k in low for k in FATAL):
+                        hinted = _retry_after_seconds(last_exc)
+                        retryable = hinted is not None and hinted <= 120
+
+            failed_duration = int((time.monotonic() - attempt_started) * 1000)
+            will_retry = retryable and attempt < config.AGENT_RETRIES
+            observability.emit(
+                run, "agent_attempt_failed", actor_type="agent", actor=name,
+                operation_id=operation_id,
+                parent_operation_id=parent_operation_id,
+                attempt=attempt + 1, duration_ms=failed_duration,
+                error=last_exc or last_error, retryable=retryable,
+                status="retrying" if will_retry else "failed",
+                details={"attempt": attempt + 1,
+                         "max_attempts": config.AGENT_RETRIES + 1,
+                         "retryable": retryable},
+            )
+            if not will_retry:
                 break
-            await asyncio.sleep(_retry_delay(attempt, last_exc))
+            delay = _retry_delay(attempt, last_exc)
+            observability.emit(
+                run, "agent_retry", actor_type="agent", actor=name,
+                operation_id=operation_id,
+                parent_operation_id=parent_operation_id,
+                attempt=attempt + 1, status="scheduled",
+                retryable=True,
+                details={"attempt": attempt + 1,
+                         "delay_seconds": round(delay, 3),
+                         "retry_after_seconds": _retry_after_seconds(last_exc)},
+            )
+            await asyncio.sleep(delay)
+
         if run:
             store.put(run, "agent_error", name,
                       {"agent": name, "error": last_error,
-                       "attempts": config.AGENT_RETRIES + 1})
+                       "attempts": attempt + 1})
+        observability.emit(
+            run, "agent_failed", actor_type="agent", actor=name,
+            operation_id=operation_id,
+            parent_operation_id=parent_operation_id,
+            status="failed",
+            duration_ms=int((time.monotonic() - started) * 1000),
+            error=last_exc or last_error,
+            details={"attempt": attempt + 1,
+                     "max_attempts": config.AGENT_RETRIES + 1},
+        )
         return None
 
     def load_project(node_input):
         text = node_input if isinstance(node_input, str) else "".join(p.text or "" for p in node_input.parts)
         run = uuid.uuid4().hex[:8]
+        workflow_started = time.monotonic()
         store.put(run, "meta", "runtime", {
             "backend": config.build_info(),
             "mode": "offline" if offline else "live",
             "started_at": datetime.now(timezone.utc).isoformat()})
+        if on_run_created:
+            on_run_created(run)
+        observability.emit(
+            run, "workflow_started", actor_type="workflow", actor="fieldproof",
+            details={"mode": "offline" if offline else "live"},
+        )
+        ingestion_op = uuid.uuid4().hex
+        observability.emit(run, "stage_started", actor_type="stage",
+                           actor="ingestion", operation_id=ingestion_op)
         try:
             ingest(run, text)
             store.put(run, "meta", "offline", offline)
             _status(run, "ingestion", "ran")
+            observability.emit(
+                run, "stage_completed", actor_type="stage", actor="ingestion",
+                operation_id=ingestion_op, status="success",
+                duration_ms=int((time.monotonic() - workflow_started) * 1000),
+                output_value=store.get(run, "meta", "evidence_manifest") or {},
+                details={"mode": "offline" if offline else "live"},
+            )
+            observability.emit(run, "handoff", actor_type="handoff",
+                               actor="ingestion_to_intake",
+                               details={"source_stage": "ingestion",
+                                        "target_stage": "intake"})
         except Exception as e:
             _status(run, "ingestion", "not_run")
             store.put(run, "meta", "ingestion_error", str(e))
+            observability.emit(run, "stage_failed", actor_type="stage",
+                               actor="ingestion", operation_id=ingestion_op,
+                               status="failed", error=e)
+            observability.emit(run, "workflow_failed", actor_type="workflow",
+                               actor="fieldproof", status="failed", error=e)
             raise
         return Event(output=run, state={"run_id": run, "round": 0})
 
     @node(rerun_on_resume=True)
     async def intake(ctx: Context, node_input: str):
         run = node_input
+        stage_op = uuid.uuid4().hex
+        stage_started = time.monotonic()
+        observability.emit(run, "stage_started", actor_type="stage",
+                           actor="intake", operation_id=stage_op)
         pages = [{"page": p["page"], "locator": p.get("locator"), "text": p["text"]}
                  for p in records(run, "page")]
         page_docs = records(run, "page")
@@ -429,7 +535,7 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                                 "cited source")
             return kept, dropped, rejected
 
-        out = await ask(ctx, "intake", {"pages": pages})
+        out = await ask(ctx, "intake", {"pages": pages}, parent_operation_id=stage_op)
         kept, dropped, rejected = collect(out)
         # If the model proposed claims but none survived verbatim validation,
         # retry once with the rejection reasons so it can fix its quotes.
@@ -440,7 +546,7 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                     "quote was not a verbatim substring of the cited page or "
                     "block. Copy each quote character-for-character from the "
                     "source text, including punctuation.",
-                "rejected_claims": rejected[:20]})
+                "rejected_claims": rejected[:20]}, parent_operation_id=stage_op)
             if retry is not None:
                 k2, d2, rej2 = collect(retry)
                 rejected += rej2
@@ -461,15 +567,41 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
         _status(run, "claim_audit", "not_run" if not kept else "pending")
         if dropped:
             log.warning("intake dropped %s claim(s) that failed quote validation", dropped)
+        observability.emit(
+            run, "claim_extraction_result", actor_type="decision",
+            actor="intake", operation_id=stage_op,
+            status="success" if kept else "incomplete",
+            output_value={"claims_kept": kept, "claims_dropped": dropped},
+            details={"claim_count": kept, "result_count": kept,
+                     "evidence_count": dropped},
+        )
+        observability.emit(
+            run, "stage_completed", actor_type="stage", actor="intake",
+            operation_id=stage_op, status="success" if kept else "partial",
+            duration_ms=int((time.monotonic() - stage_started) * 1000),
+            output_value={"claims_kept": kept, "claims_dropped": dropped},
+            details={"claim_count": kept},
+        )
+        observability.emit(run, "handoff", actor_type="handoff",
+                           actor="intake_to_parallel_checks",
+                           details={"source_stage": "intake",
+                                    "target_stage": "parallel_deterministic_checks",
+                                    "claim_count": kept})
         return run
 
     def checker(name: str):
         async def check(ctx: Context, node_input: str):
             run = node_input
+            check_operation = uuid.uuid4().hex
+            check_started = time.monotonic()
+            observability.emit(run, "stage_started", actor_type="stage",
+                               actor=f"{name}_check", operation_id=check_operation)
+            check_error = None
             try:
                 found = checks.CHECKS[name](run)
                 _status(run, f"{name}_check", "ran")
             except Exception as e:
+                check_error = e
                 log.exception("%s check failed", name)
                 found = [checks.notrun(name, "NOT-RUN", name,
                                        f"The {name} check did not run: {e}")]
@@ -487,14 +619,59 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                 _status(run, f"{name}_check", "incomplete")
                 store.put(run, "check_status", f"{name}_validation",
                           f"{rejected} finding(s) rejected for invalid evidence")
+            check_status = ("failed" if check_error else
+                            "partial" if rejected else "success")
+            observability.emit(
+                run, "stage_failed" if check_error else "stage_completed",
+                actor_type="stage", actor=f"{name}_check",
+                operation_id=check_operation, status=check_status,
+                duration_ms=int((time.monotonic() - check_started) * 1000),
+                output_value={"findings": len(found), "rejected": rejected},
+                error=check_error,
+                details={"check": name, "finding_count": len(found),
+                         "result_count": len(found), "evidence_count": rejected},
+            )
+            observability.emit(
+                run, "deterministic_check_result", actor_type="decision",
+                actor=name, operation_id=check_operation, status=check_status,
+                output_value={"findings": len(found), "rejected": rejected},
+                details={"check": name, "finding_count": len(found),
+                         "evidence_count": rejected},
+            )
             if found:
+                observability.emit(
+                    run, "handoff", actor_type="handoff",
+                    actor=f"{name}_check_to_{name}_agent",
+                    parent_operation_id=check_operation,
+                    details={"source_stage": f"{name}_check",
+                             "target_stage": name,
+                             "finding_count": len(found)},
+                )
                 out = await ask(ctx, name, {"findings": found,
-                                            "claims": store.all_(run, "claim")})
+                                            "claims": store.all_(run, "claim")},
+                                parent_operation_id=check_operation)
                 _status(run, f"{name}_explanation", "ran" if out else "not_run")
                 if out:
                     store.put(run, "explanation", name, out)
             else:
                 _status(run, f"{name}_explanation", "not_applicable")
+                skipped_operation = uuid.uuid4().hex
+                observability.emit(
+                    run, "agent_skipped", actor_type="agent", actor=name,
+                    operation_id=skipped_operation, status="skipped",
+                    details={"reason_code": "no_findings"},
+                )
+                observability.emit(
+                    run, "stage_skipped", actor_type="stage",
+                    actor=f"{name}_explanation", operation_id=uuid.uuid4().hex,
+                    status="skipped", details={"reason_code": "no_findings"},
+                )
+            observability.emit(
+                run, "handoff", actor_type="handoff",
+                actor=f"{name}_check_to_join", parent_operation_id=check_operation,
+                details={"source_stage": f"{name}_check",
+                         "target_stage": "join_checks"},
+            )
             return len(found)
         return node(check, name=f"check_{name}", rerun_on_resume=True)
 
@@ -503,14 +680,24 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
     @node(rerun_on_resume=True)
     async def audit(ctx: Context, node_input):
         run, questions = ctx.state["run_id"], ctx.state.get("questions", {})
+        stage_op = uuid.uuid4().hex
+        stage_started = time.monotonic()
         claims = store.all_(run, "claim")
         failures = 0
+        observability.emit(run, "handoff", actor_type="handoff",
+                           actor="join_checks_to_claim_auditor",
+                           details={"source_stage": "join_checks",
+                                    "target_stage": "claim_audit"})
+        observability.emit(run, "stage_started", actor_type="stage",
+                           actor="claim_audit", operation_id=stage_op,
+                           details={"round": ctx.state.get("round", 0)})
         for cid in (questions or claims):
             out = await ask(ctx, "claim_auditor", {
                 "claim_id": cid, "claim": claims[cid],
                 "findings": list(store.all_(run, "finding").values()),
                 "reviewer_question": questions.get(cid),
-                "previous": store.get(run, "verdict", cid)})
+                "previous": store.get(run, "verdict", cid)},
+                parent_operation_id=stage_op)
             if out is None:
                 failures += 1
                 out = {"verdict": "cannot_assess",
@@ -518,24 +705,61 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                        "evidence_for": [], "evidence_against": [], "missing": []}
             v = dict(out)
             v["claim_id"] = cid
-            store.put(run, "verdict", cid, guard(run, claims[cid], v))
+            guarded = guard(run, claims[cid], v)
+            store.put(run, "verdict", cid, guarded)
+            observability.emit(
+                run, "claim_assessed", actor_type="decision", actor="claim_auditor",
+                operation_id=stage_op, status=guarded.get("verdict"),
+                output_value=guarded,
+                details={"claim_id": cid, "verdict": guarded.get("verdict"),
+                         "evidence_ids": list(dict.fromkeys(
+                             (guarded.get("evidence_for") or []) +
+                             (guarded.get("evidence_against") or [])))[:50],
+                         "round": ctx.state.get("round", 0)},
+            )
         total = len(questions or claims)
-        _status(run, "claim_audit",
-                "not_run" if total == 0 else
-                "ran" if failures == 0 else "partial" if failures < total else "not_run")
+        if total == 0:
+            observability.emit(run, "agent_skipped", actor_type="agent",
+                               actor="claim_auditor", operation_id=uuid.uuid4().hex,
+                               status="skipped", details={"reason_code": "no_claims"})
+        final_status = ("not_run" if total == 0 else
+                        "ran" if failures == 0 else
+                        "partial" if failures < total else "not_run")
+        _status(run, "claim_audit", final_status)
+        observability.emit(
+            run, "stage_completed" if total else "stage_skipped",
+            actor_type="stage", actor="claim_audit", operation_id=stage_op,
+            status=("success" if failures == 0 else "partial") if total else "skipped",
+            duration_ms=int((time.monotonic() - stage_started) * 1000),
+            output_value={"claims": total, "failures": failures},
+            details={"claim_count": total, "result_count": total,
+                     "round": ctx.state.get("round", 0),
+                     "reason_code": "no_claims" if not total else ""},
+        )
+        observability.emit(run, "handoff", actor_type="handoff",
+                           actor="claim_auditor_to_adversarial_reviewer",
+                           parent_operation_id=stage_op,
+                           details={"source_stage": "claim_audit",
+                                    "target_stage": "adversarial_review"})
         return list(questions or claims)
 
     @node(rerun_on_resume=True)
     async def review(ctx: Context, node_input: list):
         run, rounds, questions = ctx.state["run_id"], ctx.state["round"] + 1, {}
+        stage_op = uuid.uuid4().hex
+        stage_started = time.monotonic()
         claims = store.all_(run, "claim")
         failures = 0
+        observability.emit(run, "stage_started", actor_type="stage",
+                           actor="adversarial_review", operation_id=stage_op,
+                           details={"round": rounds})
         for cid in node_input:
             verdict = store.get(run, "verdict", cid)
             out = await ask(ctx, "reviewer", {"claim_id": cid, "claim": claims[cid],
                                               "round": rounds,
                                               "verdict": {k: v for k, v in verdict.items()
-                                                          if k != "reasoning"}})
+                                                          if k != "reasoning"}},
+                              parent_operation_id=stage_op)
             rid = f"{cid}-{rounds}"
             if out is None:
                 # The reviewer failed to run: NOT a challenge. Do not send the
@@ -546,6 +770,11 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                 store.put(run, "review_status", cid, "not_run")
                 store.put(run, "verdict", cid,
                           {**verdict, "human_review_required": True})
+                observability.emit(run, "review_decision", actor_type="decision",
+                                   actor="adversarial_reviewer", operation_id=stage_op,
+                                   status="not_run",
+                                   details={"claim_id": cid, "round": rounds,
+                                            "reason_code": "reviewer_agent_failed"})
                 continue
             raw_ids = list(out.get("evidence_ids") or [])
             valid, invalid, expanded = _normalize_citations(run, raw_ids)
@@ -558,6 +787,11 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                 store.put(run, "review_status", cid, "invalid")
                 store.put(run, "verdict", cid,
                           {**verdict, "human_review_required": True})
+                observability.emit(run, "review_decision", actor_type="decision",
+                                   actor="adversarial_reviewer", operation_id=stage_op,
+                                   status="invalid_evidence",
+                                   details={"claim_id": cid, "round": rounds,
+                                            "reason_code": "unknown_evidence_reference"})
                 continue
             if out["accept"]:
                 store.put(run, "review", rid, {"claim_id": cid, "round": rounds,
@@ -566,6 +800,12 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                                                **({"resolved_citations": expanded}
                                                   if expanded else {})})
                 store.put(run, "review_status", cid, "accepted")
+                observability.emit(run, "review_decision", actor_type="decision",
+                                   actor="adversarial_reviewer", operation_id=stage_op,
+                                   status="accepted",
+                                   details={"claim_id": cid, "round": rounds,
+                                            "accepted": True,
+                                            "evidence_ids": valid})
                 continue
             challenge = {"claim_id": cid, "round": rounds,
                          "question": out.get("question", ""),
@@ -578,20 +818,60 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                                            "question": challenge["question"],
                                            "evidence_ids": valid})
             store.put(run, "review_status", cid, "challenged")
+            observability.emit(run, "review_decision", actor_type="decision",
+                               actor="adversarial_reviewer", operation_id=stage_op,
+                               status="challenged",
+                               details={"claim_id": cid, "round": rounds,
+                                        "accepted": False,
+                                        "reason_code": out.get("challenge_reason", ""),
+                                        "evidence_ids": valid})
             if rounds < config.MAX_REVIEW_ROUNDS:
                 questions[cid] = out.get("question", "")
             else:
                 store.put(run, "verdict", cid, {**verdict, "disputed": True})
                 store.put(run, "review_status", cid, "disputed")
-        _status(run, "adversarial_review",
-                "not_run" if not node_input else
-                "ran" if failures == 0 else "partial")
+        if not node_input:
+            observability.emit(run, "agent_skipped", actor_type="agent",
+                               actor="reviewer", operation_id=uuid.uuid4().hex,
+                               status="skipped", details={"reason_code": "no_claims"})
+        review_status = ("not_run" if not node_input else
+                         "ran" if failures == 0 else "partial")
+        _status(run, "adversarial_review", review_status)
+        observability.emit(
+            run, "stage_completed" if node_input else "stage_skipped",
+            actor_type="stage", actor="adversarial_review", operation_id=stage_op,
+            status=("success" if failures == 0 and not questions else "partial")
+                   if node_input else "skipped",
+            duration_ms=int((time.monotonic() - stage_started) * 1000),
+            output_value={"reviewed": len(node_input), "failures": failures,
+                          "challenges": len(questions)},
+            details={"claim_count": len(node_input), "round": rounds,
+                     "result_count": len(questions),
+                     "reason_code": "no_claims" if not node_input else ""},
+        )
+        next_stage = "claim_audit" if questions else "remediation"
+        observability.emit(
+            run, "handoff", actor_type="handoff",
+            actor="adversarial_reviewer_to_claim_auditor" if questions else "adversarial_reviewer_to_remediation",
+            parent_operation_id=stage_op,
+            details={"source_stage": "adversarial_review",
+                     "target_stage": next_stage,
+                     "reason_code": "challenge_requires_revision" if questions else "review_round_complete"},
+        )
         yield Event(output=run, route="revise" if questions else "done",
                     state={"round": rounds, "questions": questions})
 
     @node(rerun_on_resume=True)
     async def remediate(ctx: Context, node_input: str):
         run = node_input
+        stage_op = uuid.uuid4().hex
+        stage_started = time.monotonic()
+        observability.emit(run, "handoff", actor_type="handoff",
+                           actor="review_to_remediation",
+                           details={"source_stage": "adversarial_review",
+                                    "target_stage": "remediation"})
+        observability.emit(run, "stage_started", actor_type="stage",
+                           actor="remediation", operation_id=stage_op)
         problems = dict(store.all_(run, "finding"))
         for cid, v in store.all_(run, "verdict").items():
             if v["verdict"] != "supported" or v.get("disputed"):
@@ -607,8 +887,15 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
         valid_actions = set()
         if problems:
             today = (store.get(run, "meta", "project") or {}).get("as_of", "")
+            observability.emit(run, "handoff", actor_type="handoff",
+                               actor="findings_to_remediation_agent",
+                               parent_operation_id=stage_op,
+                               details={"source_stage": "findings",
+                                        "target_stage": "remediation",
+                                        "finding_count": len(problems)})
             out = await ask(ctx, "remediation", {"today": today,
-                                                 "findings": list(problems.values())})
+                                                 "findings": list(problems.values())},
+                            parent_operation_id=stage_op)
             _status(run, "remediation", "ran" if out else "not_run")
             actions = {}
             for a in (out or {}).get("actions", []):
@@ -660,6 +947,31 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                     "status": "proposed"})
         else:
             _status(run, "remediation", "not_applicable")
+            observability.emit(run, "agent_skipped", actor_type="agent",
+                               actor="remediation", operation_id=uuid.uuid4().hex,
+                               status="skipped", details={"reason_code": "no_findings"})
+        action_count = len(store.all_(run, "action"))
+        observability.emit(
+            run, "remediation_plan_saved", actor_type="decision",
+            actor="remediation", operation_id=stage_op,
+            status="success" if not problems or action_count else "partial",
+            output_value={"findings": len(problems), "actions": action_count},
+            details={"finding_count": len(problems), "result_count": action_count},
+        )
+        observability.emit(
+            run, "stage_completed", actor_type="stage", actor="remediation",
+            operation_id=stage_op,
+            status=("not_applicable" if not problems else
+                    "success" if action_count else "partial"),
+            duration_ms=int((time.monotonic() - stage_started) * 1000),
+            output_value={"findings": len(problems), "actions": action_count},
+            details={"finding_count": len(problems), "result_count": action_count},
+        )
+        observability.emit(run, "handoff", actor_type="handoff",
+                           actor="remediation_to_human_approval",
+                           parent_operation_id=stage_op,
+                           details={"source_stage": "remediation",
+                                    "target_stage": "human_review"})
         return run
 
     async def approval(ctx: Context, node_input: str):
@@ -673,6 +985,18 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                         "review remain open. " if critical or disputed or needs_human
                         else "")
         if iid not in ctx.resume_inputs:
+            approval_op = uuid.uuid4().hex
+            observability.emit(run, "human_approval_requested", actor_type="human",
+                               actor="reviewer", operation_id=approval_op,
+                               status="awaiting_approval",
+                               output_value={"critical_findings": len(critical),
+                                             "disputed_claims": len(disputed),
+                                             "human_review_required": len(needs_human)},
+                               details={"finding_count": len(critical),
+                                        "claim_count": len(disputed) + len(needs_human)})
+            observability.emit(run, "stage_started", actor_type="stage",
+                               actor="approval", operation_id=approval_op,
+                               status="awaiting_approval")
             yield RequestInput(
                 interrupt_id=iid,
                 message=f"{pending_note}Draft report: {report.build(run)}\n\n"
@@ -705,10 +1029,29 @@ def build_workflow(model=None, offline: bool = False) -> Workflow:
                   "timestamp": datetime.now(timezone.utc).isoformat(),
                   "evidence_review_acknowledged": ack, "note": reviewer_note}
         store.put(run, "meta", "approval", record)
+        approval_op = next((event.get("operation_id")
+                            for event in reversed(list(store.all_(run, "execution_event").values()))
+                            if event.get("event_type") == "human_approval_requested"), None) or uuid.uuid4().hex
+        observability.emit(
+            run, "human_approval_recorded", actor_type="human", actor=reviewer or "reviewer",
+            operation_id=approval_op, status=decision,
+            output_value={"decision": decision, "acknowledged": ack},
+            details={"status": decision, "actor_id": reply.get("actor_id"),
+                     "actor_role": reply.get("actor_role"),
+                     "reason_code": "self_approval_exception" if reply.get("self_approval_exception") else "reviewer_decision"},
+        )
+        observability.emit(
+            run, "stage_completed", actor_type="stage", actor="approval",
+            operation_id=approval_op, status=decision,
+            output_value={"decision": decision},
+        )
         _status(run, "approval", "ran")
         store.put(run, "done", "done",
                   {"project": (store.get(run, "meta", "project") or {})["folder"],
                    "decision": decision, "reviewer": reviewer})
+        observability.emit(run, "workflow_completed", actor_type="workflow",
+                           actor="fieldproof", status="success",
+                           details={"status": decision})
         yield Event(output={"run_id": run, "decision": decision, "report": report.build(run)})
 
     approve = node(approval, name="human_review", rerun_on_resume=True)

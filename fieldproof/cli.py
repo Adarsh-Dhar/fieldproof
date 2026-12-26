@@ -23,8 +23,9 @@ def _runner(app: App, session_service=None):
     return Runner(app=app, session_service=session_service)
 
 
-def _app(offline: bool, model=None) -> App:
-    wf = build_workflow(model or (OfflineModel() if offline else None), offline)
+def _app(offline: bool, model=None, on_run_created=None) -> App:
+    wf = build_workflow(model or (OfflineModel() if offline else None), offline,
+                        on_run_created=on_run_created)
     return App(name=APP_NAME, root_agent=wf,
                resumability_config=ResumabilityConfig(is_resumable=True))
 
@@ -68,7 +69,7 @@ def _call_decide(decide, message: str, run_id: str):
 
 
 async def audit(project: str, offline=False, model=None, decide=None,
-                session_service=None, on_pause=None) -> dict:
+                session_service=None, on_pause=None, on_run_created=None) -> dict:
     """Run one audit. `decide(message, run_id)` returns the reviewer's reply
     dict; None leaves a draft.
 
@@ -77,7 +78,8 @@ async def audit(project: str, offline=False, model=None, decide=None,
     `on_pause(info)` is invoked once the workflow pauses for human review;
     info carries session_id, invocation_id, interrupt_id, run_id and message.
     """
-    runner = _runner(_app(offline, model), session_service)
+    runner = _runner(_app(offline, model, on_run_created=on_run_created),
+                     session_service)
     session = await runner.session_service.create_session(app_name=APP_NAME,
                                                           user_id=USER_ID)
     pause, result, inv = await _collect(

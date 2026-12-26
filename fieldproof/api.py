@@ -58,7 +58,7 @@ from pydantic import BaseModel, Field, field_validator
 from starlette.background import BackgroundTask
 from starlette.responses import JSONResponse
 
-from . import cli, config, geo_privacy, store
+from . import cli, config, geo_privacy, observability, store
 from .auth import authentication as authn
 from .auth import credentials as auth_credentials
 from .auth import sessions as auth_sessions
@@ -1157,6 +1157,21 @@ def _make_decide(api_id: str, job: dict, project: str, offline: bool):
     return decide
 
 
+def _make_on_run_created(api_id: str, job: dict, project: str):
+    """Publish the internal run ID as soon as ingestion creates it.
+
+    This lets the authenticated execution-observability endpoint expose live
+    events while the audit is running, rather than waiting for approval.
+    """
+    def on_run_created(internal_run_id: str):
+        job["internal"] = internal_run_id
+        store.put(internal_run_id, "job", api_id,
+                  {"api_run_id": api_id, "project": project,
+                   "status": "running"})
+        _persist(api_id, "running", run_id=internal_run_id)
+    return on_run_created
+
+
 def _make_on_pause(api_id: str, job: dict, project: str, offline: bool):
     def on_pause(info: dict):
         job["pause"] = info
@@ -1288,7 +1303,8 @@ def _start_audit(
                 project, offline=offline, model=model,
                 decide=_make_decide(api_id, job, project, offline),
                 session_service=_session_service(),
-                on_pause=_make_on_pause(api_id, job, project, offline)))
+                on_pause=_make_on_pause(api_id, job, project, offline),
+                on_run_created=_make_on_run_created(api_id, job, project)))
             job["result"] = result
             job["internal"] = result.get("run_id") if isinstance(result, dict) else None
             if job["internal"] is None:
@@ -1470,6 +1486,35 @@ def run_status(run_id: str, request: Request = None):
         return out
     run = _resolve(run_id)
     return {"run_id": run, "finished": True, **_snapshot(run)}
+
+
+@app.get("/runs/{run_id}/execution")
+def run_execution(run_id: str, request: Request = None, limit: int = 2000):
+    """Read the append-only execution trace for an audit run.
+
+    The API run ID is resolved to the internal ADK run ID. The endpoint is
+    read-only and uses the same audits.read permission as other run details.
+    """
+    _require(request, "audits.read")
+    if limit < 1 or limit > 5000:
+        raise HTTPException(400, "limit must be between 1 and 5000")
+    internal = _resolve(run_id)
+    payload = observability.execution_payload(internal, limit=limit)
+    payload["api_run_id"] = run_id
+    live_job = _JOBS.get(run_id)
+    persisted_job = store.jobs().get(run_id) or {}
+    if live_job:
+        if live_job.get("approval_wait") and live_job["approval_wait"].is_set() \
+                and live_job.get("reply") is None:
+            job_status = "awaiting_approval"
+        elif live_job.get("done") and live_job["done"].is_set():
+            job_status = "finished"
+        else:
+            job_status = "running"
+    else:
+        job_status = persisted_job.get("status", "unknown")
+    payload["job_status"] = job_status
+    return payload
 
 
 @app.get("/runs/{run_id}/map")
