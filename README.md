@@ -214,3 +214,13 @@ marked `supported` — non-detection is not proof of absence.
   Audits paused at approval resume after a restart; audits interrupted
   mid-pipeline are marked `interrupted` and must be re-run.
 - React dashboard: `cd frontend && npm run dev` (see above).
+
+
+## Agent Reliability Lab
+
+FieldProof includes a local deterministic failure-injection lab for bounded
+provider retries, timeouts, terminal quota/auth/billing errors, circuit breaking
+and safe degradation. See [`RELIABILITY_LAB.md`](RELIABILITY_LAB.md) and run
+`python scripts/agent_failure_lab.py --scenario rate_limit_recovery`. The fault
+injector is available only through the local CLI/test workflow factory, not the
+HTTP API.

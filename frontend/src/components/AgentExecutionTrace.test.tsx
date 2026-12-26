@@ -21,6 +21,19 @@ const fixture = {
   mode: "live",
   generated_at: "2026-12-26T10:00:00Z",
   truncated: false,
+  reliability: {
+    execution_status: "complete",
+    degraded: false,
+    degradation_reasons: [],
+    agent_failure_count: 0,
+    tool_failure_count: 0,
+    incomplete_stage_count: 0,
+    provider_circuit: { state: "closed", recovery_policy: "closed" },
+    agent_attempts: 2,
+    agent_retry_count: 1,
+    agent_failed_attempts: 1,
+    error_categories: { rate_limited: 1 },
+  },
   job_status: "running",
   summary: {
     event_count: 3,
@@ -71,6 +84,34 @@ describe("AgentExecutionTrace", () => {
     expect(await screen.findByText("Agent operations")).toBeTruthy();
     await userEvent.click(screen.getByRole("tab", { name: "Tools" }));
     expect(screen.getByText("Get Evidence")).toBeTruthy();
+  });
+
+
+  it("clearly warns when provider circuit is open and execution is partial", async () => {
+    mockExecution.mockResolvedValue({
+      ...fixture,
+      reliability: {
+        execution_status: "partial",
+        degraded: true,
+        degradation_reasons: ["provider_circuit_open", "one_or_more_agent_operations_failed"],
+        agent_failure_count: 2,
+        tool_failure_count: 1,
+        incomplete_stage_count: 3,
+        provider_circuit: { state: "open", reason_code: "daily_or_project_quota_exhausted" },
+        agent_attempts: 3,
+        agent_retry_count: 1,
+        agent_failed_attempts: 2,
+        error_categories: { quota_exhausted: 1 },
+      },
+    } as any);
+    render(<AgentExecutionTrace runId="api-1" status={{
+      api_run_id: "api-1", run_id: "internal-1", finished: true,
+    }} />);
+
+    expect(await screen.findByText(/Execution quality: Partial/i)).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("circuit is open");
+    expect(screen.getByText(/Missing AI assessments must not be treated as passed/i)).toBeTruthy();
+    expect(screen.getByText("Quota Exhausted")).toBeTruthy();
   });
 
   it("switches to the chronological event timeline", async () => {

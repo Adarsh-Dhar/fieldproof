@@ -58,7 +58,7 @@ from pydantic import BaseModel, Field, field_validator
 from starlette.background import BackgroundTask
 from starlette.responses import JSONResponse
 
-from . import cli, config, geo_privacy, observability, store
+from . import cli, config, geo_privacy, observability, reliability, store
 from .auth import authentication as authn
 from .auth import credentials as auth_credentials
 from .auth import sessions as auth_sessions
@@ -679,6 +679,8 @@ def _snapshot(run: str) -> dict:
         "verdicts": {c: v["verdict"] for c, v in store.all_(run, "verdict").items()},
         "approval": store.get(run, "meta", "approval") or {"decision": "pending"},
         "agent_errors": store.all_(run, "agent_error"),
+        "reliability": reliability.reliability_summary(run, store),
+        "provider_circuit": store.get(run, "meta", "provider_circuit") or {},
         "offline": bool(store.get(run, "meta", "offline")),
         "runtime": store.get(run, "meta", "runtime") or {},
         "evidence_manifest": store.get(run, "meta", "evidence_manifest") or {},

@@ -434,18 +434,22 @@ def collect_report_data(run: str) -> dict:
     offline = bool(store.get(run, "meta", "offline"))
     runtime = store.get(run, "meta", "runtime") or {}
     backend = runtime.get("backend") or {}
+    reliability_data = store.get(run, "meta", "reliability") or {}
     rb = checks.rulebook()
     incomplete = sorted(k for k, v in statuses.items()
                         if v in ("not_run", "incomplete", "partial"))
     status = {"approve": "Approved by reviewer",
               "reject": "REJECTED: not for issue"}.get(
         approval.get("decision"), "DRAFT: awaiting human review")
+    if reliability_data.get("degraded"):
+        status = "INCOMPLETE EXECUTION — " + status
     comparison = compare(run, project.get("folder", ""))
     return {"run_id": run, "project": project, "approval": approval,
             "findings": findings, "claims": claims, "verdicts": verdicts,
             "challenges": challenges, "statuses": statuses,
             "surveys": surveys, "actions": actions,
             "agent_errors": agent_errors, "rulebook": rb,
+            "reliability": reliability_data,
             "incomplete": incomplete, "status_text": status,
             "offline": offline, "runtime": runtime, "backend": backend,
             "latest_reviews": latest_reviews,
@@ -533,6 +537,22 @@ def render_markdown(data: dict) -> str:
         for name, err in sorted(agent_errors.items()):
             lines.append(f"- `{name}`: {err.get('error', '?')} "
                          f"({err.get('attempts', '?')} attempt(s))")
+    reliability_data = data.get("reliability") or {}
+    if reliability_data:
+        lines += ["", "### Provider and execution reliability", "",
+                  f"- Execution status: **{reliability_data.get('execution_status', 'unknown')}**",
+                  f"- Provider circuit: **{(reliability_data.get('provider_circuit') or {}).get('state', 'unknown')}**",
+                  f"- Agent failures: {reliability_data.get('agent_failure_count', 0)}",
+                  f"- Agents skipped: {reliability_data.get('agent_skipped_count', 0)}",
+                  f"- Tool failures: {reliability_data.get('tool_failure_count', 0)}",
+                  f"- Workflow stage failures: {reliability_data.get('stage_failure_count', 0)}",
+                  f"- Retry attempts: {reliability_data.get('agent_retry_count', 0)}",
+                  f"- Incomplete stages: {reliability_data.get('incomplete_stage_count', 0)}"]
+        for reason in reliability_data.get("degradation_reasons", []):
+            lines.append(f"- Degradation reason: `{reason}`")
+        if reliability_data.get("degraded"):
+            lines += ["", "> **SAFE DEGRADATION:** This execution is partial. "
+                      "Do not treat missing AI assessments as passed or supported."]
     lines += [""]
 
     lines += ["## 6. Survey event summary", ""]

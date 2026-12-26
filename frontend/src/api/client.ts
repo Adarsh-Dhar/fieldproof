@@ -480,6 +480,33 @@ export interface ExecutionOperation {
   result_shape?: Record<string, any> | null;
 }
 
+export interface ExecutionReliability {
+  execution_status: "complete" | "partial" | string;
+  degraded: boolean;
+  degradation_reasons: string[];
+  agent_failure_count: number;
+  agent_skipped_count?: number;
+  tool_failure_count?: number;
+  stage_failure_count?: number;
+  workflow_failure_count?: number;
+  incomplete_stage_count: number;
+  incomplete_stages?: Record<string, string>;
+  provider_circuit: {
+    state: "closed" | "open" | string;
+    reason_code?: string | null;
+    category?: string | null;
+    consecutive_transient_failures?: number;
+    total_failures?: number;
+    total_successes?: number;
+    failure_threshold?: number;
+    recovery_policy?: string;
+  };
+  agent_attempts: number;
+  agent_retry_count: number;
+  agent_failed_attempts: number;
+  error_categories: Record<string, number>;
+}
+
 export interface ExecutionTrace {
   run_id: string;
   api_run_id: string;
@@ -487,6 +514,7 @@ export interface ExecutionTrace {
   job_status?: string;
   generated_at: string;
   truncated: boolean;
+  reliability?: ExecutionReliability;
   summary: {
     event_count: number;
     agent_operations: number;

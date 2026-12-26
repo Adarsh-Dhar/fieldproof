@@ -9,6 +9,10 @@ RULEBOOK = Path(os.getenv("FIELDPROOF_RULEBOOK", Path(__file__).with_name("rules
 USE_GBIF = os.getenv("FIELDPROOF_GBIF", "0") == "1"
 MAX_REVIEW_ROUNDS = 2
 AGENT_RETRIES = int(os.getenv("FIELDPROOF_AGENT_RETRIES", "6"))
+# Per-audit provider circuit breaker: open after this many consecutive
+# transient provider failures, or immediately for terminal quota/auth/billing.
+AGENT_CIRCUIT_FAILURE_THRESHOLD = int(
+    os.getenv("FIELDPROOF_AGENT_CIRCUIT_FAILURE_THRESHOLD", "3"))
 # Hard cap per agent call. A hung upstream request (e.g. a stalled streaming
 # response after a 503) must become a retryable failure, not an infinite wait.
 AGENT_TIMEOUT = float(os.getenv("FIELDPROOF_AGENT_TIMEOUT", "300"))

@@ -92,3 +92,12 @@ The JSON export contains hashes and summaries, not full source contents.
   function-call identifiers when available.
 - This observability stream does not claim to be a distributed tracing system.
   It is scoped to one local FieldProof audit run and its ADK execution.
+
+
+## Reliability status
+
+The execution endpoint now includes a `reliability` summary with provider
+circuit state, retry/failure counts, failure categories and the derived run
+quality (`complete` or `partial`). A provider circuit opens immediately for
+terminal quota/billing/auth failures or after the configured number of
+consecutive transient failures. See [`RELIABILITY_LAB.md`](RELIABILITY_LAB.md).

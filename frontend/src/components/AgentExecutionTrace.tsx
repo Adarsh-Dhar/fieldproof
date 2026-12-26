@@ -260,6 +260,63 @@ export default function AgentExecutionTrace({
       {!trace && !error && <div className="exec-empty">Loading execution events…</div>}
       {trace && (
         <>
+          {trace.reliability && (
+            <section className={`exec-reliability ${trace.reliability.degraded ? "degraded" : "complete"}`}
+              aria-label="Run reliability status">
+              <div className="exec-reliability-heading">
+                <div>
+                  <strong>Execution quality: {label(trace.reliability.execution_status)}</strong>
+                  <div className="exec-reliability-note">
+                    {trace.reliability.degraded
+                      ? "This run is partial. Missing AI assessments must not be treated as passed or supported."
+                      : ["in_progress", "running"].includes(trace.reliability.execution_status)
+                      ? "No terminal degradation is recorded so far; this workflow is still in progress."
+                      : "Provider calls completed without a recorded terminal degradation. Human ecological review is still required."}
+                  </div>
+                </div>
+                <span className={`exec-status ${trace.reliability.degraded ? "warning" : "success"}`}>
+                  {trace.reliability.degraded
+                    ? "DEGRADED"
+                    : ["in_progress", "running"].includes(trace.reliability.execution_status)
+                    ? "IN PROGRESS"
+                    : "NO DEGRADED FAILURES"}
+                </span>
+              </div>
+              <div className="exec-reliability-stats">
+                <span>Provider circuit: <strong>{label(trace.reliability.provider_circuit?.state ?? "unknown")}</strong></span>
+                <span>Agent failures: <strong>{trace.reliability.agent_failure_count}</strong></span>
+                <span>Agent skips: <strong>{trace.reliability.agent_skipped_count ?? 0}</strong></span>
+                <span>Tool failures: <strong>{trace.reliability.tool_failure_count ?? 0}</strong></span>
+                <span>Stage failures: <strong>{trace.reliability.stage_failure_count ?? 0}</strong></span>
+                <span>Retries: <strong>{trace.reliability.agent_retry_count}</strong></span>
+                <span>Incomplete stages: <strong>{trace.reliability.incomplete_stage_count}</strong></span>
+              </div>
+              {trace.reliability.degradation_reasons.length > 0 && (
+                <ul className="exec-reliability-reasons">
+                  {trace.reliability.degradation_reasons.map((reason) => (
+                    <li key={reason}>{label(reason)}</li>
+                  ))}
+                </ul>
+              )}
+              {Object.keys(trace.reliability.error_categories ?? {}).length > 0 && (
+                <div className="exec-reliability-errors">
+                  <strong>Recorded error categories</strong>
+                  <div className="exec-reliability-error-list">
+                    {Object.entries(trace.reliability.error_categories).map(([code, count]) => (
+                      <span key={code}>{label(code)} <b>{count}</b></span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {trace.reliability.provider_circuit?.state === "open" && (
+                <div className="exec-circuit-warning" role="alert">
+                  Provider circuit is open. New model calls are blocked for this audit.
+                  Start a new audit after fixing the provider or quota issue.
+                </div>
+              )}
+            </section>
+          )}
+
           <div className="exec-observatory-summary">
             <span><strong>{trace.events.length}</strong> events loaded{trace.truncated ? " (truncated)" : ""}</span>
             <span><strong>{summary?.stage_failures ?? 0}</strong> failed stages</span>

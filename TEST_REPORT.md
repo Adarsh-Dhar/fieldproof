@@ -1325,3 +1325,56 @@ New tests added after the previously reported backend/frontend totals:
 - `frontend/src/components/ClaimDeliberation.test.tsx`
 
 **Verification status:** these new tests are not included in the historical counts above. Python `compileall` succeeded during patch preparation. Backend pytest collection could not be completed in the patch-preparation environment because `google.adk` was not installed (`ModuleNotFoundError: google.adk`). Frontend dependencies were not installed in that environment, so frontend tests and `npm run build` were not independently executed. Run the new tests and full suites in the fully provisioned local project before marking this workstream accepted.
+
+
+## Agent Reliability Lab implementation (new; verification pending)
+
+Added `fieldproof/reliability.py`, a local-only `scripts/agent_failure_lab.py`,
+provider failure classification, per-run circuit breaking, deterministic fault
+injection, run-quality assessment and safe-degradation reporting. Added
+`tests/test_agent_reliability.py` for short-window 429 recovery, 5xx recovery,
+timeouts, malformed output, daily quota, billing and authentication failures,
+repeated transient failures, tool failures, bounded retry delays, unexpected
+workflow-stage failures and refusal to approve a degraded run. The execution
+panel also displays classified error categories, skipped agents and stage
+failures from the actual event stream.
+
+The new tests have **not been counted as passing in this report** until run in
+an environment with the pinned `google-adk` dependency installed. The local
+fault simulator uses the scripted `OfflineModel` for non-injected responses;
+it validates software behaviour, not live Gemini or ecological accuracy.
+
+### Patch-preparation verification for Agent Reliability Lab
+
+- Python `compileall` over `fieldproof/`, `demo/`, `scripts/` and `tests/`: passed.
+- Direct classifier smoke checks for rate limits, 5xx, timeout, daily quota,
+  billing, authentication and malformed output: passed.
+- Direct provider-circuit threshold smoke check: passed.
+- TypeScript/TSX transpile syntax check for the modified API types,
+  Observatory component and component tests: passed.
+- Backend pytest collection: blocked in the patch-preparation environment by
+  `ModuleNotFoundError: No module named 'google.adk'` from `tests/conftest.py`.
+- Full frontend Vitest suite and Vite production build: not run; frontend
+  dependencies are not installed in this environment.
+- Docker integration and full offline failure-lab scenarios: not run here.
+
+These checks do not replace running the project test suite in the local
+fully provisioned environment.
+
+Additional reliability hardening in the final patch:
+
+- Recognises compact Google quota metric names (`...PerMinute...` versus
+  `...PerDay...`) and short `retryDelay` hints, so a short-window 429 is not
+  incorrectly treated as exhausted daily quota.
+- Opens the circuit rather than retrying earlier than a provider-requested
+  wait longer than 120 seconds.
+- Recomputes run quality from the current event/store state on each
+  Observatory read, rather than trusting the initial `in_progress` snapshot.
+- Counts skipped agents separately from failed agent operations.
+- Treats unexpected `stage_failed` / `workflow_failed` events as degraded
+  execution and exposes those counts in the Observatory and reports.
+- The repeated-transient fault scenario follows the configured circuit
+  threshold rather than hardcoding three attempts.
+- Malformed structured output remains recorded as an agent failure but does
+  not inflate the provider circuit-breaker's provider-health failure counter
+  or open the circuit; covered by a dedicated regression assertion.

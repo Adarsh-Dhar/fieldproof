@@ -17,7 +17,7 @@ from google.adk.events import RequestInput
 from google.adk.workflow import START, JoinNode, node
 from pydantic import ValidationError
 
-from . import agents, checks, config, deliberation, observability, report, store
+from . import agents, checks, config, deliberation, observability, reliability, report, store
 from .ingest import ingest, records
 
 log = logging.getLogger("fieldproof")
@@ -106,24 +106,24 @@ def _retry_after_seconds(exc) -> float | None:
     for attr in ("retry_after", "retry_after_seconds"):
         v = getattr(exc, attr, None)
         if isinstance(v, (int, float)):
-            return float(v)
+            return max(0.0, float(v))
     headers = getattr(getattr(exc, "response", None), "headers", None)
     if headers:
         raw = headers.get("retry-after") or headers.get("Retry-After")
         try:
-            return float(raw)
+            return max(0.0, float(raw))
         except (TypeError, ValueError):
             pass
-    m = re.search(r"retry[-_ ]?(?:after|in)\D{0,12}(\d+(?:\.\d+)?)\s*s",
+    m = re.search(r"retry[-_ ]?(?:after|in|delay)\D{0,24}(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)?",
                   str(exc), re.I)
-    return float(m.group(1)) if m else None
+    return max(0.0, float(m.group(1))) if m else None
 
 
 def _retry_delay(attempt: int, exc=None) -> float:
     """Bounded exponential backoff with jitter; honours Retry-After."""
     hinted = _retry_after_seconds(exc)
     if hinted is not None:
-        return min(60.0, hinted)
+        return max(0.0, min(120.0, hinted))
     base = min(30.0, 2.0 ** attempt)
     return base * (0.5 + random.random())
 
@@ -388,7 +388,8 @@ def guard(run: str, claim: dict, v: dict,
     return v
 
 
-def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Workflow:
+def build_workflow(model=None, offline: bool = False, on_run_created=None,
+                   fault_injector=None) -> Workflow:
     team = agents.build(model)
     # Pace LLM calls so bursts of agent nodes stay under per-minute API rate
     # limits. Shared across all ask() calls in this workflow. asyncio.Lock is
@@ -398,6 +399,23 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
     # keep one lock per running loop. Entries die with their loop.
     _llm_locks: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
     _last_call = [0.0]
+    # One provider circuit per audit run. Parallel specialist branches share
+    # this controller so a terminal quota/auth failure stops new LLM calls
+    # across the run while deterministic checks continue independently.
+    _provider_circuits: dict[str, reliability.ProviderCircuitBreaker] = {}
+    _provider_circuits_lock = __import__("threading").RLock()
+
+    def _provider_circuit(run: str) -> reliability.ProviderCircuitBreaker:
+        with _provider_circuits_lock:
+            if run not in _provider_circuits:
+                _provider_circuits[run] = reliability.ProviderCircuitBreaker(
+                    config.AGENT_CIRCUIT_FAILURE_THRESHOLD)
+            return _provider_circuits[run]
+
+    def _persist_provider_circuit(run: str, circuit) -> dict:
+        snapshot = circuit.snapshot()
+        store.put(run, "meta", "provider_circuit", snapshot)
+        return snapshot
 
     def _llm_lock() -> asyncio.Lock:
         loop = asyncio.get_running_loop()
@@ -419,46 +437,129 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
 
     async def ask(ctx: Context, name: str, payload: dict,
                   parent_operation_id: str | None = None):
-        """Run one specialist agent and persist safe execution telemetry.
+        """Run one specialist agent with bounded retry and circuit protection.
 
-        The actual prompt/result remain inside ADK. Observability receives only
-        content digests, structural summaries, attempt metadata and safe IDs.
+        A terminal provider quota/billing/auth fault opens the per-run circuit
+        immediately. Repeated transient failures open it at the configured
+        threshold. Invalid structured output is not treated as provider health
+        failure. Once open, new model calls are skipped; deterministic checks
+        and safe workflow fallbacks continue.
         """
         run = ctx.state.get("run_id", "")
+        circuit = _provider_circuit(run) if run else None
         operation_id = uuid.uuid4().hex
         started = time.monotonic()
         input_payload = payload
         last_error = "agent produced no output"
         last_exc = None
+        last_decision = None
         output_schema = getattr(team[name], "output_schema", None)
+        max_attempts = max(1, int(config.AGENT_RETRIES) + 1)
+
+        if circuit is not None and not circuit.allow_call():
+            snapshot = _persist_provider_circuit(run, circuit)
+            observability.emit(
+                run, "provider_circuit_denied", actor_type="provider",
+                actor="model_provider", status="open",
+                details={"reason_code": snapshot.get("reason_code"),
+                         "error_code": snapshot.get("category")},
+            )
+            observability.emit(
+                run, "agent_skipped", actor_type="agent", actor=name,
+                operation_id=operation_id,
+                parent_operation_id=parent_operation_id,
+                status="skipped",
+                details={"reason_code": "provider_circuit_open"},
+            )
+            store.put(run, "agent_error", name, {
+                "agent": name,
+                "error": "Provider circuit is open; no new model request was sent.",
+                "attempts": 0,
+                "failure_category": "provider_circuit_open",
+                "retryable": False,
+            })
+            return None
+
         observability.emit(
             run, "agent_started", actor_type="agent", actor=name,
             operation_id=operation_id,
             parent_operation_id=parent_operation_id,
             input_value=input_payload,
             details={"output_schema": getattr(output_schema, "__name__", "unknown"),
-                     "max_attempts": config.AGENT_RETRIES + 1,
+                     "max_attempts": max_attempts,
                      "mode": "offline" if offline else "live"},
         )
-        for attempt in range(config.AGENT_RETRIES + 1):
+        for attempt in range(max_attempts):
             retryable = False
             attempt_started = time.monotonic()
+            if circuit is not None and not circuit.allow_call():
+                _persist_provider_circuit(run, circuit)
+                observability.emit(
+                    run, "agent_skipped", actor_type="agent", actor=name,
+                    operation_id=operation_id,
+                    parent_operation_id=parent_operation_id,
+                    status="skipped",
+                    details={"reason_code": "provider_circuit_open"},
+                )
+                store.put(run, "agent_error", name, {
+                    "agent": name,
+                    "error": "Provider circuit opened before this agent started; no model request was sent.",
+                    "attempts": 0,
+                    "failure_category": "provider_circuit_open",
+                    "retryable": False,
+                })
+                return None
             observability.emit(
                 run, "agent_attempt_started", actor_type="agent", actor=name,
                 operation_id=operation_id,
                 parent_operation_id=parent_operation_id,
                 attempt=attempt + 1,
                 details={"attempt": attempt + 1,
-                         "max_attempts": config.AGENT_RETRIES + 1},
+                         "max_attempts": max_attempts},
             )
             try:
+                if fault_injector is not None:
+                    fault_injector.before_attempt(name, attempt + 1)
                 await _pace()
+                # Another parallel branch may have opened the shared circuit
+                # while this call waited for the global pacing lock. Recheck
+                # immediately before dispatching the provider request.
+                if circuit is not None and not circuit.allow_call():
+                    _persist_provider_circuit(run, circuit)
+                    observability.emit(
+                        run, "agent_attempt_skipped", actor_type="agent",
+                        actor=name, operation_id=operation_id,
+                        parent_operation_id=parent_operation_id,
+                        attempt=attempt + 1, status="skipped",
+                        details={"attempt": attempt + 1,
+                                 "reason_code": "provider_circuit_open"},
+                    )
+                    observability.emit(
+                        run, "agent_skipped", actor_type="agent", actor=name,
+                        operation_id=operation_id,
+                        parent_operation_id=parent_operation_id,
+                        status="skipped",
+                        details={"reason_code": "provider_circuit_open"},
+                    )
+                    store.put(run, "agent_error", name, {
+                        "agent": name,
+                        "error": "Provider circuit opened before dispatch; no model request was sent.",
+                        "attempts": attempt,
+                        "failure_category": "provider_circuit_open",
+                        "retryable": False,
+                    })
+                    return None
                 out = await asyncio.wait_for(
                     ctx.run_node(team[name],
                                  node_input=json.dumps(payload, default=str)),
                     timeout=config.AGENT_TIMEOUT)
+                if fault_injector is not None:
+                    out = fault_injector.after_attempt(name, attempt + 1, out)
                 if out is not None:
                     validated = team[name].output_schema.model_validate(out).model_dump()
+                    if circuit is not None:
+                        circuit.record_success()
+                        _persist_provider_circuit(run, circuit)
                     observability.emit(
                         run, "agent_attempt_succeeded", actor_type="agent",
                         actor=name, operation_id=operation_id,
@@ -480,35 +581,44 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
                     )
                     return validated
                 last_error = "agent returned no output"
-                retryable = True  # empty output may be transient
-                last_exc = last_error
-            except asyncio.TimeoutError:
-                last_error = (f"agent timed out after "
-                              f"{config.AGENT_TIMEOUT:.0f}s")
-                last_exc = last_error
-                retryable = True
-            except ValidationError as e:
-                last_error = f"malformed agent output: {e}"
-                last_exc = e
-            except Exception as e:
-                cause = _unwrap_agent_error(e)
+                last_exc = RuntimeError(last_error)
+            except asyncio.TimeoutError as exc:
+                last_error = f"agent timed out after {config.AGENT_TIMEOUT:.0f}s"
+                last_exc = exc
+            except ValidationError as exc:
+                last_error = f"malformed agent output: {exc}"
+                last_exc = exc
+            except Exception as exc:
+                cause = _unwrap_agent_error(exc)
                 if isinstance(cause, ValidationError):
                     last_error = f"malformed agent output: {cause}"
                     last_exc = cause
-                    retryable = False
                 else:
-                    last_error = str(cause) or str(e)
+                    last_error = str(cause) or str(exc)
                     last_exc = cause
-                    low = last_error.lower()
-                    # Retry only transient transport/quota-window errors; quota
-                    # exhaustion, auth and malformed input are not retryable.
-                    retryable = any(k in low for k in RETRYABLE)
-                    if retryable and any(k in low for k in FATAL):
-                        hinted = _retry_after_seconds(last_exc)
-                        retryable = hinted is not None and hinted <= 120
+
+            last_decision = reliability.classify_failure(last_exc or last_error)
+            retryable = last_decision.retryable
+            newly_opened = False
+            circuit_snapshot = None
+            if circuit is not None:
+                newly_opened, circuit_snapshot = circuit.record_failure(last_decision)
+                _persist_provider_circuit(run, circuit)
+            if newly_opened:
+                observability.emit(
+                    run, "provider_circuit_open", actor_type="provider",
+                    actor="model_provider", status="open", error=last_exc or last_error,
+                    details={"reason_code": last_decision.reason_code,
+                             "error_code": last_decision.category,
+                             "failure_count": (circuit_snapshot or {}).get(
+                                 "total_failures", 0)},
+                )
 
             failed_duration = int((time.monotonic() - attempt_started) * 1000)
-            will_retry = retryable and attempt < config.AGENT_RETRIES
+            will_retry = (
+                retryable and attempt < max_attempts - 1
+                and (circuit is None or circuit.allow_call())
+            )
             observability.emit(
                 run, "agent_attempt_failed", actor_type="agent", actor=name,
                 operation_id=operation_id,
@@ -517,12 +627,14 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
                 error=last_exc or last_error, retryable=retryable,
                 status="retrying" if will_retry else "failed",
                 details={"attempt": attempt + 1,
-                         "max_attempts": config.AGENT_RETRIES + 1,
-                         "retryable": retryable},
+                         "max_attempts": max_attempts,
+                         "retryable": retryable,
+                         "error_code": last_decision.category,
+                         "reason_code": last_decision.reason_code},
             )
             if not will_retry:
                 break
-            delay = _retry_delay(attempt, last_exc)
+            delay = _retry_delay(attempt, last_exc or last_error)
             observability.emit(
                 run, "agent_retry", actor_type="agent", actor=name,
                 operation_id=operation_id,
@@ -531,14 +643,19 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
                 retryable=True,
                 details={"attempt": attempt + 1,
                          "delay_seconds": round(delay, 3),
-                         "retry_after_seconds": _retry_after_seconds(last_exc)},
+                         "retry_after_seconds": last_decision.retry_after_seconds,
+                         "error_code": last_decision.category},
             )
             await asyncio.sleep(delay)
 
         if run:
             store.put(run, "agent_error", name,
                       {"agent": name, "error": last_error,
-                       "attempts": attempt + 1})
+                       "attempts": attempt + 1,
+                       "failure_category": (last_decision.category
+                                            if last_decision else "provider_circuit_open"),
+                       "retryable": bool(last_decision and last_decision.retryable),
+                       "provider_circuit_open": bool(circuit and not circuit.allow_call())})
         observability.emit(
             run, "agent_failed", actor_type="agent", actor=name,
             operation_id=operation_id,
@@ -547,7 +664,9 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
             duration_ms=int((time.monotonic() - started) * 1000),
             error=last_exc or last_error,
             details={"attempt": attempt + 1,
-                     "max_attempts": config.AGENT_RETRIES + 1},
+                     "max_attempts": max_attempts,
+                     "reason_code": (last_decision.reason_code
+                                     if last_decision else "provider_circuit_open")},
         )
         return None
 
@@ -560,6 +679,11 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
             "backend": config.build_info(),
             "mode": "offline" if offline else "live",
             "started_at": datetime.now(timezone.utc).isoformat()})
+        _persist_provider_circuit(run, _provider_circuit(run))
+        store.put(run, "meta", "reliability", {
+            "execution_status": "in_progress", "degraded": False,
+            "degradation_reasons": [],
+            "note": "Execution is in progress; final quality is assigned at workflow completion."})
         if on_run_created:
             on_run_created(run)
         observability.emit(
@@ -1116,6 +1240,11 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
 
     async def approval(ctx: Context, node_input: str):
         run, iid = node_input, f"approval-{node_input}"
+        quality = reliability.assess_run_quality(run, store)
+        store.put(run, "meta", "reliability", quality)
+        runtime = store.get(run, "meta", "runtime") or {}
+        runtime["execution_status"] = quality["execution_status"]
+        store.put(run, "meta", "runtime", runtime)
         critical = [f for f in store.all_(run, "finding").values() if f["severity"] == "critical"]
         disputed = [cid for cid, v in store.all_(run, "verdict").items() if v.get("disputed")]
         needs_human = [cid for cid, v in store.all_(run, "verdict").items()
@@ -1124,6 +1253,12 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
                         f"claim(s), {len(needs_human)} claim(s) awaiting human "
                         "review remain open. " if critical or disputed or needs_human
                         else "")
+        if quality["degraded"]:
+            pending_note += (
+                "IMPORTANT: execution is PARTIAL. One or more required provider/AI "
+                "stages did not complete. This run cannot be approved as a complete "
+                "assessment; restore the provider and start a new audit. "
+            )
         if iid not in ctx.resume_inputs:
             approval_op = _begin_stage(run, "approval",
                                        status="awaiting_approval")
@@ -1156,7 +1291,15 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
         decision = str(reply.get("decision", "")).strip().lower()
         ack = bool(reply.get("acknowledge"))
         # Approval requires a named reviewer and the evidence-review acknowledgement.
-        if decision == "approve" and (not reviewer or not ack):
+        quality = reliability.assess_run_quality(run, store)
+        if decision == "approve" and quality["degraded"]:
+            decision = "reject"
+            reviewer_note = (
+                "approval refused: this run is incomplete because one or more "
+                "required AI/provider stages failed. Restore the provider and "
+                "start a new audit; incomplete execution cannot be approved."
+            )
+        elif decision == "approve" and (not reviewer or not ack):
             decision, reviewer_note = "reject", \
                 "approval refused: reviewer name and evidence-review acknowledgement required"
         else:
@@ -1190,10 +1333,23 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None) -> Wo
         store.put(run, "done", "done",
                   {"project": (store.get(run, "meta", "project") or {})["folder"],
                    "decision": decision, "reviewer": reviewer})
+        runtime = store.get(run, "meta", "runtime") or {}
+        runtime["finished_at"] = datetime.now(timezone.utc).isoformat()
+        store.put(run, "meta", "runtime", runtime)
+        quality = reliability.assess_run_quality(run, store)
+        runtime["execution_status"] = quality["execution_status"]
+        store.put(run, "meta", "runtime", runtime)
+        store.put(run, "meta", "reliability", quality)
         observability.emit(run, "workflow_completed", actor_type="workflow",
-                           actor="fieldproof", status="success",
-                           details={"status": decision})
-        yield Event(output={"run_id": run, "decision": decision, "report": report.build(run)})
+                           actor="fieldproof",
+                           status=quality["execution_status"],
+                           details={"status": decision,
+                                    "execution_status": quality["execution_status"],
+                                    "degraded": quality["degraded"]})
+        yield Event(output={"run_id": run, "decision": decision,
+                            "execution_status": quality["execution_status"],
+                            "reliability": quality,
+                            "report": report.build(run)})
 
     approve = node(_guard_stage(approval), name="human_review", rerun_on_resume=True)
     check_nodes = tuple(checker(n) for n in checks.CHECKS)

@@ -886,6 +886,25 @@ def _execution_status(data):
             rows.append([k, v])
     if rows:
         out.append(_table(rows, [70 * mm, 40 * mm], font_size=7.5))
+    reliability_data = data.get("reliability") or {}
+    if reliability_data:
+        circuit = reliability_data.get("provider_circuit") or {}
+        out.append(_p(
+            "Execution reliability: "
+            f"{reliability_data.get('execution_status', 'unknown')}; "
+            f"provider circuit: {circuit.get('state', 'unknown')}; "
+            f"agent failures: {reliability_data.get('agent_failure_count', 0)}; "
+            f"agents skipped: {reliability_data.get('agent_skipped_count', 0)}; "
+            f"tool failures: {reliability_data.get('tool_failure_count', 0)}; "
+            f"stage failures: {reliability_data.get('stage_failure_count', 0)}; "
+            f"retries: {reliability_data.get('agent_retry_count', 0)}; "
+            f"incomplete stages: {reliability_data.get('incomplete_stage_count', 0)}.",
+            ST_BODY))
+        if reliability_data.get("degraded"):
+            out.append(_p(
+                "SAFE DEGRADATION: this execution is partial. Missing AI "
+                "assessments must not be treated as passed or supported.",
+                ST_WARN))
     errs = data["agent_errors"]
     if errs:
         out.append(_p("Agent execution failures:", ST_H3))

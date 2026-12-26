@@ -26,6 +26,9 @@ SAFE_DETAIL_KEYS = {
     "claim_count", "page_count", "duration_ms", "files_count",
     "proposed_verdict", "guardrail_rule",
     "finding_id", "request_id", "decision", "request_type", "submission_run_id",
+    "failure_count", "consecutive_failures", "failure_threshold",
+    "circuit_state", "execution_status", "degraded", "agent_failure_count",
+    "incomplete_stage_count", "error_code", "retryable", "tool_failure_count",
 }
 
 
@@ -90,7 +93,11 @@ def _safe_details(details: dict | None) -> dict:
 def classify_error(error: BaseException | str | None) -> str | None:
     if error is None:
         return None
+    if isinstance(error, (TimeoutError,)):
+        return "timeout"
     text = str(error).lower()
+    if any(word in text for word in ("billing", "payment required", "account suspended")):
+        return "billing_failure"
     if "quota" in text or "resource_exhausted" in text:
         return "quota_exhausted"
     if "429" in text or "rate limit" in text:
@@ -272,6 +279,8 @@ def execution_payload(run_id: str, *, limit: int = 5000) -> dict:
         "tool_duration_ms": sum(t.get("duration_ms") or 0 for t in tools),
     }
     runtime = store.get(run_id, "meta", "runtime") or {}
+    from . import reliability
+    reliability_data = reliability.reliability_summary(run_id, store)
     return {
         "run_id": run_id,
         "mode": runtime.get("mode") or (
@@ -282,6 +291,7 @@ def execution_payload(run_id: str, *, limit: int = 5000) -> dict:
         "agents": agents,
         "tools": tools,
         "stages": stages,
+        "reliability": reliability_data,
         "events": events,
         "truncated": truncated,
     }
