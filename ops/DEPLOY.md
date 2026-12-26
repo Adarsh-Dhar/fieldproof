@@ -33,6 +33,13 @@ Option B: manual web service
   `FIELDPROOF_OUTPUT=/data/runs`, `FIELDPROOF_PROJECTS=/data/projects`.
   Without the disk, SQLite stores and uploaded evidence are wiped on
   every redeploy — do not run production on the free tier.
+- **Image coordinate scanning:** the backend OCRs image pixels for
+  burned-in coordinates and fails closed when it cannot — Render's native
+  Python runtime has no `tesseract-ocr`, so on Render every raster image
+  (and PDF/DOCX containing images) is withheld from callers without
+  `evidence.precise_locations`. To allow OCR-clean images for those
+  roles, deploy `Dockerfile.backend` (it installs `tesseract-ocr`) on a
+  container host, or accept the restriction.
 
 After deploy, verify:
 

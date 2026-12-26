@@ -6,6 +6,12 @@ FROM python:3.12-slim
 
 # PDF fonts: reportlab bundles Vera TTFs inside the wheel (registered by
 # fieldproof/pdf_report.py), so no system font packages are required.
+# tesseract-ocr enables OCR inspection of image pixels for coordinate
+# detection (fieldproof/geo_privacy.py); without it, image files fail
+# closed and stay restricted to precise-location holders.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        tesseract-ocr \
+    && rm -rf /var/lib/apt/lists/*
 
 ARG FIELDPROOF_VERSION=2.2.0
 ARG FIELDPROOF_BUILD_SHA=unknown

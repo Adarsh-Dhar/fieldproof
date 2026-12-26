@@ -13,3 +13,5 @@ reportlab>=4.2,<5
 argon2-cffi==25.1.0
 PyJWT[crypto]==2.10.1
 python-dotenv==1.2.4
+pytesseract==0.3.13
+pillow>=10,<14

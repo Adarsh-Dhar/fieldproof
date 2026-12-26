@@ -40,6 +40,30 @@ def _has(path) -> bool:
     return geo_privacy.file_may_contain_coordinates(path, path.suffix)
 
 
+@pytest.fixture()
+def no_ocr(monkeypatch):
+    """Simulate a deployment without tesseract: pixels are uninspectable."""
+    geo_privacy._SCAN_CACHE.clear()
+    monkeypatch.setattr(geo_privacy, "_ocr_text", lambda data: None)
+
+
+@pytest.fixture()
+def clean_ocr(monkeypatch):
+    """Simulate working OCR that finds no coordinate text."""
+    geo_privacy._SCAN_CACHE.clear()
+    monkeypatch.setattr(
+        geo_privacy, "_ocr_text", lambda data: "site photo, no text")
+
+
+@pytest.fixture()
+def coord_ocr(monkeypatch):
+    """Simulate working OCR that reads burned-in coordinates."""
+    geo_privacy._SCAN_CACHE.clear()
+    monkeypatch.setattr(
+        geo_privacy, "_ocr_text",
+        lambda data: "surveyed at 52.1234, -1.5678")
+
+
 # ------------------------------------------------------------------ PDF ----
 
 def test_pdf_text_with_coordinates_detected(tmp_path):
@@ -121,13 +145,30 @@ def test_jpeg_exif_gps_detected(tmp_path):
     assert _has(p) is True
 
 
-def test_jpeg_without_exif_gps_allowed(tmp_path):
+def test_jpeg_without_exif_fails_closed_without_ocr(tmp_path, no_ocr):
+    """No EXIF and no OCR -> pixels cannot be inspected -> restricted."""
+    p = _write(tmp_path, "photo.jpg", b"\xff\xd8\xff\xd9")
+    assert _has(p) is True
+
+
+def test_jpeg_without_exif_allowed_when_ocr_clean(tmp_path, clean_ocr):
     p = _write(tmp_path, "photo.jpg", b"\xff\xd8\xff\xd9")
     assert _has(p) is False
 
 
-def test_png_without_exif_allowed(tmp_path):
-    # minimal PNG signature + IHDR-less body: no eXIf chunk present
+def test_jpeg_burned_in_coordinates_detected_by_ocr(tmp_path, coord_ocr):
+    """Coordinates printed into the pixels (no EXIF) are caught by OCR."""
+    p = _write(tmp_path, "map.jpg", b"\xff\xd8\xff\xd9")
+    assert _has(p) is True
+
+
+def test_png_without_exif_fails_closed_without_ocr(tmp_path, no_ocr):
+    p = _write(tmp_path, "pic.png",
+               b"\x89PNG\r\n\x1a\n" + b"\x00" * 64)
+    assert _has(p) is True
+
+
+def test_png_without_exif_allowed_when_ocr_clean(tmp_path, clean_ocr):
     p = _write(tmp_path, "pic.png",
                b"\x89PNG\r\n\x1a\n" + b"\x00" * 64)
     assert _has(p) is False
@@ -144,7 +185,14 @@ def test_webp_exif_gps_detected(tmp_path):
     assert _has(p) is True
 
 
-def test_webp_without_exif_allowed(tmp_path):
+def test_webp_without_exif_fails_closed_without_ocr(tmp_path, no_ocr):
+    body = b"WEBP" + b"VP8 " + struct.pack("<I", 4) + b"\x00" * 4
+    p = _write(tmp_path, "photo.webp",
+               b"RIFF" + struct.pack("<I", len(body)) + body)
+    assert _has(p) is True
+
+
+def test_webp_without_exif_allowed_when_ocr_clean(tmp_path, clean_ocr):
     body = b"WEBP" + b"VP8 " + struct.pack("<I", 4) + b"\x00" * 4
     p = _write(tmp_path, "photo.webp",
                b"RIFF" + struct.pack("<I", len(body)) + body)
@@ -176,3 +224,182 @@ def test_text_like_unknown_suffix_still_scanned(tmp_path):
     coords = _write(tmp_path, "notes2.dat",
                     b"surveyed at 52.1234, -1.5678")
     assert _has(coords) is True
+
+
+# ------------------------------------------------- fail-closed parsing ----
+
+def test_malformed_json_fails_closed(tmp_path):
+    """Truncated/invalid JSON cannot be proven coordinate-free."""
+    p = _write(tmp_path, "data.json",
+               b'{"latitude": 52.1234, "longitude": -1.5678, "x": ')
+    assert _has(p) is True
+    # Even without coordinate-looking text, unparseable JSON is withheld.
+    p2 = _write(tmp_path, "data2.json", b'{"a": [1, 2,')
+    assert _has(p2) is True
+
+
+def test_valid_json_still_classified(tmp_path):
+    clean = _write(tmp_path, "ok.json", b'{"name": "site", "value": 3}')
+    assert _has(clean) is False
+    coords = _write(tmp_path, "ok2.json",
+                    b'{"point": {"latitude": 52.1, "longitude": -1.5}}')
+    assert _has(coords) is True
+
+
+def test_oversized_csv_field_fails_closed(tmp_path):
+    """A CSV cell exceeding the parser's field-size limit raises
+    csv.Error — it must be treated as coordinate-bearing, not allowed."""
+    p = _write(tmp_path, "broken2.csv",
+               b"lat,lon\n" + b"9" * 200_000 + b",-1.0")
+    assert _has(p) is True
+
+
+def test_malformed_jpeg_exif_fails_closed(tmp_path):
+    payload = b"Exif\x00\x00" + b"\x00\x01garbage-not-tiff"
+    app1 = b"\xff\xe1" + struct.pack(">H", len(payload) + 2) + payload
+    p = _write(tmp_path, "badexif.jpg", b"\xff\xd8" + app1 + b"\xff\xd9")
+    assert _has(p) is True
+
+
+def test_exif_without_gps_still_needs_pixel_check(tmp_path, no_ocr):
+    """Valid EXIF/TIFF structure but no GPS IFD -> EXIF is clean, yet the
+    pixels are uninspectable without OCR -> restricted."""
+    # IFD0 with one ordinary tag (ImageDescription), no GPSInfo pointer.
+    tiff = b"II" + struct.pack("<H", 42) + struct.pack("<I", 8)
+    tiff += struct.pack("<H", 1)                       # 1 entry
+    tiff += struct.pack("<HHII", 0x010E, 2, 4, 26)     # ASCII count 4
+    tiff += struct.pack("<I", 0)                       # next IFD
+    tiff += b"abc\x00"
+    payload = b"Exif\x00\x00" + tiff
+    app1 = b"\xff\xe1" + struct.pack(">H", len(payload) + 2) + payload
+    p = _write(tmp_path, "plainexif.jpg", b"\xff\xd8" + app1 + b"\xff\xd9")
+    assert _has(p) is True
+
+
+def test_exif_without_gps_allowed_when_ocr_clean(tmp_path, clean_ocr):
+    tiff = b"II" + struct.pack("<H", 42) + struct.pack("<I", 8)
+    tiff += struct.pack("<H", 1)
+    tiff += struct.pack("<HHII", 0x010E, 2, 4, 26)
+    tiff += struct.pack("<I", 0)
+    tiff += b"abc\x00"
+    payload = b"Exif\x00\x00" + tiff
+    app1 = b"\xff\xe1" + struct.pack(">H", len(payload) + 2) + payload
+    p = _write(tmp_path, "plainexif.jpg", b"\xff\xd8" + app1 + b"\xff\xd9")
+    assert _has(p) is False
+
+
+def test_malformed_tiff_fails_closed(tmp_path):
+    p = _write(tmp_path, "bad.tif", b"II" + b"\x00" * 32)
+    assert _has(p) is True
+
+
+# ------------------------------------------- embedded images in docs ----
+
+def _real_jpeg(with_gps: bool) -> bytes:
+    """A decodable JPEG (PIL) with an injected APP1 EXIF segment."""
+    Image = pytest.importorskip("PIL.Image")
+    import io
+    img = Image.new("RGB", (8, 8), (10, 200, 10))
+    buf = io.BytesIO()
+    img.save(buf, "JPEG")
+    jpg = buf.getvalue()
+    if not with_gps:
+        return jpg
+    payload = b"Exif\x00\x00" + _tiff_with_gps()
+    app1 = b"\xff\xe1" + struct.pack(">H", len(payload) + 2) + payload
+    return jpg[:2] + app1 + jpg[2:]
+
+
+def _minimal_docx(path, media_name: str, media_bytes: bytes):
+    ct = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+          '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+          '<Default Extension="xml" ContentType="application/xml"/>'
+          '<Default Extension="jpeg" ContentType="image/jpeg"/>'
+          '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+          '</Types>')
+    docxml = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+              '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+              '<w:body><w:p><w:r><w:t>Notes</w:t></w:r></w:p></w:body></w:document>')
+    rels = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            '</Relationships>')
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("[Content_Types].xml", ct)
+        z.writestr("_rels/.rels", rels)
+        z.writestr("word/document.xml", docxml)
+        z.writestr(media_name, media_bytes)
+
+
+def test_pdf_embedded_image_exif_gps_detected(tmp_path):
+    pymupdf = pytest.importorskip("pymupdf")
+    p = tmp_path / "withphoto.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "General habitat notes, no coordinates")
+    page.insert_image(pymupdf.Rect(50, 50, 200, 200),
+                      stream=_real_jpeg(with_gps=True))
+    doc.save(str(p))
+    doc.close()
+    assert _has(p) is True
+
+
+def test_pdf_embedded_image_without_gps_fails_closed(tmp_path, no_ocr):
+    """EXIF-clean embedded photo + no OCR -> uninspectable pixels."""
+    pymupdf = pytest.importorskip("pymupdf")
+    p = tmp_path / "withphoto2.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_image(pymupdf.Rect(50, 50, 200, 200),
+                      stream=_real_jpeg(with_gps=False))
+    doc.save(str(p))
+    doc.close()
+    assert _has(p) is True
+
+
+def test_pdf_embedded_image_allowed_when_ocr_clean(tmp_path, clean_ocr):
+    pymupdf = pytest.importorskip("pymupdf")
+    p = tmp_path / "withphoto3.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_image(pymupdf.Rect(50, 50, 200, 200),
+                      stream=_real_jpeg(with_gps=False))
+    doc.save(str(p))
+    doc.close()
+    assert _has(p) is False
+
+
+def test_pdf_embedded_image_burned_coords_detected(tmp_path, coord_ocr):
+    """A photo with coordinates printed into the pixels (no EXIF) is
+    caught by OCR inside the PDF."""
+    pymupdf = pytest.importorskip("pymupdf")
+    p = tmp_path / "withphoto4.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_image(pymupdf.Rect(50, 50, 200, 200),
+                      stream=_real_jpeg(with_gps=False))
+    doc.save(str(p))
+    doc.close()
+    assert _has(p) is True
+
+
+def test_docx_embedded_image_exif_gps_detected(tmp_path):
+    pytest.importorskip("docx")
+    p = tmp_path / "withphoto.docx"
+    _minimal_docx(p, "word/media/image1.jpeg", _real_jpeg(with_gps=True))
+    assert _has(p) is True
+
+
+def test_docx_embedded_image_fails_closed_without_ocr(tmp_path, no_ocr):
+    pytest.importorskip("docx")
+    p = tmp_path / "withphoto2.docx"
+    _minimal_docx(p, "word/media/image1.jpeg", _real_jpeg(with_gps=False))
+    assert _has(p) is True
+
+
+def test_docx_embedded_image_allowed_when_ocr_clean(tmp_path, clean_ocr):
+    pytest.importorskip("docx")
+    p = tmp_path / "withphoto3.docx"
+    _minimal_docx(p, "word/media/image1.jpeg", _real_jpeg(with_gps=False))
+    assert _has(p) is False

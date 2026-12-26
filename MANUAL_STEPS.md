@@ -149,11 +149,18 @@ Runbook created: **`ops/LOGGING.md`** covers Render log streams,
   rejected with 403 for callers lacking the permission — the checkbox
   alone is not sufficient.
 - The evidence-snapshot `/source/` endpoint inspects files for coordinates
-  before serving: CSV/JSON/GeoJSON/TXT are scanned as text; PDF text,
-  DOCX text, GPX/KML/KMZ XML and image EXIF GPS metadata are extracted and
-  checked. Files that cannot be inspected (unknown binary formats,
-  corrupt files) are treated as coordinate-bearing and withheld from
-  callers without the permission; ordinary evidence files are unaffected.
+  before serving: CSV/JSON/GeoJSON/TXT are scanned as text; PDF text and
+  embedded images, DOCX text and embedded media, GPX/KML/KMZ XML and image
+  EXIF GPS metadata (JPEG/PNG/TIFF/WebP) are extracted and checked. Image
+  *pixels* are also OCR-inspected for burned-in coordinates — this needs
+  the `tesseract-ocr` system package (included in `Dockerfile.backend`;
+  Render's native Python runtime cannot install it, so on Render all
+  raster images stay restricted to precise-location holders unless you
+  deploy the Docker image or accept the restriction). Any file or
+  embedded payload that cannot be parsed — unknown binary formats,
+  corrupt files, malformed EXIF/CSV/JSON, undecodable images — is treated
+  as coordinate-bearing and withheld from callers without the permission;
+  ordinary evidence files are unaffected.
 - Every sensitive read — precise map/trace views, unredacted evidence
   records, coordinate-bearing source files, evidence ZIP exports — is
   recorded as an `access_event` in the run's audit store.
