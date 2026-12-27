@@ -30,10 +30,12 @@ services:
       - ./local-backups:/backups
     restart: unless-stopped
     # The API is NOT published publicly: nginx (frontend service) reaches it
-    # over the internal compose network. For host-side scripts/health checks,
-    # use `docker compose exec backend ...` or temporarily uncomment:
-    # ports:
-    #   - "127.0.0.1:8000:8000"   # localhost-only binding for debugging
+    # over the internal compose network. For host-side scripts/health checks
+    # and the Vite dev-server proxy (FIELDPROOF_API), it is bound to
+    # localhost-only on port 18000 (8000 is commonly taken by other local
+    # projects).
+    ports:
+      - "127.0.0.1:18000:8000"   # localhost-only binding for debugging/dev proxy
 
   frontend:
     build: ./frontend
