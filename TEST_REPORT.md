@@ -1317,7 +1317,7 @@ Audit Execution, and the Review Workbench human-decision events.
 
 ## Claim Deliberation and Evidence Lineage — implementation added after the reported test baseline
 
-The claim-deliberation workstream adds append-only claim assessment revisions, separate adversarial-review events, deterministic guardrail summaries, claim-to-finding association, and a permission-filtered claim history API/UI. The details and storage model are documented in `CLAIM_DELIBERATION.md`.
+The claim-deliberation workstream adds append-only claim assessment revisions, separate adversarial-review events, deterministic guardrail summaries, claim-to-finding association, and a permission-filtered claim history API/UI. The details and storage model are documented in `docs/CLAIM_DELIBERATION.md`.
 
 New tests added after the previously reported backend/frontend totals:
 
@@ -1408,7 +1408,7 @@ Additional reliability hardening in the final patch:
 ## Reproducible Evaluation and Benchmark Harness — implementation added (verification pending in full application environment)
 
 Added `evaluation/harness.py`, `evaluation/invariants.yaml`, the `evaluate.py`
-CLI and `EVALUATION.md`. The default suite covers the eight core synthetic
+CLI and `docs/EVALUATION.md`. The default suite covers the eight core synthetic
 scenarios (`clean`, `flawed`, `intake`, `contra`, `absence`, `overclaim`,
 `method`, `inject`); `--scenarios all` additionally includes the corrected
 positive-control fixture.

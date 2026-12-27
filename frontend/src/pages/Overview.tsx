@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
+  ArrowRight, FileCheck2, Network, Play, ScanSearch,
+} from "lucide-react";
+import {
   api, ApiError,
   type ClaimVerdictType, type DashboardData, type DashboardRun,
 } from "../api/client";
@@ -164,6 +167,10 @@ export default function Overview() {
 
   const remediation = data?.summary.remediation_counts;
   const approved = data?.latest_approved_report ?? null;
+  const completedAuditTo = approved?.project
+    ? `/projects/${encodeURIComponent(approved.project)}` +
+      `/reports?run=${encodeURIComponent(approved.api_run_id)}`
+    : "/reports";
   const remediationRows: [string, number][] = remediation ? [
     ["proposed", remediation.proposed],
     ["in_progress", remediation.in_progress],
@@ -173,6 +180,60 @@ export default function Overview() {
 
   return (
     <section>
+      {/* Command centre — the first thing a judge sees. Four clear
+          actions carry the whole product story; analytics stay below. */}
+      <div className="overview-hero">
+        <div className="overview-hero-copy">
+          <div className="overview-eyebrow">
+            AI-Powered Ecological Evidence Auditing
+          </div>
+          <h2>Every ecological conclusion, traceable to its evidence.</h2>
+          <p>
+            Eight specialist agents run deterministic ecological checks and
+            adversarial claim review — with human oversight on every
+            decision and fully traceable evidence.
+          </p>
+        </div>
+        <div className="overview-actions" aria-label="Getting started">
+          <Link to="/demo" className="overview-action primary">
+            <span className="overview-action-icon"><Play size={18} /></span>
+            <span className="overview-action-text">
+              <strong>Start guided demonstration</strong>
+              <small>Recommended seven-minute judge walkthrough</small>
+            </span>
+            <ArrowRight size={16} className="overview-action-arrow" />
+          </Link>
+          <Link to="/projects" className="overview-action">
+            <span className="overview-action-icon"><ScanSearch size={18} /></span>
+            <span className="overview-action-text">
+              <strong>Explore demonstration projects</strong>
+              <small>Clean, flawed and corrected synthetic submissions</small>
+            </span>
+            <ArrowRight size={16} className="overview-action-arrow" />
+          </Link>
+          <Link to="/architecture" className="overview-action">
+            <span className="overview-action-icon"><Network size={18} /></span>
+            <span className="overview-action-text">
+              <strong>Explore agent architecture</strong>
+              <small>Eight agents, tools, deliberation, execution, reliability</small>
+            </span>
+            <ArrowRight size={16} className="overview-action-arrow" />
+          </Link>
+          <Link to={completedAuditTo} className="overview-action">
+            <span className="overview-action-icon"><FileCheck2 size={18} /></span>
+            <span className="overview-action-text">
+              <strong>View completed audit</strong>
+              <small>
+                {approved
+                  ? `Recorded example — ${approved.project_name}`
+                  : "Recorded example with all its evidence"}
+              </small>
+            </span>
+            <ArrowRight size={16} className="overview-action-arrow" />
+          </Link>
+        </div>
+      </div>
+
       <div className="overview-head">
         <div>
           <h1>Overview</h1>

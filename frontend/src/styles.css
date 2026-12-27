@@ -1005,3 +1005,85 @@ button:not(:disabled):active { transform: translateY(1px); }
   .judge-status-grid { grid-template-columns: repeat(4, 1fr); }
   .ui-card, .judge-status-card, .judge-story-detail { break-inside: avoid; }
 }
+
+/* ---- Overview command centre ---- */
+.overview-hero { position: relative; overflow: hidden; border-radius: var(--radius);
+  background: linear-gradient(135deg, #0E2A1E 0%, #153A2B 55%, #1E4D38 100%);
+  color: #EAF3EC; padding: clamp(22px, 3vw, 36px); margin-bottom: 22px;
+  box-shadow: 0 10px 30px rgba(14, 42, 30, .18); }
+.overview-hero::before { content: ""; position: absolute; inset: -40%; opacity: .12;
+  background: radial-gradient(circle at 20% 20%, #9BD7A8 0%, transparent 45%),
+             radial-gradient(circle at 85% 80%, #DCE8DF 0%, transparent 40%);
+  pointer-events: none; }
+.overview-eyebrow { color: #9BD7A8; font-size: 11px; font-weight: 800;
+  letter-spacing: .14em; text-transform: uppercase; margin-bottom: 8px; }
+.overview-hero h2 { color: #fff; font-size: clamp(22px, 2.8vw, 32px);
+  line-height: 1.15; margin: 0 0 10px; letter-spacing: -0.01em; }
+.overview-hero-copy p { color: #C9DCCF; font-size: 14px; line-height: 1.65;
+  margin: 0; max-width: 720px; }
+.overview-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px; margin-top: 22px; position: relative; }
+.overview-action { display: flex; align-items: center; gap: 11px;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14);
+  border-radius: var(--radius); padding: 13px 14px; text-decoration: none;
+  color: #fff; transition: background .14s ease, transform .14s ease,
+    border-color .14s ease; }
+.overview-action:hover { background: rgba(255,255,255,.14);
+  border-color: rgba(255,255,255,.3); transform: translateY(-1px); }
+.overview-action.primary { background: #DCEFE1; border-color: #DCEFE1;
+  color: #153A2B; }
+.overview-action.primary:hover { background: #fff; border-color: #fff; }
+.overview-action-icon { flex: none; width: 36px; height: 36px;
+  border-radius: 9px; background: rgba(255,255,255,.12); color: #fff;
+  display: flex; align-items: center; justify-content: center; }
+.overview-action.primary .overview-action-icon { background: #153A2B;
+  color: #DCEFE1; }
+.overview-action-text { flex: 1; min-width: 0; display: flex;
+  flex-direction: column; gap: 2px; }
+.overview-action-text strong { font-size: 13px; line-height: 1.3; }
+.overview-action-text small { font-size: 11px; opacity: .75; line-height: 1.35; }
+.overview-action-arrow { flex: none; opacity: .6; }
+.overview-action:hover .overview-action-arrow { opacity: 1; }
+
+/* ---- Agent architecture page ---- */
+.arch-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px; margin-bottom: 10px; }
+.arch-legend-item .ui-badge { margin-bottom: 6px; }
+.arch-legend-item p { margin: 0; }
+.arch-flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px; }
+.arch-flow-step { position: relative; background: var(--bg);
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 12px 12px 12px 34px; font-size: 12.5px; }
+.arch-flow-step .arch-flow-num { position: absolute; left: 10px; top: 11px;
+  width: 18px; height: 18px; border-radius: 50%; background: var(--accent);
+  color: #fff; font-size: 10px; font-weight: 700; display: flex;
+  align-items: center; justify-content: center; }
+.arch-flow-step svg { position: absolute; right: 10px; top: 12px;
+  color: var(--muted); }
+.arch-flow-step strong { display: block; font-size: 12.5px; margin-bottom: 4px;
+  padding-right: 18px; }
+.arch-flow-step p { margin: 0; color: var(--muted); line-height: 1.5; }
+.arch-agent-grid { display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.arch-agent { border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 13px 15px; background: var(--bg); }
+.arch-agent-head { display: flex; align-items: baseline; justify-content:
+  space-between; gap: 8px; margin-bottom: 6px; }
+.arch-agent-head strong { font-size: 13.5px; }
+.arch-agent-head code { font-size: 11px; color: var(--muted); }
+.arch-agent p { font-size: 12.5px; color: var(--ink); margin: 0 0 8px;
+  line-height: 1.5; }
+.arch-agent-boundary { display: flex; gap: 6px; align-items: flex-start;
+  color: var(--warning); font-size: 11.5px !important; }
+.arch-agent-boundary svg { flex: none; margin-top: 2px; }
+
+@media (max-width: 1120px) {
+  .overview-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .arch-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .overview-actions { grid-template-columns: 1fr; }
+  .arch-legend { grid-template-columns: 1fr; }
+  .arch-flow { grid-template-columns: 1fr; }
+}

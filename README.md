@@ -11,7 +11,22 @@ the submitted documents are complete, internally consistent and consistent with
 the Bat Conservation Trust *Bat Surveys for Professional Ecologists* (4th ed.,
 amended 25 March 2024) — see `fieldproof/rules.yaml`.
 
-## Quick start
+## Quick start (recommended — Docker)
+
+```bash
+cp .env.example .env        # add GOOGLE_API_KEY for live Gemini inference
+docker compose up -d --build
+```
+
+Then open **http://localhost:8080** — the Overview page starts with a guided
+demonstration button. Provision the golden-path synthetic demo with
+`./scripts/prepare_demo.sh` (idempotent; safe to re-run).
+
+Operator scripts: `./scripts/start_local.sh`, `./scripts/stop_local.sh`
+(keeps data), `./scripts/prepare_demo.sh`, `./scripts/reset_demo.sh`
+(removes only synthetic `demo_*` projects).
+
+## Quick start (development — no Docker)
 
 ```bash
 python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
@@ -65,7 +80,7 @@ uvicorn fieldproof.api:app --port 8000
 | `GET /runs/{id}/report` `/report.pdf` `/evidence.zip` | Report and evidence exports |
 | `GET /demo/preflight` · `POST /demo/projects/{id}/reset` | Golden-path demo checks and synthetic-project cleanup |
 
-The Agent Execution Observatory is documented in `AGENT_EXECUTION_OBSERVATORY.md`. It reads append-only, privacy-conscious events from each audit run and can be opened from the Audit Execution page. Claim Deliberation and Evidence Lineage is documented in `CLAIM_DELIBERATION.md`; expand an individual claim in Claim Review to inspect model revisions, deterministic guardrail interventions, adversarial decisions, authorised human review records and source lineage.
+The Agent Execution Observatory is documented in `docs/AGENT_EXECUTION_OBSERVATORY.md`. It reads append-only, privacy-conscious events from each audit run and can be opened from the Audit Execution page. Claim Deliberation and Evidence Lineage is documented in `docs/CLAIM_DELIBERATION.md`; expand an individual claim in Claim Review to inspect model revisions, deterministic guardrail interventions, adversarial decisions, authorised human review records and source lineage.
 
 The audit worker blocks at the human-review step until `POST .../approval`
 supplies a decision. Job records persist in `FIELDPROOF_OUTPUT/fieldproof.db`
@@ -220,7 +235,7 @@ marked `supported` — non-detection is not proof of absence.
 
 FieldProof includes a local deterministic failure-injection lab for bounded
 provider retries, timeouts, terminal quota/auth/billing errors, circuit breaking
-and safe degradation. See [`RELIABILITY_LAB.md`](RELIABILITY_LAB.md) and run
+and safe degradation. See [`docs/RELIABILITY_LAB.md`](docs/RELIABILITY_LAB.md) and run
 `python scripts/agent_failure_lab.py --scenario rate_limit_recovery`. The fault
 injector is available only through the local CLI/test workflow factory, not the
 HTTP API.
@@ -239,38 +254,42 @@ python evaluate.py --scenarios clean,flawed,absence,inject --live --iterations 1
 Results are written as timestamped JSON and Markdown reports under
 `runs/evaluations/` by default. Each evaluation uses an isolated temporary
 project tree and SQLite store; it does not alter existing projects or audit
-history. The benchmark never auto-approves a run. See [`EVALUATION.md`](EVALUATION.md)
+history. The benchmark never auto-approves a run. See [`docs/EVALUATION.md`](docs/EVALUATION.md)
 for scenario definitions, invariant meanings, metrics, limitations and the
 difference between offline software-behaviour checks and live Gemini runs.
 
 ## Judge walkthrough and technical documents
 
-See [`WORKSTREAM_5.md`](WORKSTREAM_5.md) for the exact changes and acceptance procedure for the final UI/documentation/demo workstream.
+For hackathon submission packaging — product story, model/API disclosure,
+evaluation summary, known limitations (including the `CLEAN-001` open item)
+and the screenshot checklist — see [`SUBMISSION.md`](SUBMISSION.md).
+
+See [`docs/WORKSTREAM_5.md`](docs/WORKSTREAM_5.md) for the exact changes and acceptance procedure for the final UI/documentation/demo workstream.
 
 For a local-first presentation, open **Presenter mode** from the sidebar or
 visit `http://localhost:8080/#/presentation`. It checks local runtime and demo
 preflight, verifies that an active browser-stored demo session still refers
 to a server-marked synthetic project, and provides a timed walkthrough,
 speaker notes, direct workspace links and a downloadable Markdown run of show.
-See [`JUDGE_WALKTHROUGH.md`](JUDGE_WALKTHROUGH.md) for the recording script and
-known limitations, and [`LOCAL_DEMO.md`](LOCAL_DEMO.md) for local setup and
+See [`docs/JUDGE_WALKTHROUGH.md`](docs/JUDGE_WALKTHROUGH.md) for the recording script and
+known limitations, and [`docs/LOCAL_DEMO.md`](docs/LOCAL_DEMO.md) for local setup and
 run instructions.
 
 Architecture and agent details:
 
-- [`ARCHITECTURE.md`](ARCHITECTURE.md) — components, state, trust boundaries
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, state, trust boundaries
   and audit lifecycle.
-- [`AGENT_ORCHESTRATION.md`](AGENT_ORCHESTRATION.md) — eight specialist agents,
+- [`docs/AGENT_ORCHESTRATION.md`](docs/AGENT_ORCHESTRATION.md) — eight specialist agents,
   workflow sequence and decision boundaries.
-- [`AGENT_EXECUTION_OBSERVATORY.md`](AGENT_EXECUTION_OBSERVATORY.md) — event
+- [`docs/AGENT_EXECUTION_OBSERVATORY.md`](docs/AGENT_EXECUTION_OBSERVATORY.md) — event
   model and observability API.
-- [`CLAIM_DELIBERATION.md`](CLAIM_DELIBERATION.md) — assessment revisions,
+- [`docs/CLAIM_DELIBERATION.md`](docs/CLAIM_DELIBERATION.md) — assessment revisions,
   guardrails and evidence lineage.
-- [`RELIABILITY_LAB.md`](RELIABILITY_LAB.md) — retry, circuit-breaker and
+- [`docs/RELIABILITY_LAB.md`](docs/RELIABILITY_LAB.md) — retry, circuit-breaker and
   safe-degradation policy.
-- [`EVALUATION.md`](EVALUATION.md) — synthetic benchmark methodology and
+- [`docs/EVALUATION.md`](docs/EVALUATION.md) — synthetic benchmark methodology and
   interpretation limits.
-- [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — direct dependency and
+- [`docs/THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md) — direct dependency and
   external-service disclosure.
 
 To generate a local package inventory (including npm lockfile transitive
