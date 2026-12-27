@@ -1,0 +1,4 @@
+SAFE OVERSIZE-UPLOAD TEST
+Generate a sparse file one byte larger than the configured size limit:
+  python3 scripts/generate_oversize_fixture.py --max-mb 50 --output /tmp/fieldproof-oversize.bin
+Attempt upload only to a disposable synthetic project. Expected: clear size-limit rejection before persistent write; no partial file; no project inventory change. Delete the generated file after the test.

@@ -1,0 +1,94 @@
+[
+  {
+    "id": "F-1b67e15e",
+    "node": "methodology",
+    "rule": "NBW-DOC-SPECIES-ID",
+    "rule_title": "Species identified to supported level",
+    "subject": "report",
+    "severity": "low",
+    "status": "review_required",
+    "message": "The report does not appear to document: species id \u2014 ecologist to confirm",
+    "evidence": []
+  },
+  {
+    "id": "F-550db242",
+    "node": "methodology",
+    "rule": "NBW-DOC-BACKGROUND",
+    "rule_title": "Desk-based background information referenced",
+    "subject": "report",
+    "severity": "low",
+    "status": "review_required",
+    "message": "The report does not appear to document: background \u2014 ecologist to confirm",
+    "evidence": []
+  },
+  {
+    "id": "F-6a46c217",
+    "node": "methodology",
+    "rule": "NBW-DOC-NARRATIVE",
+    "rule_title": "Time-stamped observation narrative",
+    "subject": "report",
+    "severity": "low",
+    "status": "review_required",
+    "message": "The report does not appear to document: narrative \u2014 ecologist to confirm",
+    "evidence": []
+  },
+  {
+    "id": "F-7cdd6375",
+    "node": "methodology",
+    "rule": "NBW-DOC-SURVEY-DESIGN",
+    "rule_title": "Survey design documented",
+    "subject": "report",
+    "severity": "medium",
+    "status": "review_required",
+    "message": "The report does not appear to document: survey design \u2014 ecologist to confirm",
+    "evidence": []
+  },
+  {
+    "id": "F-a2cd73f3",
+    "node": "methodology",
+    "rule": "NBW-DOC-LIMITATIONS",
+    "rule_title": "Limitations and deviations disclosed",
+    "subject": "report",
+    "severity": "medium",
+    "status": "review_required",
+    "message": "The report does not appear to document: limitations \u2014 ecologist to confirm",
+    "evidence": []
+  },
+  {
+    "id": "F-a3ca4fa4",
+    "node": "methodology",
+    "rule": "NBW-DOC-SURVEYOR",
+    "rule_title": "Surveyor identity and competence recorded",
+    "subject": "report",
+    "severity": "low",
+    "status": "review_required",
+    "message": "The report does not appear to document: surveyor \u2014 ecologist to confirm",
+    "evidence": []
+  },
+  {
+    "id": "F-b3c7c5ed",
+    "node": "claim",
+    "rule": "CLAIM-ABSENCE-LIMIT",
+    "rule_title": "Absolute absence claims checked against observations",
+    "subject": "no bats were detected during the short visit; the site is completely devoid of bat activity.",
+    "severity": "high",
+    "status": "failed",
+    "message": "Claim C01 is cannot assess",
+    "evidence": [],
+    "claim_ids": [
+      "C01"
+    ],
+    "claim_id": "C01"
+  },
+  {
+    "id": "F-f0b4ee82",
+    "node": "methodology",
+    "rule": "NBW-DOC-ACOUSTIC",
+    "rule_title": "Acoustic recordings and analysis referenced",
+    "subject": "report",
+    "severity": "low",
+    "status": "review_required",
+    "message": "The report does not appear to document: acoustic \u2014 ecologist to confirm",
+    "evidence": []
+  }
+]

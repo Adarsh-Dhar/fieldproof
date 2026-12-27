@@ -3,6 +3,7 @@ import { api } from "../api/client";
 import { useSelection } from "../api/selection";
 import PageHeader from "../components/ui/PageHeader";
 import Card from "../components/ui/Card";
+import { useAuth } from "../context/AuthContext";
 
 /** Minimal markdown renderer: headings, lists, bold, code, quotes, tables-as-text. */
 function md(src: string): string {
@@ -48,6 +49,7 @@ function md(src: string): string {
 
 export default function Report() {
   const { runId, project, chooseRun, Selectors, runs } = useSelection();
+  const { can } = useAuth();
   const [mdText, setMdText] = useState("");
   const [err, setErr] = useState("");
   const [raw, setRaw] = useState(false);
@@ -121,26 +123,29 @@ export default function Report() {
               {statusLine || "…"}</span>
           </div>
           <div className="row">
-            <button onClick={downloadPdf} disabled={pdfBusy}>
-              {pdfBusy ? "Generating PDF…" : "Download professional PDF"}
-            </button>
-            <button onClick={downloadEvidenceZip} disabled={zipBusy}>
+            {can("reports.export") && <>
+              <button onClick={downloadPdf} disabled={pdfBusy}>
+                {pdfBusy ? "Generating PDF…" : "Download professional PDF"}
+              </button>
+              <button onClick={() => {
+                const blob = new Blob([mdText], { type: "text/markdown" });
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(blob);
+                a.download = `fieldproof-${runId}.md`;
+                a.click();
+                URL.revokeObjectURL(a.href);
+              }}>Export Markdown</button>
+            </>}
+            {can("evidence.precise_locations") && <button
+              onClick={downloadEvidenceZip} disabled={zipBusy}>
               {zipBusy ? "Preparing archive…" : "Download evidence appendix (.zip)"}
-            </button>
-            <button onClick={() => {
-              const blob = new Blob([mdText], { type: "text/markdown" });
-              const a = document.createElement("a");
-              a.href = URL.createObjectURL(blob);
-              a.download = `fieldproof-${runId}.md`;
-              a.click();
-              URL.revokeObjectURL(a.href);
-            }}>Export Markdown</button>
+            </button>}
             <label className="inline">
               <input type="checkbox" checked={raw}
                 onChange={(e) => setRaw(e.target.checked)} /> raw source
             </label>
           </div>
-          <div className="row">
+          {can("evidence.precise_locations") && <div className="row">
             <label className="inline">
               <input type="checkbox" checked={preciseLoc}
                 onChange={(e) => setPreciseLoc(e.target.checked)} />
@@ -150,7 +155,7 @@ export default function Report() {
               Precise locations are excluded by default. Enabling this embeds
               exact observation coordinates in the downloaded PDF.
             </span>
-          </div>
+          </div>}
           {pdfErr && <p className="error">{pdfErr}</p>}
           {zipErr && <p className="error">{zipErr}</p>}
           <p className="hint">

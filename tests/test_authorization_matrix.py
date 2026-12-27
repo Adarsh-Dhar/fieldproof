@@ -411,3 +411,22 @@ def test_wrong_credentials_rejected(env):
     assert r.status_code == 401
     r = c.get("/projects", headers=_h("bogus-token"))
     assert r.status_code == 401
+
+
+def test_suspension_and_role_change_revoke_existing_sessions(env, accounts):
+    c = _client()
+    admin = _h(accounts["tokens"]["admin"])
+    pm_token = accounts["tokens"]["pm"]
+    who = auth_users.get_user_by_email("pm@x.com")
+    assert who
+    # Session is valid before the administrator changes the account.
+    assert c.get("/auth/me", headers=_h(pm_token)).status_code == 200
+    r = c.patch(f"/auth/users/{who['user_id']}",
+                json={"status": "suspended"}, headers=admin)
+    assert r.status_code == 200, r.text
+    assert c.get("/auth/me", headers=_h(pm_token)).status_code == 401
+    # Reactivation must not revive the previously issued token.
+    r = c.patch(f"/auth/users/{who['user_id']}",
+                json={"status": "active"}, headers=admin)
+    assert r.status_code == 200, r.text
+    assert c.get("/auth/me", headers=_h(pm_token)).status_code == 401

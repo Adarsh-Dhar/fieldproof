@@ -11,6 +11,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "OUTPUT", tmp_path / "runs")
     config.PROJECTS.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(api, "API_KEY", "")
+    monkeypatch.setattr(config, "ALLOW_SELF_REGISTRATION", True)
     return TestClient(api.app)
 
 
@@ -57,3 +58,11 @@ def test_registered_user_cannot_self_elevate(client):
         "role": "administrator"})
     assert r.status_code == 201
     assert r.json()["user"]["role"] == "read_only_auditor"
+
+
+def test_registration_is_disabled_by_default_when_flag_off(client, monkeypatch):
+    monkeypatch.setattr(config, "ALLOW_SELF_REGISTRATION", False)
+    r = client.post("/auth/register", json={
+        "full_name": "Blocked", "email": "blocked@example.com",
+        "password": "a-very-long-password-123"})
+    assert r.status_code == 404

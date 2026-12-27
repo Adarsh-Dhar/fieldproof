@@ -48,6 +48,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   const [err, setErr] = useState("");
   const [who, setWho] = useState(getCurrentUser());
   const [sso, setSso] = useState(false);
+  const [registrationEnabled, setRegistrationEnabled] = useState(false);
   // null = not yet fetched; the UI stays permissive until /auth/me
   // resolves (the backend remains the enforcement point regardless).
   const [perms, setPerms] = useState<string[] | null>(null);
@@ -56,8 +57,13 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     (async () => {
       // Complete an Auth0 redirect callback first, if present.
       await handleAuth0Redirect();
-      const ssoOn = !!(await auth0Config());
+      const [ssoCfg, authCfg] = await Promise.all([
+        auth0Config(), api.authConfig().catch(() => null),
+      ]);
+      const ssoOn = !!ssoCfg;
       setSso(ssoOn);
+      setRegistrationEnabled(!!authCfg?.registration_enabled);
+      if (!authCfg?.registration_enabled) setMode("user");
       // Signed in via SSO? /auth/me provisions the FieldProof user record
       // and returns role/credential status — use it as the identity.
       if (ssoOn && (await getAuth0User())) {
@@ -197,7 +203,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
               : mode === "register" ? "Create account" : "Sign in with API key"}
           </button>
           <p className="hint">
-            {mode !== "key" && (
+            {mode !== "key" && (mode === "register" || registrationEnabled) && (
               <a href="#" onClick={(e) => { e.preventDefault();
                 setMode(mode === "register" ? "user" : "register"); setErr(""); }}>
                 {mode === "register"

@@ -1,0 +1,5878 @@
+{
+  "scenario": "timeout_recovery",
+  "mode": "offline_fault_injection",
+  "run_id": "38730786",
+  "decision": "pending",
+  "reliability": {
+    "execution_status": "in_progress",
+    "degraded": false,
+    "degradation_reasons": [],
+    "agent_failure_count": 0,
+    "agent_skipped_count": 0,
+    "tool_failure_count": 0,
+    "stage_failure_count": 0,
+    "workflow_failure_count": 0,
+    "incomplete_stage_count": 0,
+    "incomplete_stages": {},
+    "provider_circuit": {
+      "state": "closed",
+      "failure_threshold": 3,
+      "consecutive_transient_failures": 0,
+      "total_failures": 1,
+      "total_successes": 28,
+      "opened_at": null,
+      "category": null,
+      "reason_code": null,
+      "recovery_policy": "closed"
+    },
+    "human_decision_required": true,
+    "note": "No terminal degradation is recorded so far; workflow is still in progress.",
+    "agent_attempts": 29,
+    "agent_retry_count": 1,
+    "agent_failed_attempts": 1,
+    "error_categories": {
+      "timeout": 1
+    }
+  },
+  "deterministic_check_status": {
+    "coverage_check": "ran",
+    "integrity_check": "ran",
+    "methodology_check": "ran",
+    "timing_check": "ran"
+  },
+  "event_count": 180,
+  "events": [
+    {
+      "event_id": "01798365134114812416-03324a60af4041d2beb110602ef57508",
+      "timestamp": "2026-12-27T09:52:14.114812+00:00",
+      "timestamp_ns": 1798365134114812416,
+      "event_type": "workflow_started",
+      "actor_type": "workflow",
+      "actor": "fieldproof",
+      "operation_id": null,
+      "parent_operation_id": null,
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365134116732166-6cf2447de36e485ba0ee6f03c0198082",
+      "timestamp": "2026-12-27T09:52:14.116732+00:00",
+      "timestamp_ns": 1798365134116732166,
+      "event_type": "stage_started",
+      "actor_type": "stage",
+      "actor": "ingestion",
+      "operation_id": "1b8278e30fa748ebafcd30260bcb7411",
+      "parent_operation_id": null,
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {}
+    },
+    {
+      "event_id": "01798365134170336041-d8a2f14618834bd98053db4dd10dc9f9",
+      "timestamp": "2026-12-27T09:52:14.170336+00:00",
+      "timestamp_ns": 1798365134170336041,
+      "event_type": "stage_completed",
+      "actor_type": "stage",
+      "actor": "ingestion",
+      "operation_id": "1b8278e30fa748ebafcd30260bcb7411",
+      "parent_operation_id": null,
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 66,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8f185ef6a07b8ae908c59bb219de1e61c2f3b55291b004b19c764ae14f3d3dd8",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "algorithm",
+          "files",
+          "manifest_sha256",
+          "recorded_at"
+        ],
+        "collection_counts": {
+          "files": 9
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365134172283916-8cc8aa3b0813416ba20168d37d9ec17f",
+      "timestamp": "2026-12-27T09:52:14.172284+00:00",
+      "timestamp_ns": 1798365134172283916,
+      "event_type": "handoff",
+      "actor_type": "handoff",
+      "actor": "ingestion_to_intake",
+      "operation_id": null,
+      "parent_operation_id": null,
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "source_stage": "ingestion",
+        "target_stage": "intake"
+      }
+    },
+    {
+      "event_id": "01798365134175193125-c2c030e3ab8340469681371f361f0f96",
+      "timestamp": "2026-12-27T09:52:14.175193+00:00",
+      "timestamp_ns": 1798365134175193125,
+      "event_type": "stage_started",
+      "actor_type": "stage",
+      "actor": "intake",
+      "operation_id": "b793241d66d64710863f94e7de0acbbb",
+      "parent_operation_id": null,
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {}
+    },
+    {
+      "event_id": "01798365134179669458-a6cd00f2320b4e13a81dd57430693f2d",
+      "timestamp": "2026-12-27T09:52:14.179669+00:00",
+      "timestamp_ns": 1798365134179669458,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "intake",
+      "operation_id": "27122dfb1dbd4d7aa8f2a8350658825d",
+      "parent_operation_id": "b793241d66d64710863f94e7de0acbbb",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "0f490301f919134e9607166172e1f272a8073b2543ae26a8bdee1c0773553da0",
+      "input_shape": {
+        "type": "object",
+        "key_count": 1,
+        "keys": [
+          "pages"
+        ],
+        "collection_counts": {
+          "pages": 2
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "Extraction",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365134181882791-7d93b835275f48218c3ef5c56358f646",
+      "timestamp": "2026-12-27T09:52:14.181883+00:00",
+      "timestamp_ns": 1798365134181882791,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "intake",
+      "operation_id": "27122dfb1dbd4d7aa8f2a8350658825d",
+      "parent_operation_id": "b793241d66d64710863f94e7de0acbbb",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365134186510041-0af98242973648899cb5037a604e0dd3",
+      "timestamp": "2026-12-27T09:52:14.186510+00:00",
+      "timestamp_ns": 1798365134186510041,
+      "event_type": "agent_attempt_failed",
+      "actor_type": "agent",
+      "actor": "intake",
+      "operation_id": "27122dfb1dbd4d7aa8f2a8350658825d",
+      "parent_operation_id": "b793241d66d64710863f94e7de0acbbb",
+      "status": "retrying",
+      "attempt": 1,
+      "duration_ms": 4,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": "TimeoutError",
+      "error_code": "timeout",
+      "retryable": true,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7,
+        "retryable": true,
+        "error_code": "timeout",
+        "reason_code": "provider_timeout"
+      }
+    },
+    {
+      "event_id": "01798365134188621000-a9ce63c929674135a4547907da7aa91b",
+      "timestamp": "2026-12-27T09:52:14.188621+00:00",
+      "timestamp_ns": 1798365134188621000,
+      "event_type": "agent_retry",
+      "actor_type": "agent",
+      "actor": "intake",
+      "operation_id": "27122dfb1dbd4d7aa8f2a8350658825d",
+      "parent_operation_id": "b793241d66d64710863f94e7de0acbbb",
+      "status": "scheduled",
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": true,
+      "details": {
+        "attempt": 1,
+        "delay_seconds": 1.377,
+        "retry_after_seconds": null,
+        "error_code": "timeout"
+      }
+    },
+    {
+      "event_id": "01798365135569498167-4cb04fc0128543d5bf75b06dd01f9065",
+      "timestamp": "2026-12-27T09:52:15.569498+00:00",
+      "timestamp_ns": 1798365135569498167,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "intake",
+      "operation_id": "27122dfb1dbd4d7aa8f2a8350658825d",
+      "parent_operation_id": "b793241d66d64710863f94e7de0acbbb",
+      "status": null,
+      "attempt": 2,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 2,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365135600503875-ac9a2678aa094c088ac0b132a0bba74c",
+      "timestamp": "2026-12-27T09:52:15.600504+00:00",
+      "timestamp_ns": 1798365135600503875,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "intake",
+      "operation_id": "27122dfb1dbd4d7aa8f2a8350658825d",
+      "parent_operation_id": "b793241d66d64710863f94e7de0acbbb",
+      "status": null,
+      "attempt": 2,
+      "duration_ms": 31,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "1be4db222963f639afeb03b3cc1fe9acbcadb1e5b5cd7ed43f644397856ce355",
+      "output_shape": {
+        "type": "object",
+        "key_count": 3,
+        "keys": [
+          "claims",
+          "deviations",
+          "limitations"
+        ],
+        "collection_counts": {
+          "claims": 11,
+          "limitations": 0,
+          "deviations": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 2
+      }
+    },
+    {
+      "event_id": "01798365135603286875-fa16cc72aec144f1abe2c59324fc5e7d",
+      "timestamp": "2026-12-27T09:52:15.603287+00:00",
+      "timestamp_ns": 1798365135603286875,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "intake",
+      "operation_id": "27122dfb1dbd4d7aa8f2a8350658825d",
+      "parent_operation_id": "b793241d66d64710863f94e7de0acbbb",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 1423,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "1be4db222963f639afeb03b3cc1fe9acbcadb1e5b5cd7ed43f644397856ce355",
+      "output_shape": {
+        "type": "object",
+        "key_count": 3,
+        "keys": [
+          "claims",
+          "deviations",
+          "limitations"
+        ],
+        "collection_counts": {
+          "claims": 11,
+          "limitations": 0,
+          "deviations": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 2,
+        "output_schema": "Extraction"
+      }
+    },
+    {
+      "event_id": "01798365135636551042-25e38ad2b37548529679cefa686a2520",
+      "timestamp": "2026-12-27T09:52:15.636551+00:00",
+      "timestamp_ns": 1798365135636551042,
+      "event_type": "claim_extraction_result",
+      "actor_type": "decision",
+      "actor": "intake",
+      "operation_id": "b793241d66d64710863f94e7de0acbbb",
+      "parent_operation_id": null,
+      "status": "success",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "b31185477dc184a2cd71bca3a861ceae2a025a7ba55edb9726c6dc44650a0fc4",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "claims_dropped",
+          "claims_kept"
+        ],
+        "collection_counts": {}
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_count": 11,
+        "result_count": 11,
+        "evidence_count": 0
+      }
+    },
+    {
+      "event_id": "01798365135638825959-5021c1873f2f4e93aecbc258bf6c9555",
+      "timestamp": "2026-12-27T09:52:15.638826+00:00",
+      "timestamp_ns": 1798365135638825959,
+      "event_type": "stage_completed",
+      "actor_type": "stage",
+      "actor": "intake",
+      "operation_id": "b793241d66d64710863f94e7de0acbbb",
+      "parent_operation_id": null,
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 1461,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "b31185477dc184a2cd71bca3a861ceae2a025a7ba55edb9726c6dc44650a0fc4",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "claims_dropped",
+          "claims_kept"
+        ],
+        "collection_counts": {}
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_count": 11
+      }
+    },
+    {
+      "event_id": "01798365135640658875-4e18d0d7d2784a829b87fdf2abe3c25a",
+      "timestamp": "2026-12-27T09:52:15.640659+00:00",
+      "timestamp_ns": 1798365135640658875,
+      "event_type": "handoff",
+      "actor_type": "handoff",
+      "actor": "intake_to_parallel_checks",
+      "operation_id": null,
+      "parent_operation_id": null,
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "source_stage": "intake",
+        "target_stage": "parallel_deterministic_checks",
+        "claim_count": 11
+      }
+    },
+    {
+      "event_id": "01798365135643588667-8c56a3068d5146a4861e9f102c8712c4",
+      "timestamp": "2026-12-27T09:52:15.643589+00:00",
+      "timestamp_ns": 1798365135643588667,
+      "event_type": "stage_started",
+      "actor_type": "stage",
+      "actor": "coverage_check",
+      "operation_id": "08957d2a5147442f86414489aabaf120",
+      "parent_operation_id": null,
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {}
+    },
+    {
+      "event_id": "01798365135716882000-70712fe4c1f848ff9dc03136369f31ae",
+      "timestamp": "2026-12-27T09:52:15.716882+00:00",
+      "timestamp_ns": 1798365135716882000,
+      "event_type": "stage_completed",
+      "actor_type": "stage",
+      "actor": "coverage_check",
+      "operation_id": "08957d2a5147442f86414489aabaf120",
+      "parent_operation_id": null,
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 71,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "a76702e9100a2a5a05f1910c5e028a7ead62b4469f480f158f130acf4303cd75",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "findings",
+          "rejected"
+        ],
+        "collection_counts": {}
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "check": "coverage",
+        "finding_count": 2,
+        "result_count": 2,
+        "evidence_count": 0
+      }
+    },
+    {
+      "event_id": "01798365135719169167-6635cb27537b4abca9d154318fcff1a5",
+      "timestamp": "2026-12-27T09:52:15.719169+00:00",
+      "timestamp_ns": 1798365135719169167,
+      "event_type": "deterministic_check_result",
+      "actor_type": "decision",
+      "actor": "coverage",
+      "operation_id": "08957d2a5147442f86414489aabaf120",
+      "parent_operation_id": null,
+      "status": "success",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "a76702e9100a2a5a05f1910c5e028a7ead62b4469f480f158f130acf4303cd75",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "findings",
+          "rejected"
+        ],
+        "collection_counts": {}
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "check": "coverage",
+        "finding_count": 2,
+        "evidence_count": 0
+      }
+    },
+    {
+      "event_id": "01798365135721578209-c58119420e514c8fb26aed0595c4cce6",
+      "timestamp": "2026-12-27T09:52:15.721578+00:00",
+      "timestamp_ns": 1798365135721578209,
+      "event_type": "handoff",
+      "actor_type": "handoff",
+      "actor": "coverage_check_to_coverage_agent",
+      "operation_id": null,
+      "parent_operation_id": "08957d2a5147442f86414489aabaf120",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "source_stage": "coverage_check",
+        "target_stage": "coverage",
+        "finding_count": 2
+      }
+    },
+    {
+      "event_id": "01798365135724970792-ea346bdfc96b4fce8dd6f8d14da053cd",
+      "timestamp": "2026-12-27T09:52:15.724971+00:00",
+      "timestamp_ns": 1798365135724970792,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "coverage",
+      "operation_id": "a151cb86d78f4d9795bf27280aef5a89",
+      "parent_operation_id": "08957d2a5147442f86414489aabaf120",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "b76c7090696f406300d4bffb28de3927a73010829418eeae07f23713dd1b1907",
+      "input_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "claims",
+          "findings"
+        ],
+        "collection_counts": {
+          "findings": 2,
+          "claims": 11
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "Explanation",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365135728174334-11aa9c41f70242d0bc0fd25190828db0",
+      "timestamp": "2026-12-27T09:52:15.728174+00:00",
+      "timestamp_ns": 1798365135728174334,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "coverage",
+      "operation_id": "a151cb86d78f4d9795bf27280aef5a89",
+      "parent_operation_id": "08957d2a5147442f86414489aabaf120",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365135731620584-32d661165d66406aab10cf109a9e425b",
+      "timestamp": "2026-12-27T09:52:15.731621+00:00",
+      "timestamp_ns": 1798365135731620584,
+      "event_type": "stage_started",
+      "actor_type": "stage",
+      "actor": "timing_check",
+      "operation_id": "9d64d77f5600493ab625b78512144f7c",
+      "parent_operation_id": null,
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {}
+    },
+    {
+      "event_id": "01798365135946874542-37dfc36d89254310bbe47114353b8ef0",
+      "timestamp": "2026-12-27T09:52:15.946875+00:00",
+      "timestamp_ns": 1798365135946874542,
+      "event_type": "stage_completed",
+      "actor_type": "stage",
+      "actor": "timing_check",
+      "operation_id": "9d64d77f5600493ab625b78512144f7c",
+      "parent_operation_id": null,
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 212,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "22d421cb1811ea13968b5b709c32749414d4386b3c59216203cd5a63636ad3f7",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "findings",
+          "rejected"
+        ],
+        "collection_counts": {}
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "check": "timing",
+        "finding_count": 3,
+        "result_count": 3,
+        "evidence_count": 0
+      }
+    },
+    {
+      "event_id": "01798365135948889167-7aa19e93ab3d4fbb9481165f6d235941",
+      "timestamp": "2026-12-27T09:52:15.948889+00:00",
+      "timestamp_ns": 1798365135948889167,
+      "event_type": "deterministic_check_result",
+      "actor_type": "decision",
+      "actor": "timing",
+      "operation_id": "9d64d77f5600493ab625b78512144f7c",
+      "parent_operation_id": null,
+      "status": "success",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "22d421cb1811ea13968b5b709c32749414d4386b3c59216203cd5a63636ad3f7",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "findings",
+          "rejected"
+        ],
+        "collection_counts": {}
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "check": "timing",
+        "finding_count": 3,
+        "evidence_count": 0
+      }
+    },
+    {
+      "event_id": "01798365135950576625-990de2d13ee242a7ab70c5961942b2d7",
+      "timestamp": "2026-12-27T09:52:15.950577+00:00",
+      "timestamp_ns": 1798365135950576625,
+      "event_type": "handoff",
+      "actor_type": "handoff",
+      "actor": "timing_check_to_timing_agent",
+      "operation_id": null,
+      "parent_operation_id": "9d64d77f5600493ab625b78512144f7c",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "source_stage": "timing_check",
+        "target_stage": "timing",
+        "finding_count": 3
+      }
+    },
+    {
+      "event_id": "01798365135953595334-8588ac5614ba4093954cdb58a2ca8386",
+      "timestamp": "2026-12-27T09:52:15.953595+00:00",
+      "timestamp_ns": 1798365135953595334,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "timing",
+      "operation_id": "6d1e60f902244ffbba5f5853e0142dfb",
+      "parent_operation_id": "9d64d77f5600493ab625b78512144f7c",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "663b13a7249ddcdaffbe3b39b50bbe4aac4a0139101ae74aa0329f1fa03ac0f7",
+      "input_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "claims",
+          "findings"
+        ],
+        "collection_counts": {
+          "findings": 3,
+          "claims": 11
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "Explanation",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365135956301334-c727d8932e234e9f8aee784534761322",
+      "timestamp": "2026-12-27T09:52:15.956301+00:00",
+      "timestamp_ns": 1798365135956301334,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "timing",
+      "operation_id": "6d1e60f902244ffbba5f5853e0142dfb",
+      "parent_operation_id": "9d64d77f5600493ab625b78512144f7c",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365135958412792-62a8fe61f262450299a1cce1e255f817",
+      "timestamp": "2026-12-27T09:52:15.958413+00:00",
+      "timestamp_ns": 1798365135958412792,
+      "event_type": "stage_started",
+      "actor_type": "stage",
+      "actor": "methodology_check",
+      "operation_id": "513cdffd009c4cfcaab9e4d06c7fc840",
+      "parent_operation_id": null,
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {}
+    },
+    {
+      "event_id": "01798365135977882292-2cf37a1edf604d27bc36736ea9a7982c",
+      "timestamp": "2026-12-27T09:52:15.977882+00:00",
+      "timestamp_ns": 1798365135977882292,
+      "event_type": "stage_completed",
+      "actor_type": "stage",
+      "actor": "methodology_check",
+      "operation_id": "513cdffd009c4cfcaab9e4d06c7fc840",
+      "parent_operation_id": null,
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 17,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "a76702e9100a2a5a05f1910c5e028a7ead62b4469f480f158f130acf4303cd75",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "findings",
+          "rejected"
+        ],
+        "collection_counts": {}
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "check": "methodology",
+        "finding_count": 2,
+        "result_count": 2,
+        "evidence_count": 0
+      }
+    },
+    {
+      "event_id": "01798365135979907375-aa7817cc30e44cdd92575c50d5335de4",
+      "timestamp": "2026-12-27T09:52:15.979907+00:00",
+      "timestamp_ns": 1798365135979907375,
+      "event_type": "deterministic_check_result",
+      "actor_type": "decision",
+      "actor": "methodology",
+      "operation_id": "513cdffd009c4cfcaab9e4d06c7fc840",
+      "parent_operation_id": null,
+      "status": "success",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "a76702e9100a2a5a05f1910c5e028a7ead62b4469f480f158f130acf4303cd75",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "findings",
+          "rejected"
+        ],
+        "collection_counts": {}
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "check": "methodology",
+        "finding_count": 2,
+        "evidence_count": 0
+      }
+    },
+    {
+      "event_id": "01798365135982116959-f3042a3f27fd4672a09d93dd5ba5cea3",
+      "timestamp": "2026-12-27T09:52:15.982117+00:00",
+      "timestamp_ns": 1798365135982116959,
+      "event_type": "handoff",
+      "actor_type": "handoff",
+      "actor": "methodology_check_to_methodology_agent",
+      "operation_id": null,
+      "parent_operation_id": "513cdffd009c4cfcaab9e4d06c7fc840",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "source_stage": "methodology_check",
+        "target_stage": "methodology",
+        "finding_count": 2
+      }
+    },
+    {
+      "event_id": "01798365135985695917-28402bb077b547129f1a5e69ec806b07",
+      "timestamp": "2026-12-27T09:52:15.985696+00:00",
+      "timestamp_ns": 1798365135985695917,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "methodology",
+      "operation_id": "e45a5788f11249c7a1d44432d34c2879",
+      "parent_operation_id": "513cdffd009c4cfcaab9e4d06c7fc840",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "aecf1e5f517c1bce73491b77800e6ad8cc1f71c73e846ec4f813bc3b6fe62729",
+      "input_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "claims",
+          "findings"
+        ],
+        "collection_counts": {
+          "findings": 2,
+          "claims": 11
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "Explanation",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365135987968042-81e71d288eee430b9f11b1342b9916c9",
+      "timestamp": "2026-12-27T09:52:15.987968+00:00",
+      "timestamp_ns": 1798365135987968042,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "methodology",
+      "operation_id": "e45a5788f11249c7a1d44432d34c2879",
+      "parent_operation_id": "513cdffd009c4cfcaab9e4d06c7fc840",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365135990124834-61eeeb9dada846659fbab2e40c8a1ccf",
+      "timestamp": "2026-12-27T09:52:15.990125+00:00",
+      "timestamp_ns": 1798365135990124834,
+      "event_type": "stage_started",
+      "actor_type": "stage",
+      "actor": "integrity_check",
+      "operation_id": "dad59b21e9a44ef98f1870e7f99602f1",
+      "parent_operation_id": null,
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {}
+    },
+    {
+      "event_id": "01798365136011021917-86ddb615bf83415fb1302a2d7c726224",
+      "timestamp": "2026-12-27T09:52:16.011022+00:00",
+      "timestamp_ns": 1798365136011021917,
+      "event_type": "stage_completed",
+      "actor_type": "stage",
+      "actor": "integrity_check",
+      "operation_id": "dad59b21e9a44ef98f1870e7f99602f1",
+      "parent_operation_id": null,
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 18,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "a76702e9100a2a5a05f1910c5e028a7ead62b4469f480f158f130acf4303cd75",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "findings",
+          "rejected"
+        ],
+        "collection_counts": {}
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "check": "integrity",
+        "finding_count": 2,
+        "result_count": 2,
+        "evidence_count": 0
+      }
+    },
+    {
+      "event_id": "01798365136012935375-c9e4f276f20441388878b8a0aabc6ad7",
+      "timestamp": "2026-12-27T09:52:16.012935+00:00",
+      "timestamp_ns": 1798365136012935375,
+      "event_type": "deterministic_check_result",
+      "actor_type": "decision",
+      "actor": "integrity",
+      "operation_id": "dad59b21e9a44ef98f1870e7f99602f1",
+      "parent_operation_id": null,
+      "status": "success",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "a76702e9100a2a5a05f1910c5e028a7ead62b4469f480f158f130acf4303cd75",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "findings",
+          "rejected"
+        ],
+        "collection_counts": {}
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "check": "integrity",
+        "finding_count": 2,
+        "evidence_count": 0
+      }
+    },
+    {
+      "event_id": "01798365136014784834-5569e48ce6b34dff81a23e79acccf0bc",
+      "timestamp": "2026-12-27T09:52:16.014785+00:00",
+      "timestamp_ns": 1798365136014784834,
+      "event_type": "handoff",
+      "actor_type": "handoff",
+      "actor": "integrity_check_to_integrity_agent",
+      "operation_id": null,
+      "parent_operation_id": "dad59b21e9a44ef98f1870e7f99602f1",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "source_stage": "integrity_check",
+        "target_stage": "integrity",
+        "finding_count": 2
+      }
+    },
+    {
+      "event_id": "01798365136017884292-3a13e3cb444e4e21b28fc6933b6e2c6f",
+      "timestamp": "2026-12-27T09:52:16.017884+00:00",
+      "timestamp_ns": 1798365136017884292,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "integrity",
+      "operation_id": "a0df538c03c14a53a297a96e8449d39a",
+      "parent_operation_id": "dad59b21e9a44ef98f1870e7f99602f1",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "517b6ae3eb7a18d9b037cb1eb881c03599174e7f0014f7caa213a4db3b615afa",
+      "input_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "claims",
+          "findings"
+        ],
+        "collection_counts": {
+          "findings": 2,
+          "claims": 11
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "Explanation",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136019676917-0485fa41535e4f4aaca29ac6338dbfa2",
+      "timestamp": "2026-12-27T09:52:16.019677+00:00",
+      "timestamp_ns": 1798365136019676917,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "integrity",
+      "operation_id": "a0df538c03c14a53a297a96e8449d39a",
+      "parent_operation_id": "dad59b21e9a44ef98f1870e7f99602f1",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136041421459-9aa22b0eec034e759e4208c0ea00d540",
+      "timestamp": "2026-12-27T09:52:16.041421+00:00",
+      "timestamp_ns": 1798365136041421459,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "coverage",
+      "operation_id": "a151cb86d78f4d9795bf27280aef5a89",
+      "parent_operation_id": "08957d2a5147442f86414489aabaf120",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 313,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "291a79462284cb0443266f1e085a0d79c50223b06f7d230352a25b08252973ad",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "affected_claim_ids",
+          "summary"
+        ],
+        "collection_counts": {
+          "affected_claim_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136043291084-842aac5799084be7bdd339d2b3f3d25a",
+      "timestamp": "2026-12-27T09:52:16.043291+00:00",
+      "timestamp_ns": 1798365136043291084,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "coverage",
+      "operation_id": "a151cb86d78f4d9795bf27280aef5a89",
+      "parent_operation_id": "08957d2a5147442f86414489aabaf120",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 318,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "291a79462284cb0443266f1e085a0d79c50223b06f7d230352a25b08252973ad",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "affected_claim_ids",
+          "summary"
+        ],
+        "collection_counts": {
+          "affected_claim_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "Explanation"
+      }
+    },
+    {
+      "event_id": "01798365136048816042-2c1f05d2e1fd49e791d2ad8e94a1cc70",
+      "timestamp": "2026-12-27T09:52:16.048816+00:00",
+      "timestamp_ns": 1798365136048816042,
+      "event_type": "handoff",
+      "actor_type": "handoff",
+      "actor": "coverage_check_to_join",
+      "operation_id": null,
+      "parent_operation_id": "08957d2a5147442f86414489aabaf120",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "source_stage": "coverage_check",
+        "target_stage": "join_checks"
+      }
+    },
+    {
+      "event_id": "01798365136052554834-379de6f04f99471ebb469b7db479a465",
+      "timestamp": "2026-12-27T09:52:16.052555+00:00",
+      "timestamp_ns": 1798365136052554834,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "timing",
+      "operation_id": "6d1e60f902244ffbba5f5853e0142dfb",
+      "parent_operation_id": "9d64d77f5600493ab625b78512144f7c",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 96,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "7e06055c06c5d769da77ecc2e1bb3256ae1cd3de27156356b4261792b172fb90",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "affected_claim_ids",
+          "summary"
+        ],
+        "collection_counts": {
+          "affected_claim_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136055081250-28d1049ff43a4a8f952b0ee79e5cdc38",
+      "timestamp": "2026-12-27T09:52:16.055081+00:00",
+      "timestamp_ns": 1798365136055081250,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "timing",
+      "operation_id": "6d1e60f902244ffbba5f5853e0142dfb",
+      "parent_operation_id": "9d64d77f5600493ab625b78512144f7c",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 101,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "7e06055c06c5d769da77ecc2e1bb3256ae1cd3de27156356b4261792b172fb90",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "affected_claim_ids",
+          "summary"
+        ],
+        "collection_counts": {
+          "affected_claim_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "Explanation"
+      }
+    },
+    {
+      "event_id": "01798365136061069250-ea0e44f4ec9541f1850b865538f8aab9",
+      "timestamp": "2026-12-27T09:52:16.061069+00:00",
+      "timestamp_ns": 1798365136061069250,
+      "event_type": "handoff",
+      "actor_type": "handoff",
+      "actor": "timing_check_to_join",
+      "operation_id": null,
+      "parent_operation_id": "9d64d77f5600493ab625b78512144f7c",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "source_stage": "timing_check",
+        "target_stage": "join_checks"
+      }
+    },
+    {
+      "event_id": "01798365136065188500-e07b83bd1b984567b59b410447cc59c9",
+      "timestamp": "2026-12-27T09:52:16.065188+00:00",
+      "timestamp_ns": 1798365136065188500,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "methodology",
+      "operation_id": "e45a5788f11249c7a1d44432d34c2879",
+      "parent_operation_id": "513cdffd009c4cfcaab9e4d06c7fc840",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 77,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "291a79462284cb0443266f1e085a0d79c50223b06f7d230352a25b08252973ad",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "affected_claim_ids",
+          "summary"
+        ],
+        "collection_counts": {
+          "affected_claim_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136067550334-5852f23da20d4efeb2d3e2c0ba85d515",
+      "timestamp": "2026-12-27T09:52:16.067550+00:00",
+      "timestamp_ns": 1798365136067550334,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "methodology",
+      "operation_id": "e45a5788f11249c7a1d44432d34c2879",
+      "parent_operation_id": "513cdffd009c4cfcaab9e4d06c7fc840",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 81,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "291a79462284cb0443266f1e085a0d79c50223b06f7d230352a25b08252973ad",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "affected_claim_ids",
+          "summary"
+        ],
+        "collection_counts": {
+          "affected_claim_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "Explanation"
+      }
+    },
+    {
+      "event_id": "01798365136073799750-0724950a1b444a63bd8c422c63904977",
+      "timestamp": "2026-12-27T09:52:16.073800+00:00",
+      "timestamp_ns": 1798365136073799750,
+      "event_type": "handoff",
+      "actor_type": "handoff",
+      "actor": "methodology_check_to_join",
+      "operation_id": null,
+      "parent_operation_id": "513cdffd009c4cfcaab9e4d06c7fc840",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "source_stage": "methodology_check",
+        "target_stage": "join_checks"
+      }
+    },
+    {
+      "event_id": "01798365136077760125-90834680eabe4c96af710e8af1ae803d",
+      "timestamp": "2026-12-27T09:52:16.077760+00:00",
+      "timestamp_ns": 1798365136077760125,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "integrity",
+      "operation_id": "a0df538c03c14a53a297a96e8449d39a",
+      "parent_operation_id": "dad59b21e9a44ef98f1870e7f99602f1",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 58,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "291a79462284cb0443266f1e085a0d79c50223b06f7d230352a25b08252973ad",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "affected_claim_ids",
+          "summary"
+        ],
+        "collection_counts": {
+          "affected_claim_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136079563459-df78bc0ab54e4bae8ac5d6b57306f42c",
+      "timestamp": "2026-12-27T09:52:16.079563+00:00",
+      "timestamp_ns": 1798365136079563459,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "integrity",
+      "operation_id": "a0df538c03c14a53a297a96e8449d39a",
+      "parent_operation_id": "dad59b21e9a44ef98f1870e7f99602f1",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 61,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "291a79462284cb0443266f1e085a0d79c50223b06f7d230352a25b08252973ad",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "affected_claim_ids",
+          "summary"
+        ],
+        "collection_counts": {
+          "affected_claim_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "Explanation"
+      }
+    },
+    {
+      "event_id": "01798365136085591209-55f1e91c2a8741efa4caca5c0ac44d76",
+      "timestamp": "2026-12-27T09:52:16.085591+00:00",
+      "timestamp_ns": 1798365136085591209,
+      "event_type": "handoff",
+      "actor_type": "handoff",
+      "actor": "integrity_check_to_join",
+      "operation_id": null,
+      "parent_operation_id": "dad59b21e9a44ef98f1870e7f99602f1",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "source_stage": "integrity_check",
+        "target_stage": "join_checks"
+      }
+    },
+    {
+      "event_id": "01798365136090838625-c6274fec95b4493685933d29da56d455",
+      "timestamp": "2026-12-27T09:52:16.090839+00:00",
+      "timestamp_ns": 1798365136090838625,
+      "event_type": "handoff",
+      "actor_type": "handoff",
+      "actor": "join_checks_to_claim_auditor",
+      "operation_id": null,
+      "parent_operation_id": null,
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "source_stage": "join_checks",
+        "target_stage": "claim_audit"
+      }
+    },
+    {
+      "event_id": "01798365136092822334-cfcc26214fc142e18e42cf5b22cd34e5",
+      "timestamp": "2026-12-27T09:52:16.092822+00:00",
+      "timestamp_ns": 1798365136092822334,
+      "event_type": "stage_started",
+      "actor_type": "stage",
+      "actor": "claim_audit",
+      "operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "parent_operation_id": null,
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "round": 0
+      }
+    },
+    {
+      "event_id": "01798365136097161250-49188704b285451f9f8389d104dc30bc",
+      "timestamp": "2026-12-27T09:52:16.097161+00:00",
+      "timestamp_ns": 1798365136097161250,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "cf88f28dae4b49209fd89bb0cd82c8bd",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "fb991af84aa9466d122c3895fbb93dcfdcb3d08e2eb5115b5a6bef426dcaf0d5",
+      "input_shape": {
+        "type": "object",
+        "key_count": 5,
+        "keys": [
+          "claim",
+          "claim_id",
+          "findings",
+          "previous",
+          "reviewer_question"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "findings": 9
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "ClaimVerdict",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136098995250-db03916737b147bf840a54ab81be8045",
+      "timestamp": "2026-12-27T09:52:16.098995+00:00",
+      "timestamp_ns": 1798365136098995250,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "cf88f28dae4b49209fd89bb0cd82c8bd",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136108063292-37e9f0c2e82e489fad39a7b1754b0055",
+      "timestamp": "2026-12-27T09:52:16.108063+00:00",
+      "timestamp_ns": 1798365136108063292,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "cf88f28dae4b49209fd89bb0cd82c8bd",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 9,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "6e6d97f42d74b8726833088ab48d4db9dd826b0c9f45b1279d48853829870dcb",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136110308334-c7e0128bb98b48bba1e892a25576ca9f",
+      "timestamp": "2026-12-27T09:52:16.110308+00:00",
+      "timestamp_ns": 1798365136110308334,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "cf88f28dae4b49209fd89bb0cd82c8bd",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 13,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "6e6d97f42d74b8726833088ab48d4db9dd826b0c9f45b1279d48853829870dcb",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "ClaimVerdict"
+      }
+    },
+    {
+      "event_id": "01798365136121351125-5bdffc088c7a404d98f008b735758fde",
+      "timestamp": "2026-12-27T09:52:16.121351+00:00",
+      "timestamp_ns": 1798365136121351125,
+      "event_type": "claim_assessed",
+      "actor_type": "decision",
+      "actor": "claim_auditor",
+      "operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "parent_operation_id": null,
+      "status": "not_supported",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "6e6d97f42d74b8726833088ab48d4db9dd826b0c9f45b1279d48853829870dcb",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C01",
+        "verdict": "not_supported",
+        "evidence_ids": [
+          "DOC-p1"
+        ],
+        "round": 0
+      }
+    },
+    {
+      "event_id": "01798365136126506709-3a6f428e644a45bda54cf2838ed8c420",
+      "timestamp": "2026-12-27T09:52:16.126507+00:00",
+      "timestamp_ns": 1798365136126506709,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "ab53d08445f54b12ae68bb7bea11487b",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "c0cba5d95ced76425a35032391018e2658fc048bc113951201a67c87e78c894b",
+      "input_shape": {
+        "type": "object",
+        "key_count": 5,
+        "keys": [
+          "claim",
+          "claim_id",
+          "findings",
+          "previous",
+          "reviewer_question"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "findings": 9
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "ClaimVerdict",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136128369417-86c0a4e11f6e427e83abd4d7d52f78ee",
+      "timestamp": "2026-12-27T09:52:16.128369+00:00",
+      "timestamp_ns": 1798365136128369417,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "ab53d08445f54b12ae68bb7bea11487b",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136136716875-829398e0f46841a4888aa66c55b4afc6",
+      "timestamp": "2026-12-27T09:52:16.136717+00:00",
+      "timestamp_ns": 1798365136136716875,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "ab53d08445f54b12ae68bb7bea11487b",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 8,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "27d22c39cd178ae263acedadab1bcd7378a9b58d551ceff7324cf8052241495e",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136138684125-4fe7692192f54b52ad7c86c45de54c95",
+      "timestamp": "2026-12-27T09:52:16.138684+00:00",
+      "timestamp_ns": 1798365136138684125,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "ab53d08445f54b12ae68bb7bea11487b",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 12,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "27d22c39cd178ae263acedadab1bcd7378a9b58d551ceff7324cf8052241495e",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "ClaimVerdict"
+      }
+    },
+    {
+      "event_id": "01798365136149776084-140b9c058ebe404b81df53cbfb5de312",
+      "timestamp": "2026-12-27T09:52:16.149776+00:00",
+      "timestamp_ns": 1798365136149776084,
+      "event_type": "claim_assessed",
+      "actor_type": "decision",
+      "actor": "claim_auditor",
+      "operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "parent_operation_id": null,
+      "status": "partly_supported",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "27d22c39cd178ae263acedadab1bcd7378a9b58d551ceff7324cf8052241495e",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C02",
+        "verdict": "partly_supported",
+        "evidence_ids": [
+          "DOC-p1"
+        ],
+        "round": 0
+      }
+    },
+    {
+      "event_id": "01798365136153888250-83c517de1a7f47a3a35fc98c65ad46b9",
+      "timestamp": "2026-12-27T09:52:16.153888+00:00",
+      "timestamp_ns": 1798365136153888250,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "acc2d0795dca4619b6e9d141f50112a0",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "3ee2fc589b8283da3e8d40fc83a846bf93e5f1b1a80b0cc846935a8bf481d994",
+      "input_shape": {
+        "type": "object",
+        "key_count": 5,
+        "keys": [
+          "claim",
+          "claim_id",
+          "findings",
+          "previous",
+          "reviewer_question"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "findings": 9
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "ClaimVerdict",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136156138959-199698785e0a4d0fa409c574130a55c9",
+      "timestamp": "2026-12-27T09:52:16.156139+00:00",
+      "timestamp_ns": 1798365136156138959,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "acc2d0795dca4619b6e9d141f50112a0",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136163891792-96963ef83c954e449dd56b3b685d8caa",
+      "timestamp": "2026-12-27T09:52:16.163892+00:00",
+      "timestamp_ns": 1798365136163891792,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "acc2d0795dca4619b6e9d141f50112a0",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 7,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "9db8671089ca5309ff95774b497894198c2e6720937753e82a7f64c928fea369",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136166066875-d37a8ac646d341e09f9e5baee4b5d98e",
+      "timestamp": "2026-12-27T09:52:16.166067+00:00",
+      "timestamp_ns": 1798365136166066875,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "acc2d0795dca4619b6e9d141f50112a0",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 12,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "9db8671089ca5309ff95774b497894198c2e6720937753e82a7f64c928fea369",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "ClaimVerdict"
+      }
+    },
+    {
+      "event_id": "01798365136177566542-fabb5bb7f3344cc0977b768063c948ff",
+      "timestamp": "2026-12-27T09:52:16.177567+00:00",
+      "timestamp_ns": 1798365136177566542,
+      "event_type": "claim_assessed",
+      "actor_type": "decision",
+      "actor": "claim_auditor",
+      "operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "parent_operation_id": null,
+      "status": "partly_supported",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "9db8671089ca5309ff95774b497894198c2e6720937753e82a7f64c928fea369",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C03",
+        "verdict": "partly_supported",
+        "evidence_ids": [
+          "DOC-p1"
+        ],
+        "round": 0
+      }
+    },
+    {
+      "event_id": "01798365136182268625-e0e9822d7c7244b6aafe971891ca68b0",
+      "timestamp": "2026-12-27T09:52:16.182269+00:00",
+      "timestamp_ns": 1798365136182268625,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "540fddc7e4df4db5967808387edfc4db",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "ad8a932712b379bdcff115fd09192b69fa47583a0e31a8e8e3a002c441a5fce6",
+      "input_shape": {
+        "type": "object",
+        "key_count": 5,
+        "keys": [
+          "claim",
+          "claim_id",
+          "findings",
+          "previous",
+          "reviewer_question"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "findings": 9
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "ClaimVerdict",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136184199292-4b6d4e7e912f46f6af212263d965833f",
+      "timestamp": "2026-12-27T09:52:16.184199+00:00",
+      "timestamp_ns": 1798365136184199292,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "540fddc7e4df4db5967808387edfc4db",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136192382292-2e537270cbb948809e63e1951839f32c",
+      "timestamp": "2026-12-27T09:52:16.192382+00:00",
+      "timestamp_ns": 1798365136192382292,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "540fddc7e4df4db5967808387edfc4db",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 8,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "487fdc3df907bb9f844cb75d916a53019677037f85b178e5da757473b6622456",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136194250667-78388805b0f64a288253cbf29f2058e6",
+      "timestamp": "2026-12-27T09:52:16.194251+00:00",
+      "timestamp_ns": 1798365136194250667,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "540fddc7e4df4db5967808387edfc4db",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 11,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "487fdc3df907bb9f844cb75d916a53019677037f85b178e5da757473b6622456",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "ClaimVerdict"
+      }
+    },
+    {
+      "event_id": "01798365136206029834-609855a4ea7749c9916fe7d01e42c50e",
+      "timestamp": "2026-12-27T09:52:16.206030+00:00",
+      "timestamp_ns": 1798365136206029834,
+      "event_type": "claim_assessed",
+      "actor_type": "decision",
+      "actor": "claim_auditor",
+      "operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "parent_operation_id": null,
+      "status": "not_supported",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "487fdc3df907bb9f844cb75d916a53019677037f85b178e5da757473b6622456",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C04",
+        "verdict": "not_supported",
+        "evidence_ids": [
+          "DOC-p1"
+        ],
+        "round": 0
+      }
+    },
+    {
+      "event_id": "01798365136210427001-53f4c498d80f4c52b3b76313ffc7666b",
+      "timestamp": "2026-12-27T09:52:16.210427+00:00",
+      "timestamp_ns": 1798365136210427001,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "eb33b563544344a7b1e4b60790b7c5d4",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "1339feb6ffa2801884c4f73b596cab0754816f561f9e9f3a511389e89455e4bf",
+      "input_shape": {
+        "type": "object",
+        "key_count": 5,
+        "keys": [
+          "claim",
+          "claim_id",
+          "findings",
+          "previous",
+          "reviewer_question"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "findings": 9
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "ClaimVerdict",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136212144542-aa9a33190b4a478b869e878d8daaa316",
+      "timestamp": "2026-12-27T09:52:16.212145+00:00",
+      "timestamp_ns": 1798365136212144542,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "eb33b563544344a7b1e4b60790b7c5d4",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136220033667-8ad056e91a564dd9933d8c89b966ee68",
+      "timestamp": "2026-12-27T09:52:16.220034+00:00",
+      "timestamp_ns": 1798365136220033667,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "eb33b563544344a7b1e4b60790b7c5d4",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 7,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "f60c615f26e21c1e85eb00830c44dde31d8cc7d934c1d210dd695cceff1c7de7",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136222201501-855d6268c48641f286b35b6a1ec4265a",
+      "timestamp": "2026-12-27T09:52:16.222202+00:00",
+      "timestamp_ns": 1798365136222201501,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "eb33b563544344a7b1e4b60790b7c5d4",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 11,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "f60c615f26e21c1e85eb00830c44dde31d8cc7d934c1d210dd695cceff1c7de7",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "ClaimVerdict"
+      }
+    },
+    {
+      "event_id": "01798365136233606834-58a78d8729b24de1a96f69bf4c921b0e",
+      "timestamp": "2026-12-27T09:52:16.233607+00:00",
+      "timestamp_ns": 1798365136233606834,
+      "event_type": "claim_assessed",
+      "actor_type": "decision",
+      "actor": "claim_auditor",
+      "operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "parent_operation_id": null,
+      "status": "partly_supported",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "f60c615f26e21c1e85eb00830c44dde31d8cc7d934c1d210dd695cceff1c7de7",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C05",
+        "verdict": "partly_supported",
+        "evidence_ids": [
+          "DOC-p1"
+        ],
+        "round": 0
+      }
+    },
+    {
+      "event_id": "01798365136238670501-3bc69f2af0474748b48ba7a1f24bcc53",
+      "timestamp": "2026-12-27T09:52:16.238671+00:00",
+      "timestamp_ns": 1798365136238670501,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "d5fb4c497ba341cfae4a76d90db92e03",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "26b6aa4dbc24fe2492c29b0e36fef79768345b2970841ec60bb49753dae3558d",
+      "input_shape": {
+        "type": "object",
+        "key_count": 5,
+        "keys": [
+          "claim",
+          "claim_id",
+          "findings",
+          "previous",
+          "reviewer_question"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "findings": 9
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "ClaimVerdict",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136240623334-d01d94f84aff4bf09450819fe6d5c52f",
+      "timestamp": "2026-12-27T09:52:16.240623+00:00",
+      "timestamp_ns": 1798365136240623334,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "d5fb4c497ba341cfae4a76d90db92e03",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136249475417-0ef18e17ce2d4d2a91d2eff1c811da9d",
+      "timestamp": "2026-12-27T09:52:16.249475+00:00",
+      "timestamp_ns": 1798365136249475417,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "d5fb4c497ba341cfae4a76d90db92e03",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 8,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "565c51cd6d2f0e4dd4590eba0ca979999233db74afb99a9722db60c032328a84",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136251933126-2ad84fa213854a6293c14dabb0f4a1d4",
+      "timestamp": "2026-12-27T09:52:16.251933+00:00",
+      "timestamp_ns": 1798365136251933126,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "d5fb4c497ba341cfae4a76d90db92e03",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 13,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "565c51cd6d2f0e4dd4590eba0ca979999233db74afb99a9722db60c032328a84",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "ClaimVerdict"
+      }
+    },
+    {
+      "event_id": "01798365136263975501-c6ad0707dff34ffe894d6b1a4961f1e8",
+      "timestamp": "2026-12-27T09:52:16.263975+00:00",
+      "timestamp_ns": 1798365136263975501,
+      "event_type": "claim_assessed",
+      "actor_type": "decision",
+      "actor": "claim_auditor",
+      "operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "parent_operation_id": null,
+      "status": "not_supported",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "565c51cd6d2f0e4dd4590eba0ca979999233db74afb99a9722db60c032328a84",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C06",
+        "verdict": "not_supported",
+        "evidence_ids": [
+          "DOC-p1"
+        ],
+        "round": 0
+      }
+    },
+    {
+      "event_id": "01798365136268904876-c61b2334c84c4b46b26d3c93dd4d1807",
+      "timestamp": "2026-12-27T09:52:16.268905+00:00",
+      "timestamp_ns": 1798365136268904876,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "885d098eb94b4205ad74c3eb25c3f02e",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "ec392179a18ccba77c0097ca1f2e4228cbcad5e7054730edc954d63be792371d",
+      "input_shape": {
+        "type": "object",
+        "key_count": 5,
+        "keys": [
+          "claim",
+          "claim_id",
+          "findings",
+          "previous",
+          "reviewer_question"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "findings": 9
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "ClaimVerdict",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136271373459-1952f99252e64c1b95d85a56c3907a1c",
+      "timestamp": "2026-12-27T09:52:16.271374+00:00",
+      "timestamp_ns": 1798365136271373459,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "885d098eb94b4205ad74c3eb25c3f02e",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136279732292-d777ab9511de4079b68bf5828e071997",
+      "timestamp": "2026-12-27T09:52:16.279732+00:00",
+      "timestamp_ns": 1798365136279732292,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "885d098eb94b4205ad74c3eb25c3f02e",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 8,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "28308547dceb8f21fa2200018fbedd13fb136586b879e4df071e9a7c81c17cc5",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 3,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136281652959-75bfaa9eded24eab953cbed17dff0880",
+      "timestamp": "2026-12-27T09:52:16.281653+00:00",
+      "timestamp_ns": 1798365136281652959,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "885d098eb94b4205ad74c3eb25c3f02e",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 12,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "28308547dceb8f21fa2200018fbedd13fb136586b879e4df071e9a7c81c17cc5",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 3,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "ClaimVerdict"
+      }
+    },
+    {
+      "event_id": "01798365136301448917-10944f25c79b4ddb928bc8e6f90495df",
+      "timestamp": "2026-12-27T09:52:16.301449+00:00",
+      "timestamp_ns": 1798365136301448917,
+      "event_type": "claim_assessed",
+      "actor_type": "decision",
+      "actor": "claim_auditor",
+      "operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "parent_operation_id": null,
+      "status": "partly_supported",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "28308547dceb8f21fa2200018fbedd13fb136586b879e4df071e9a7c81c17cc5",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 3,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C07",
+        "verdict": "partly_supported",
+        "evidence_ids": [
+          "DOC-p1",
+          "OBS-1",
+          "OBS-2"
+        ],
+        "round": 0
+      }
+    },
+    {
+      "event_id": "01798365136306154667-66cb7319e9df424cb074d07573cdc371",
+      "timestamp": "2026-12-27T09:52:16.306155+00:00",
+      "timestamp_ns": 1798365136306154667,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "952e00c44cf249ce950f8d5f80fea11e",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "a317d86e6c23522ed9f13697d13077028a999bb84999d76cdc6c411137cb93db",
+      "input_shape": {
+        "type": "object",
+        "key_count": 5,
+        "keys": [
+          "claim",
+          "claim_id",
+          "findings",
+          "previous",
+          "reviewer_question"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "findings": 9
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "ClaimVerdict",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136308023251-ec3ec9d9b4c64f6aad523b2abe0fb36b",
+      "timestamp": "2026-12-27T09:52:16.308023+00:00",
+      "timestamp_ns": 1798365136308023251,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "952e00c44cf249ce950f8d5f80fea11e",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136318184167-97e82f17a39a4726ba8dfc09256fbae3",
+      "timestamp": "2026-12-27T09:52:16.318184+00:00",
+      "timestamp_ns": 1798365136318184167,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "952e00c44cf249ce950f8d5f80fea11e",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 10,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "ee5a5818c63dabbd42d1bdbc20a557f5e6d7612bcb5c7e5cbab11814ed0b9fbc",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136320061584-45aae2e57d4b4698be055f9ed0e8e452",
+      "timestamp": "2026-12-27T09:52:16.320062+00:00",
+      "timestamp_ns": 1798365136320061584,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "952e00c44cf249ce950f8d5f80fea11e",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 13,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "ee5a5818c63dabbd42d1bdbc20a557f5e6d7612bcb5c7e5cbab11814ed0b9fbc",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "ClaimVerdict"
+      }
+    },
+    {
+      "event_id": "01798365136331143501-ed721a2cdfa749d395e9edded61b96f6",
+      "timestamp": "2026-12-27T09:52:16.331144+00:00",
+      "timestamp_ns": 1798365136331143501,
+      "event_type": "claim_assessed",
+      "actor_type": "decision",
+      "actor": "claim_auditor",
+      "operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "parent_operation_id": null,
+      "status": "not_supported",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "ee5a5818c63dabbd42d1bdbc20a557f5e6d7612bcb5c7e5cbab11814ed0b9fbc",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C08",
+        "verdict": "not_supported",
+        "evidence_ids": [
+          "DOC-p1"
+        ],
+        "round": 0
+      }
+    },
+    {
+      "event_id": "01798365136335755834-2df09e5afdd94da8afeb3d0d145ea9fd",
+      "timestamp": "2026-12-27T09:52:16.335756+00:00",
+      "timestamp_ns": 1798365136335755834,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "2038df085ce94a7bbf4d12e74b993be2",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "457daccf7c26797e59fae47cb3baed5eee9e5e9de476bf54d41311c368c8e2f2",
+      "input_shape": {
+        "type": "object",
+        "key_count": 5,
+        "keys": [
+          "claim",
+          "claim_id",
+          "findings",
+          "previous",
+          "reviewer_question"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "findings": 9
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "ClaimVerdict",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136337549334-ffea7e140b0d4594ae9d7abf01428762",
+      "timestamp": "2026-12-27T09:52:16.337549+00:00",
+      "timestamp_ns": 1798365136337549334,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "2038df085ce94a7bbf4d12e74b993be2",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136345566876-5e2f3bb6effd46ec8bf4b322f50b69e1",
+      "timestamp": "2026-12-27T09:52:16.345567+00:00",
+      "timestamp_ns": 1798365136345566876,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "2038df085ce94a7bbf4d12e74b993be2",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 8,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "50a696d6d3106df9f52b17a22b34458574474ca91b7754877fb50930f5ba32bd",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136348123167-4870517ad7584aa49499977eb890d8b2",
+      "timestamp": "2026-12-27T09:52:16.348123+00:00",
+      "timestamp_ns": 1798365136348123167,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "2038df085ce94a7bbf4d12e74b993be2",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 12,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "50a696d6d3106df9f52b17a22b34458574474ca91b7754877fb50930f5ba32bd",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "ClaimVerdict"
+      }
+    },
+    {
+      "event_id": "01798365136358418834-4086ac96ef2240b6ba9db0a2257255f2",
+      "timestamp": "2026-12-27T09:52:16.358419+00:00",
+      "timestamp_ns": 1798365136358418834,
+      "event_type": "claim_assessed",
+      "actor_type": "decision",
+      "actor": "claim_auditor",
+      "operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "parent_operation_id": null,
+      "status": "not_supported",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "50a696d6d3106df9f52b17a22b34458574474ca91b7754877fb50930f5ba32bd",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C09",
+        "verdict": "not_supported",
+        "evidence_ids": [
+          "DOC-p1"
+        ],
+        "round": 0
+      }
+    },
+    {
+      "event_id": "01798365136363739001-7c74f6c6055045f8ae2e977bbadbb2de",
+      "timestamp": "2026-12-27T09:52:16.363739+00:00",
+      "timestamp_ns": 1798365136363739001,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "de74fc3b098547049322a379327e799e",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "8eaf0cc3938d902eb23933a25e6663c9b72a0118eddc901520ee3a93e7f7082e",
+      "input_shape": {
+        "type": "object",
+        "key_count": 5,
+        "keys": [
+          "claim",
+          "claim_id",
+          "findings",
+          "previous",
+          "reviewer_question"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "findings": 9
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "ClaimVerdict",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136365627709-5e4c4c16107d4bbf9c969fd4c3c88a0a",
+      "timestamp": "2026-12-27T09:52:16.365628+00:00",
+      "timestamp_ns": 1798365136365627709,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "de74fc3b098547049322a379327e799e",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136373695626-625681e097a04d9ab9cc1402c8b673d2",
+      "timestamp": "2026-12-27T09:52:16.373696+00:00",
+      "timestamp_ns": 1798365136373695626,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "de74fc3b098547049322a379327e799e",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 8,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "5f0aaa98a81463078a793f9fb0dbefabdc038690bebcd6517474e15e751b6198",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136375566167-771486712fbd48be8936c89496e889fb",
+      "timestamp": "2026-12-27T09:52:16.375566+00:00",
+      "timestamp_ns": 1798365136375566167,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "de74fc3b098547049322a379327e799e",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 11,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "5f0aaa98a81463078a793f9fb0dbefabdc038690bebcd6517474e15e751b6198",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "ClaimVerdict"
+      }
+    },
+    {
+      "event_id": "01798365136388239126-ea1beb3d200c413c8fc64753b0d0d425",
+      "timestamp": "2026-12-27T09:52:16.388239+00:00",
+      "timestamp_ns": 1798365136388239126,
+      "event_type": "claim_assessed",
+      "actor_type": "decision",
+      "actor": "claim_auditor",
+      "operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "parent_operation_id": null,
+      "status": "not_supported",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "5f0aaa98a81463078a793f9fb0dbefabdc038690bebcd6517474e15e751b6198",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C10",
+        "verdict": "not_supported",
+        "evidence_ids": [
+          "DOC-p1"
+        ],
+        "round": 0
+      }
+    },
+    {
+      "event_id": "01798365136392853167-fa85ca2b3f814389be601ca1a4c0a48a",
+      "timestamp": "2026-12-27T09:52:16.392853+00:00",
+      "timestamp_ns": 1798365136392853167,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "7f8853bcf6fd42359f02688e00234a7f",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "8e8d315c44db398bc163ed0d950740716497b0b9d99eb03760f847917bc13d8c",
+      "input_shape": {
+        "type": "object",
+        "key_count": 5,
+        "keys": [
+          "claim",
+          "claim_id",
+          "findings",
+          "previous",
+          "reviewer_question"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "findings": 9
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "ClaimVerdict",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136395108251-6f14a0a1ed8548f39ea4a209a223e569",
+      "timestamp": "2026-12-27T09:52:16.395108+00:00",
+      "timestamp_ns": 1798365136395108251,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "7f8853bcf6fd42359f02688e00234a7f",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136403482792-f01799b1403448f0b36b069352f1a9e0",
+      "timestamp": "2026-12-27T09:52:16.403483+00:00",
+      "timestamp_ns": 1798365136403482792,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "7f8853bcf6fd42359f02688e00234a7f",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 8,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "b7380346f1e8c2379018ee9db57a5cd123e4ebfb8921f8ecd1110f7a0408b336",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136405558501-cadbb171da364205a9f8467d604ed265",
+      "timestamp": "2026-12-27T09:52:16.405559+00:00",
+      "timestamp_ns": 1798365136405558501,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "claim_auditor",
+      "operation_id": "7f8853bcf6fd42359f02688e00234a7f",
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 12,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "b7380346f1e8c2379018ee9db57a5cd123e4ebfb8921f8ecd1110f7a0408b336",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "ClaimVerdict"
+      }
+    },
+    {
+      "event_id": "01798365136420327042-7af34628524c4baa8170f25a2a8fb6cb",
+      "timestamp": "2026-12-27T09:52:16.420327+00:00",
+      "timestamp_ns": 1798365136420327042,
+      "event_type": "claim_assessed",
+      "actor_type": "decision",
+      "actor": "claim_auditor",
+      "operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "parent_operation_id": null,
+      "status": "not_supported",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "b7380346f1e8c2379018ee9db57a5cd123e4ebfb8921f8ecd1110f7a0408b336",
+      "output_shape": {
+        "type": "object",
+        "key_count": 7,
+        "keys": [
+          "claim_id",
+          "evidence_against",
+          "evidence_for",
+          "missing",
+          "reasoning",
+          "safer_wording",
+          "verdict"
+        ],
+        "collection_counts": {
+          "evidence_for": 1,
+          "evidence_against": 0,
+          "missing": 4
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C11",
+        "verdict": "not_supported",
+        "evidence_ids": [
+          "DOC-p1"
+        ],
+        "round": 0
+      }
+    },
+    {
+      "event_id": "01798365136429087126-5a32e8e6f20945949cf5f8c225030af5",
+      "timestamp": "2026-12-27T09:52:16.429087+00:00",
+      "timestamp_ns": 1798365136429087126,
+      "event_type": "stage_completed",
+      "actor_type": "stage",
+      "actor": "claim_audit",
+      "operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "parent_operation_id": null,
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 340,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "b8aab46766a0ed3e9c4651288b1f2e3e2836d73f8e09bb2256af2a5e271ea7e0",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "claims",
+          "failures"
+        ],
+        "collection_counts": {}
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_count": 11,
+        "result_count": 11,
+        "round": 0,
+        "reason_code": ""
+      }
+    },
+    {
+      "event_id": "01798365136432214834-f854b90b1ba54124ba97e413379bee7e",
+      "timestamp": "2026-12-27T09:52:16.432215+00:00",
+      "timestamp_ns": 1798365136432214834,
+      "event_type": "handoff",
+      "actor_type": "handoff",
+      "actor": "claim_auditor_to_adversarial_reviewer",
+      "operation_id": null,
+      "parent_operation_id": "69a1951879e043c8be9b30a7050562f6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "source_stage": "claim_audit",
+        "target_stage": "adversarial_review"
+      }
+    },
+    {
+      "event_id": "01798365136440993584-391845e0113643dabf72dabdf43bc29f",
+      "timestamp": "2026-12-27T09:52:16.440994+00:00",
+      "timestamp_ns": 1798365136440993584,
+      "event_type": "stage_started",
+      "actor_type": "stage",
+      "actor": "adversarial_review",
+      "operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "parent_operation_id": null,
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "round": 1
+      }
+    },
+    {
+      "event_id": "01798365136446228667-fa37f9c96a05461f8f884804fe109bc3",
+      "timestamp": "2026-12-27T09:52:16.446229+00:00",
+      "timestamp_ns": 1798365136446228667,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "dcd9300bf8c749cf9930ccc9b9217d4d",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "535e52d80f7ea97c531171fe2270fe64db3533189e56af1864113ce9fdc1f6c5",
+      "input_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "claim",
+          "claim_id",
+          "round",
+          "verdict"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "verdict": 6
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "Review",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136449117084-f889ad531b9e4a76ac9e3548e4f647b9",
+      "timestamp": "2026-12-27T09:52:16.449117+00:00",
+      "timestamp_ns": 1798365136449117084,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "dcd9300bf8c749cf9930ccc9b9217d4d",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136459350376-748521206b9543f9a8852a0596f2449e",
+      "timestamp": "2026-12-27T09:52:16.459350+00:00",
+      "timestamp_ns": 1798365136459350376,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "dcd9300bf8c749cf9930ccc9b9217d4d",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 10,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136465973542-5d155f095a7e45b8b4653a7d343b6ad3",
+      "timestamp": "2026-12-27T09:52:16.465974+00:00",
+      "timestamp_ns": 1798365136465973542,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "dcd9300bf8c749cf9930ccc9b9217d4d",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 19,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "Review"
+      }
+    },
+    {
+      "event_id": "01798365136479053792-2da0cbda513e4fb093ae4d71ab602e6f",
+      "timestamp": "2026-12-27T09:52:16.479054+00:00",
+      "timestamp_ns": 1798365136479053792,
+      "event_type": "review_decision",
+      "actor_type": "decision",
+      "actor": "adversarial_reviewer",
+      "operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "parent_operation_id": null,
+      "status": "accepted",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C01",
+        "round": 1,
+        "accepted": true,
+        "evidence_ids": []
+      }
+    },
+    {
+      "event_id": "01798365136484213459-a411cca545b848d9aa44b3638f503d73",
+      "timestamp": "2026-12-27T09:52:16.484213+00:00",
+      "timestamp_ns": 1798365136484213459,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "d4a4d0d0bd2646c28401611d766d5684",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "35a38142aee06d48d3964b4218658932a8beab9eb5012f531d0dc001bb8c7dc6",
+      "input_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "claim",
+          "claim_id",
+          "round",
+          "verdict"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "verdict": 6
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "Review",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136487927667-6465ceb7092f47ab853e930618258301",
+      "timestamp": "2026-12-27T09:52:16.487928+00:00",
+      "timestamp_ns": 1798365136487927667,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "d4a4d0d0bd2646c28401611d766d5684",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136500205751-e6c0acc4af1f41a4a8c64032aeaa0f5e",
+      "timestamp": "2026-12-27T09:52:16.500206+00:00",
+      "timestamp_ns": 1798365136500205751,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "d4a4d0d0bd2646c28401611d766d5684",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 12,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136502955542-2b0fb0ee842b43baa728a85c543581b7",
+      "timestamp": "2026-12-27T09:52:16.502955+00:00",
+      "timestamp_ns": 1798365136502955542,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "d4a4d0d0bd2646c28401611d766d5684",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 18,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "Review"
+      }
+    },
+    {
+      "event_id": "01798365136511406209-d5aee909e9fd4784831fdb3cde17c586",
+      "timestamp": "2026-12-27T09:52:16.511406+00:00",
+      "timestamp_ns": 1798365136511406209,
+      "event_type": "review_decision",
+      "actor_type": "decision",
+      "actor": "adversarial_reviewer",
+      "operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "parent_operation_id": null,
+      "status": "accepted",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C02",
+        "round": 1,
+        "accepted": true,
+        "evidence_ids": []
+      }
+    },
+    {
+      "event_id": "01798365136517666251-1ee3608890034d8ea33dba92920250b4",
+      "timestamp": "2026-12-27T09:52:16.517666+00:00",
+      "timestamp_ns": 1798365136517666251,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "64d7d1be03b4464397cdac05156caae4",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "bc8e05565fb98163430f5b9953cf593e27854663a577df4dd32c1ac29a245da5",
+      "input_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "claim",
+          "claim_id",
+          "round",
+          "verdict"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "verdict": 6
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "Review",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136519533417-37ec6053457347649dae4d8e40a24ca3",
+      "timestamp": "2026-12-27T09:52:16.519533+00:00",
+      "timestamp_ns": 1798365136519533417,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "64d7d1be03b4464397cdac05156caae4",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136528197834-720e0e9bb6a04d0887d5c85309a1fc28",
+      "timestamp": "2026-12-27T09:52:16.528198+00:00",
+      "timestamp_ns": 1798365136528197834,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "64d7d1be03b4464397cdac05156caae4",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 8,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136530067917-f7cf178077af44c09505aeb2ff162135",
+      "timestamp": "2026-12-27T09:52:16.530068+00:00",
+      "timestamp_ns": 1798365136530067917,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "64d7d1be03b4464397cdac05156caae4",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 12,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "Review"
+      }
+    },
+    {
+      "event_id": "01798365136537946834-8453e1c547ff4126a280ace40fdb7718",
+      "timestamp": "2026-12-27T09:52:16.537947+00:00",
+      "timestamp_ns": 1798365136537946834,
+      "event_type": "review_decision",
+      "actor_type": "decision",
+      "actor": "adversarial_reviewer",
+      "operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "parent_operation_id": null,
+      "status": "accepted",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C03",
+        "round": 1,
+        "accepted": true,
+        "evidence_ids": []
+      }
+    },
+    {
+      "event_id": "01798365136540911376-0cd4a4a306d54f77b4451f492ab6c3ec",
+      "timestamp": "2026-12-27T09:52:16.540911+00:00",
+      "timestamp_ns": 1798365136540911376,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "5ac7b71f29084119afb03381b507c6c6",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "6a5e83b2689fb05ea4aade0249c6861ee447979410e1cc374ab5a7f0367dacc8",
+      "input_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "claim",
+          "claim_id",
+          "round",
+          "verdict"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "verdict": 6
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "Review",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136543401959-5681e0c5efa0468ba6149fcdb24d7fbd",
+      "timestamp": "2026-12-27T09:52:16.543402+00:00",
+      "timestamp_ns": 1798365136543401959,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "5ac7b71f29084119afb03381b507c6c6",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136550867417-e73b4292293c47bbb37776d85e20f8f3",
+      "timestamp": "2026-12-27T09:52:16.550867+00:00",
+      "timestamp_ns": 1798365136550867417,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "5ac7b71f29084119afb03381b507c6c6",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 7,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136552762376-d6e49b9101f04f2888ac20f2480a9a9a",
+      "timestamp": "2026-12-27T09:52:16.552762+00:00",
+      "timestamp_ns": 1798365136552762376,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "5ac7b71f29084119afb03381b507c6c6",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 11,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "Review"
+      }
+    },
+    {
+      "event_id": "01798365136561004792-7add0b65a8d049f6bf8982e4512c92b6",
+      "timestamp": "2026-12-27T09:52:16.561005+00:00",
+      "timestamp_ns": 1798365136561004792,
+      "event_type": "review_decision",
+      "actor_type": "decision",
+      "actor": "adversarial_reviewer",
+      "operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "parent_operation_id": null,
+      "status": "accepted",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C04",
+        "round": 1,
+        "accepted": true,
+        "evidence_ids": []
+      }
+    },
+    {
+      "event_id": "01798365136564314959-633b4655d04949c680a1bb4b51d61229",
+      "timestamp": "2026-12-27T09:52:16.564315+00:00",
+      "timestamp_ns": 1798365136564314959,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "6050c465a76246eb8c28fdef5f2c4073",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "ef7fc60009268c01f24a817b91372f40b4d58f457f42b65476bcf4b99e6a362e",
+      "input_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "claim",
+          "claim_id",
+          "round",
+          "verdict"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "verdict": 6
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "Review",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136566653126-c5a32cffdecd432cbc62aa69db694ca6",
+      "timestamp": "2026-12-27T09:52:16.566653+00:00",
+      "timestamp_ns": 1798365136566653126,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "6050c465a76246eb8c28fdef5f2c4073",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136574305292-c299ef96816244bbb09b716b5b936e74",
+      "timestamp": "2026-12-27T09:52:16.574305+00:00",
+      "timestamp_ns": 1798365136574305292,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "6050c465a76246eb8c28fdef5f2c4073",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 7,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136576185001-6c60121fbf9a4cfc9eed7f1ca7fe025d",
+      "timestamp": "2026-12-27T09:52:16.576185+00:00",
+      "timestamp_ns": 1798365136576185001,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "6050c465a76246eb8c28fdef5f2c4073",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 11,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "Review"
+      }
+    },
+    {
+      "event_id": "01798365136585194917-3da1802ec3b547d49be9bbcaeeaebd58",
+      "timestamp": "2026-12-27T09:52:16.585195+00:00",
+      "timestamp_ns": 1798365136585194917,
+      "event_type": "review_decision",
+      "actor_type": "decision",
+      "actor": "adversarial_reviewer",
+      "operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "parent_operation_id": null,
+      "status": "accepted",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C05",
+        "round": 1,
+        "accepted": true,
+        "evidence_ids": []
+      }
+    },
+    {
+      "event_id": "01798365136588718376-c769b857aae244c39840e664a906eb25",
+      "timestamp": "2026-12-27T09:52:16.588718+00:00",
+      "timestamp_ns": 1798365136588718376,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "222caf9debbe44e9a39616936aefbb80",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "5cdf716d2f888675d4a40d345a4ec2202df0669568594250ba009f4775fe8db6",
+      "input_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "claim",
+          "claim_id",
+          "round",
+          "verdict"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "verdict": 6
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "Review",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136590613917-e6ecb5be9ffa4b1881d5616d6ec304f7",
+      "timestamp": "2026-12-27T09:52:16.590614+00:00",
+      "timestamp_ns": 1798365136590613917,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "222caf9debbe44e9a39616936aefbb80",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136598404167-0281aa243e23417382e95e114c4f626e",
+      "timestamp": "2026-12-27T09:52:16.598404+00:00",
+      "timestamp_ns": 1798365136598404167,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "222caf9debbe44e9a39616936aefbb80",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 7,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136600653167-46b6022ef9674033a016ec778eb598b5",
+      "timestamp": "2026-12-27T09:52:16.600653+00:00",
+      "timestamp_ns": 1798365136600653167,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "222caf9debbe44e9a39616936aefbb80",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 11,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "Review"
+      }
+    },
+    {
+      "event_id": "01798365136608338376-1bd1cbc577e648568fc6635041d1ed24",
+      "timestamp": "2026-12-27T09:52:16.608338+00:00",
+      "timestamp_ns": 1798365136608338376,
+      "event_type": "review_decision",
+      "actor_type": "decision",
+      "actor": "adversarial_reviewer",
+      "operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "parent_operation_id": null,
+      "status": "accepted",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C06",
+        "round": 1,
+        "accepted": true,
+        "evidence_ids": []
+      }
+    },
+    {
+      "event_id": "01798365136611447751-14479e7f0d2c420b91428645349b17fc",
+      "timestamp": "2026-12-27T09:52:16.611448+00:00",
+      "timestamp_ns": 1798365136611447751,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "bce92a5fc29c4e23af895dbc3cf7f191",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "fae3581c23f8ec03b38c55886649233b1464d047d2fe2c0a5bd7e09b7aac89f5",
+      "input_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "claim",
+          "claim_id",
+          "round",
+          "verdict"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "verdict": 6
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "Review",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136613221126-25a955a270cb467990a0402523de6d79",
+      "timestamp": "2026-12-27T09:52:16.613221+00:00",
+      "timestamp_ns": 1798365136613221126,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "bce92a5fc29c4e23af895dbc3cf7f191",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136621571917-655992f39aba4f6c92dc245c1da75734",
+      "timestamp": "2026-12-27T09:52:16.621572+00:00",
+      "timestamp_ns": 1798365136621571917,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "bce92a5fc29c4e23af895dbc3cf7f191",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 8,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136623394459-b38283f3c3214751a6af1f46a373b6ec",
+      "timestamp": "2026-12-27T09:52:16.623394+00:00",
+      "timestamp_ns": 1798365136623394459,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "bce92a5fc29c4e23af895dbc3cf7f191",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 11,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "Review"
+      }
+    },
+    {
+      "event_id": "01798365136631226126-b1b3c3ba8fe74f92ab91f55312061c33",
+      "timestamp": "2026-12-27T09:52:16.631226+00:00",
+      "timestamp_ns": 1798365136631226126,
+      "event_type": "review_decision",
+      "actor_type": "decision",
+      "actor": "adversarial_reviewer",
+      "operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "parent_operation_id": null,
+      "status": "accepted",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C07",
+        "round": 1,
+        "accepted": true,
+        "evidence_ids": []
+      }
+    },
+    {
+      "event_id": "01798365136634584459-1f553d43ecd444f0ab7a65c31444659e",
+      "timestamp": "2026-12-27T09:52:16.634584+00:00",
+      "timestamp_ns": 1798365136634584459,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "8e42953c0b394dba8a1971776d9169ef",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "88ae5caa169cd02b80bb414c70a041b3e8bdc6e3db8361ca0925dcf2218a74c5",
+      "input_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "claim",
+          "claim_id",
+          "round",
+          "verdict"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "verdict": 6
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "Review",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136637058542-0f43e25da6634bf3986c19ed1d64af12",
+      "timestamp": "2026-12-27T09:52:16.637058+00:00",
+      "timestamp_ns": 1798365136637058542,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "8e42953c0b394dba8a1971776d9169ef",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136644476126-6b0cd88253994653af9b46b378ba6fb9",
+      "timestamp": "2026-12-27T09:52:16.644476+00:00",
+      "timestamp_ns": 1798365136644476126,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "8e42953c0b394dba8a1971776d9169ef",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 7,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136646284667-2552dec4bb8c4d9ca8f9a8adc71f3fa4",
+      "timestamp": "2026-12-27T09:52:16.646285+00:00",
+      "timestamp_ns": 1798365136646284667,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "8e42953c0b394dba8a1971776d9169ef",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 11,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "Review"
+      }
+    },
+    {
+      "event_id": "01798365136653872917-b25514c8cdc646c9adf4b2b5cf8fcbec",
+      "timestamp": "2026-12-27T09:52:16.653873+00:00",
+      "timestamp_ns": 1798365136653872917,
+      "event_type": "review_decision",
+      "actor_type": "decision",
+      "actor": "adversarial_reviewer",
+      "operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "parent_operation_id": null,
+      "status": "accepted",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C08",
+        "round": 1,
+        "accepted": true,
+        "evidence_ids": []
+      }
+    },
+    {
+      "event_id": "01798365136657038334-e3458e4d8e224c7a87aeadae8fd6d51c",
+      "timestamp": "2026-12-27T09:52:16.657038+00:00",
+      "timestamp_ns": 1798365136657038334,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "f1a24983faac4a8aa06b8c9f10b7d416",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "f4d3717b52757d8861aa8c1421aa220055a05593354f0e019211671a80b6ab91",
+      "input_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "claim",
+          "claim_id",
+          "round",
+          "verdict"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "verdict": 6
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "Review",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136659060667-d69408dd04944dd5a4b86846cde23efc",
+      "timestamp": "2026-12-27T09:52:16.659061+00:00",
+      "timestamp_ns": 1798365136659060667,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "f1a24983faac4a8aa06b8c9f10b7d416",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136666781501-c0ea2c594462400680a18f04510e7be7",
+      "timestamp": "2026-12-27T09:52:16.666781+00:00",
+      "timestamp_ns": 1798365136666781501,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "f1a24983faac4a8aa06b8c9f10b7d416",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 7,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136668671126-e08c6a20da9f4c72be4e809a95c0bc64",
+      "timestamp": "2026-12-27T09:52:16.668671+00:00",
+      "timestamp_ns": 1798365136668671126,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "f1a24983faac4a8aa06b8c9f10b7d416",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 11,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "Review"
+      }
+    },
+    {
+      "event_id": "01798365136676267042-e2dc04a88317424f940873fabf330061",
+      "timestamp": "2026-12-27T09:52:16.676267+00:00",
+      "timestamp_ns": 1798365136676267042,
+      "event_type": "review_decision",
+      "actor_type": "decision",
+      "actor": "adversarial_reviewer",
+      "operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "parent_operation_id": null,
+      "status": "accepted",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C09",
+        "round": 1,
+        "accepted": true,
+        "evidence_ids": []
+      }
+    },
+    {
+      "event_id": "01798365136679613084-0bdbfd82a2414c1488b636a2751723bf",
+      "timestamp": "2026-12-27T09:52:16.679613+00:00",
+      "timestamp_ns": 1798365136679613084,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "fa8bfce492fc45959ca922726f4bc639",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "88f755d7586296e3cf787403c63a9a9d5f8adfcb15527d99274b3045d8bf7a37",
+      "input_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "claim",
+          "claim_id",
+          "round",
+          "verdict"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "verdict": 6
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "Review",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136681572334-787e4580cace413ea39bab4394037509",
+      "timestamp": "2026-12-27T09:52:16.681572+00:00",
+      "timestamp_ns": 1798365136681572334,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "fa8bfce492fc45959ca922726f4bc639",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136690836667-e0c700717279405cb59b0415f4ac89cb",
+      "timestamp": "2026-12-27T09:52:16.690837+00:00",
+      "timestamp_ns": 1798365136690836667,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "fa8bfce492fc45959ca922726f4bc639",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 9,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136693371501-0c88f2604a5f42969b7416bd5b8b182d",
+      "timestamp": "2026-12-27T09:52:16.693372+00:00",
+      "timestamp_ns": 1798365136693371501,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "fa8bfce492fc45959ca922726f4bc639",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 13,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "Review"
+      }
+    },
+    {
+      "event_id": "01798365136701269834-a2157e8c68db4c939b100b07c0cddd40",
+      "timestamp": "2026-12-27T09:52:16.701270+00:00",
+      "timestamp_ns": 1798365136701269834,
+      "event_type": "review_decision",
+      "actor_type": "decision",
+      "actor": "adversarial_reviewer",
+      "operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "parent_operation_id": null,
+      "status": "accepted",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C10",
+        "round": 1,
+        "accepted": true,
+        "evidence_ids": []
+      }
+    },
+    {
+      "event_id": "01798365136704526959-6622a3956cb84ac9a41ed9f906a40561",
+      "timestamp": "2026-12-27T09:52:16.704527+00:00",
+      "timestamp_ns": 1798365136704526959,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "fa21454ea51f4cea9b03c71c0cae134b",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "3439fc9351c9c72deca18301ab90f4ea981794357466580e6d39ed1c59c8eebe",
+      "input_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "claim",
+          "claim_id",
+          "round",
+          "verdict"
+        ],
+        "collection_counts": {
+          "claim": 10,
+          "verdict": 6
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "Review",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136706247542-1560472eb32248098e4f9433ac94e364",
+      "timestamp": "2026-12-27T09:52:16.706248+00:00",
+      "timestamp_ns": 1798365136706247542,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "fa21454ea51f4cea9b03c71c0cae134b",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136714450876-a8485e499078430b9965801f17b51a2e",
+      "timestamp": "2026-12-27T09:52:16.714451+00:00",
+      "timestamp_ns": 1798365136714450876,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "fa21454ea51f4cea9b03c71c0cae134b",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 8,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136716279584-ad0a3add8a984bf1a746aa6840ebc227",
+      "timestamp": "2026-12-27T09:52:16.716280+00:00",
+      "timestamp_ns": 1798365136716279584,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "reviewer",
+      "operation_id": "fa21454ea51f4cea9b03c71c0cae134b",
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 11,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "8c239d299504b5da4c6e37a6f022842044e77b1bf8c692eba60d4be7da392811",
+      "output_shape": {
+        "type": "object",
+        "key_count": 4,
+        "keys": [
+          "accept",
+          "challenge_reason",
+          "evidence_ids",
+          "question"
+        ],
+        "collection_counts": {
+          "evidence_ids": 0
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "Review"
+      }
+    },
+    {
+      "event_id": "01798365136723629667-78ae4264e54748bab5b7097fd94bf64d",
+      "timestamp": "2026-12-27T09:52:16.723630+00:00",
+      "timestamp_ns": 1798365136723629667,
+      "event_type": "review_decision",
+      "actor_type": "decision",
+      "actor": "adversarial_reviewer",
+      "operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "parent_operation_id": null,
+      "status": "accepted",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_id": "C11",
+        "round": 1,
+        "accepted": true,
+        "evidence_ids": []
+      }
+    },
+    {
+      "event_id": "01798365136727439376-a3f11bf7b41a474ea4beedac42b10c63",
+      "timestamp": "2026-12-27T09:52:16.727439+00:00",
+      "timestamp_ns": 1798365136727439376,
+      "event_type": "stage_completed",
+      "actor_type": "stage",
+      "actor": "adversarial_review",
+      "operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "parent_operation_id": null,
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 288,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "494e57f41677ad90b1a2b61d5176c2052e793d8e1aedf6ae8ae0d7a761cabedc",
+      "output_shape": {
+        "type": "object",
+        "key_count": 3,
+        "keys": [
+          "challenges",
+          "failures",
+          "reviewed"
+        ],
+        "collection_counts": {}
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "claim_count": 11,
+        "round": 1,
+        "result_count": 0,
+        "reason_code": ""
+      }
+    },
+    {
+      "event_id": "01798365136730072251-63a4c9d55a6244f5bdccc18c340d1cd4",
+      "timestamp": "2026-12-27T09:52:16.730072+00:00",
+      "timestamp_ns": 1798365136730072251,
+      "event_type": "handoff",
+      "actor_type": "handoff",
+      "actor": "adversarial_reviewer_to_remediation",
+      "operation_id": null,
+      "parent_operation_id": "f077b2dd09164df7b34c93ae86bd1db6",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "source_stage": "adversarial_review",
+        "target_stage": "remediation",
+        "reason_code": "review_round_complete"
+      }
+    },
+    {
+      "event_id": "01798365136732871292-8e396c9abab744289fc3a2d5ec78fcb9",
+      "timestamp": "2026-12-27T09:52:16.732871+00:00",
+      "timestamp_ns": 1798365136732871292,
+      "event_type": "handoff",
+      "actor_type": "handoff",
+      "actor": "review_to_remediation",
+      "operation_id": null,
+      "parent_operation_id": null,
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "source_stage": "adversarial_review",
+        "target_stage": "remediation"
+      }
+    },
+    {
+      "event_id": "01798365136734802167-503376363ffa4e828c3f18cb2dab39d8",
+      "timestamp": "2026-12-27T09:52:16.734802+00:00",
+      "timestamp_ns": 1798365136734802167,
+      "event_type": "stage_started",
+      "actor_type": "stage",
+      "actor": "remediation",
+      "operation_id": "accad1405a484a149e7dbde2ca4cfdd4",
+      "parent_operation_id": null,
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {}
+    },
+    {
+      "event_id": "01798365136789423042-e796da3368c44ebe8f9cce9bf9fce3c0",
+      "timestamp": "2026-12-27T09:52:16.789423+00:00",
+      "timestamp_ns": 1798365136789423042,
+      "event_type": "handoff",
+      "actor_type": "handoff",
+      "actor": "findings_to_remediation_agent",
+      "operation_id": null,
+      "parent_operation_id": "accad1405a484a149e7dbde2ca4cfdd4",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "source_stage": "findings",
+        "target_stage": "remediation",
+        "finding_count": 20
+      }
+    },
+    {
+      "event_id": "01798365136791223084-2052f320de6a49faa7c8384f069067d9",
+      "timestamp": "2026-12-27T09:52:16.791223+00:00",
+      "timestamp_ns": 1798365136791223084,
+      "event_type": "agent_started",
+      "actor_type": "agent",
+      "actor": "remediation",
+      "operation_id": "64ff9c02da054359aab3e736565d2fdc",
+      "parent_operation_id": "accad1405a484a149e7dbde2ca4cfdd4",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": "5d8a6c973ec602f0c969da26889e116d1e34c42bf7f578ec81acce55ce8f0ee0",
+      "input_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "findings",
+          "today"
+        ],
+        "collection_counts": {
+          "findings": 20
+        }
+      },
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "output_schema": "Plan",
+        "max_attempts": 7,
+        "mode": "offline"
+      }
+    },
+    {
+      "event_id": "01798365136793665667-6d15357d22ad447a9685b50209a0f903",
+      "timestamp": "2026-12-27T09:52:16.793666+00:00",
+      "timestamp_ns": 1798365136793665667,
+      "event_type": "agent_attempt_started",
+      "actor_type": "agent",
+      "actor": "remediation",
+      "operation_id": "64ff9c02da054359aab3e736565d2fdc",
+      "parent_operation_id": "accad1405a484a149e7dbde2ca4cfdd4",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "max_attempts": 7
+      }
+    },
+    {
+      "event_id": "01798365136802643417-c6b9810f4089453fa2ab4f5c4ebe4e73",
+      "timestamp": "2026-12-27T09:52:16.802643+00:00",
+      "timestamp_ns": 1798365136802643417,
+      "event_type": "agent_attempt_succeeded",
+      "actor_type": "agent",
+      "actor": "remediation",
+      "operation_id": "64ff9c02da054359aab3e736565d2fdc",
+      "parent_operation_id": "accad1405a484a149e7dbde2ca4cfdd4",
+      "status": null,
+      "attempt": 1,
+      "duration_ms": 8,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "55a39eae7f5cd896396498addaa2296010b69bb79ad4d6f33a68569f6e0164ce",
+      "output_shape": {
+        "type": "object",
+        "key_count": 1,
+        "keys": [
+          "actions"
+        ],
+        "collection_counts": {
+          "actions": 20
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "01798365136805171459-7b95ed22351e4cbfa5f91353992d03d7",
+      "timestamp": "2026-12-27T09:52:16.805171+00:00",
+      "timestamp_ns": 1798365136805171459,
+      "event_type": "agent_completed",
+      "actor_type": "agent",
+      "actor": "remediation",
+      "operation_id": "64ff9c02da054359aab3e736565d2fdc",
+      "parent_operation_id": "accad1405a484a149e7dbde2ca4cfdd4",
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 13,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "55a39eae7f5cd896396498addaa2296010b69bb79ad4d6f33a68569f6e0164ce",
+      "output_shape": {
+        "type": "object",
+        "key_count": 1,
+        "keys": [
+          "actions"
+        ],
+        "collection_counts": {
+          "actions": 20
+        }
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "attempt": 1,
+        "output_schema": "Plan"
+      }
+    },
+    {
+      "event_id": "01798365136848807876-dd59bdfd7096405992c85070321beffd",
+      "timestamp": "2026-12-27T09:52:16.848808+00:00",
+      "timestamp_ns": 1798365136848807876,
+      "event_type": "remediation_plan_saved",
+      "actor_type": "decision",
+      "actor": "remediation",
+      "operation_id": "accad1405a484a149e7dbde2ca4cfdd4",
+      "parent_operation_id": null,
+      "status": "success",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "e21a8454d5c8c77142697bddb7c318b54038210fb82b9c8488b1d27f8255e2c9",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "actions",
+          "findings"
+        ],
+        "collection_counts": {}
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "finding_count": 20,
+        "result_count": 20
+      }
+    },
+    {
+      "event_id": "01798365136850545626-1032c10189af4c1da32e43d2220fe0a9",
+      "timestamp": "2026-12-27T09:52:16.850546+00:00",
+      "timestamp_ns": 1798365136850545626,
+      "event_type": "stage_completed",
+      "actor_type": "stage",
+      "actor": "remediation",
+      "operation_id": "accad1405a484a149e7dbde2ca4cfdd4",
+      "parent_operation_id": null,
+      "status": "success",
+      "attempt": null,
+      "duration_ms": 117,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "e21a8454d5c8c77142697bddb7c318b54038210fb82b9c8488b1d27f8255e2c9",
+      "output_shape": {
+        "type": "object",
+        "key_count": 2,
+        "keys": [
+          "actions",
+          "findings"
+        ],
+        "collection_counts": {}
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "finding_count": 20,
+        "result_count": 20
+      }
+    },
+    {
+      "event_id": "01798365136852415709-96b14fb265764d948bb65d59efe27c38",
+      "timestamp": "2026-12-27T09:52:16.852416+00:00",
+      "timestamp_ns": 1798365136852415709,
+      "event_type": "handoff",
+      "actor_type": "handoff",
+      "actor": "remediation_to_human_approval",
+      "operation_id": null,
+      "parent_operation_id": "accad1405a484a149e7dbde2ca4cfdd4",
+      "status": null,
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "source_stage": "remediation",
+        "target_stage": "human_review"
+      }
+    },
+    {
+      "event_id": "01798365136872334876-ceaaef9c849046c9825ba28e6ae917bd",
+      "timestamp": "2026-12-27T09:52:16.872335+00:00",
+      "timestamp_ns": 1798365136872334876,
+      "event_type": "stage_started",
+      "actor_type": "stage",
+      "actor": "approval",
+      "operation_id": "74bada00b7554c5a8cec0d4662fef295",
+      "parent_operation_id": null,
+      "status": "awaiting_approval",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": null,
+      "output_shape": null,
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {}
+    },
+    {
+      "event_id": "01798365136874242917-3499afc7fa4d422ebdabad7f239e148b",
+      "timestamp": "2026-12-27T09:52:16.874243+00:00",
+      "timestamp_ns": 1798365136874242917,
+      "event_type": "human_approval_requested",
+      "actor_type": "human",
+      "actor": "reviewer",
+      "operation_id": "74bada00b7554c5a8cec0d4662fef295",
+      "parent_operation_id": null,
+      "status": "awaiting_approval",
+      "attempt": null,
+      "duration_ms": null,
+      "input_sha256": null,
+      "input_shape": null,
+      "output_sha256": "af371408f93d7bddc12da805fdc976efba2b2adec5c595d629a2c1989db69467",
+      "output_shape": {
+        "type": "object",
+        "key_count": 3,
+        "keys": [
+          "critical_findings",
+          "disputed_claims",
+          "human_review_required"
+        ],
+        "collection_counts": {}
+      },
+      "error_type": null,
+      "error_code": null,
+      "retryable": null,
+      "details": {
+        "finding_count": 8,
+        "claim_count": 0
+      }
+    }
+  ],
+  "note": "OfflineModel supplied non-injected outputs. This run validates software failure handling, not ecological or live-model accuracy."
+}

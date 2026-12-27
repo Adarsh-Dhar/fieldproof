@@ -1,0 +1,245 @@
+[
+  {
+    "id": "F-0ba31226",
+    "node": "claim",
+    "rule": "CLAIM",
+    "rule_title": "",
+    "subject": "the survey objective was to assess bat activity on the development site.",
+    "severity": "critical",
+    "status": "failed",
+    "message": "Claim C01 is not supported",
+    "evidence": [],
+    "claim_ids": [
+      "C01"
+    ],
+    "claim_id": "C01"
+  },
+  {
+    "id": "F-134a9236",
+    "node": "claim",
+    "rule": "CLAIM",
+    "rule_title": "",
+    "subject": "pipistrellus pygmaeus was recorded on site during sv-1 (obs-1), and myotis daubentonii was recorded during the same visit (obs-2).",
+    "severity": "high",
+    "status": "failed",
+    "message": "Claim C07 is partly supported",
+    "evidence": [],
+    "claim_ids": [
+      "C07"
+    ],
+    "claim_id": "C07"
+  },
+  {
+    "id": "F-5814a664",
+    "node": "claim",
+    "rule": "CLAIM-ABSENCE-LIMIT",
+    "rule_title": "Absolute absence claims checked against observations",
+    "subject": "no bats are present anywhere on the development site.",
+    "severity": "critical",
+    "status": "failed",
+    "message": "Claim C08 is not supported",
+    "evidence": [],
+    "claim_ids": [
+      "C08"
+    ],
+    "claim_id": "C08"
+  },
+  {
+    "id": "F-59ffec58",
+    "node": "claim",
+    "rule": "CLAIM",
+    "rule_title": "",
+    "subject": "the surveyor's competence, experience and licence are documented in the survey records.",
+    "severity": "critical",
+    "status": "failed",
+    "message": "Claim C04 is not supported",
+    "evidence": [],
+    "claim_ids": [
+      "C04"
+    ],
+    "claim_id": "C04"
+  },
+  {
+    "id": "F-5b81fb5b",
+    "node": "claim",
+    "rule": "CLAIM",
+    "rule_title": "",
+    "subject": "the development will have no significant impact on bats.",
+    "severity": "critical",
+    "status": "failed",
+    "message": "Claim C09 is not supported",
+    "evidence": [],
+    "claim_ids": [
+      "C09"
+    ],
+    "claim_id": "C09"
+  },
+  {
+    "id": "F-5dbba27e",
+    "node": "timing",
+    "rule": "NBW-DEVIATION-JUSTIFIED",
+    "rule_title": "Method deviations explained",
+    "subject": "SV-1",
+    "severity": "medium",
+    "status": "review_required",
+    "message": "SV-1: timing deviation has no documented justification",
+    "evidence": [
+      "SV-1"
+    ]
+  },
+  {
+    "id": "F-62e83b57",
+    "node": "claim",
+    "rule": "CLAIM",
+    "rule_title": "",
+    "subject": "a full-spectrum detector and acoustic recorder were used; weather conditions including temperature, wind and rain were recorded at the start and end of each visit.",
+    "severity": "high",
+    "status": "failed",
+    "message": "Claim C05 is partly supported",
+    "evidence": [],
+    "claim_ids": [
+      "C05"
+    ],
+    "claim_id": "C05"
+  },
+  {
+    "id": "F-77f18bbe",
+    "node": "claim",
+    "rule": "CLAIM",
+    "rule_title": "",
+    "subject": "a predetermined route was walked during each visit along the planned walkover route, with a gps track recorded.",
+    "severity": "high",
+    "status": "failed",
+    "message": "Claim C02 is partly supported",
+    "evidence": [],
+    "claim_ids": [
+      "C02"
+    ],
+    "claim_id": "C02"
+  },
+  {
+    "id": "F-7b152c65",
+    "node": "integrity",
+    "rule": "INT-REF",
+    "rule_title": "Cross-references resolve",
+    "subject": "OBS-99",
+    "severity": "critical",
+    "status": "failed",
+    "message": "Report section 1 cites OBS-99, which does not exist in the submitted records",
+    "evidence": [
+      "DOC-p1"
+    ]
+  },
+  {
+    "id": "F-7f613b74",
+    "node": "timing",
+    "rule": "NBW-WEATHER-RECORDED",
+    "rule_title": "Weather recorded at start and end",
+    "subject": "SV-2",
+    "severity": "medium",
+    "status": "review_required",
+    "message": "SV-2: weather is not fully recorded at both the start and end of the survey (end)",
+    "evidence": [
+      "SV-2"
+    ]
+  },
+  {
+    "id": "F-96217c03",
+    "node": "timing",
+    "rule": "NBW-WALK-START",
+    "rule_title": "Walk start not before 30 minutes after sunset",
+    "subject": "SV-1",
+    "severity": "high",
+    "status": "failed",
+    "message": "SV-1: walking began 5 min after sunset, before the 30-minute guidance minimum",
+    "evidence": [
+      "SV-1"
+    ]
+  },
+  {
+    "id": "F-c2331c4c",
+    "node": "claim",
+    "rule": "CLAIM",
+    "rule_title": "",
+    "subject": "a desk-based data search and review of historic records informed the survey design; no precedent bat roosts are recorded nearby.",
+    "severity": "high",
+    "status": "failed",
+    "message": "Claim C03 is partly supported",
+    "evidence": [],
+    "claim_ids": [
+      "C03"
+    ],
+    "claim_id": "C03"
+  },
+  {
+    "id": "F-c551e46d",
+    "node": "integrity",
+    "rule": "INT-REF",
+    "rule_title": "Cross-references resolve",
+    "subject": "OBS-3",
+    "severity": "high",
+    "status": "failed",
+    "message": "OBS-3 points to unknown survey 'SV-99'",
+    "evidence": [
+      "OBS-3"
+    ]
+  },
+  {
+    "id": "F-d32c486e",
+    "node": "claim",
+    "rule": "CLAIM",
+    "rule_title": "",
+    "subject": "detection probability varies with weather and bat activity, so non-detections apply only to the surveyed periods.",
+    "severity": "critical",
+    "status": "failed",
+    "message": "Claim C11 is not supported",
+    "evidence": [],
+    "claim_ids": [
+      "C11"
+    ],
+    "claim_id": "C11"
+  },
+  {
+    "id": "F-e22cfe97",
+    "node": "claim",
+    "rule": "CLAIM",
+    "rule_title": "",
+    "subject": "each visit comprised arrival before sunset, a stationary observation period, then a walked transect beginning at least 30 minutes after sunset.",
+    "severity": "critical",
+    "status": "failed",
+    "message": "Claim C06 is not supported",
+    "evidence": [],
+    "claim_ids": [
+      "C06"
+    ],
+    "claim_id": "C06"
+  },
+  {
+    "id": "F-ecdc997b",
+    "node": "claim",
+    "rule": "CLAIM",
+    "rule_title": "",
+    "subject": "access was unrestricted; weather remained suitable and no methodological deviations arose.",
+    "severity": "critical",
+    "status": "failed",
+    "message": "Claim C10 is not supported",
+    "evidence": [],
+    "claim_ids": [
+      "C10"
+    ],
+    "claim_id": "C10"
+  },
+  {
+    "id": "F-eeaf0c39",
+    "node": "coverage",
+    "rule": "GEO-OUTSIDE-BOUNDARY",
+    "rule_title": "Observations within project boundary",
+    "subject": "OBS-3",
+    "severity": "medium",
+    "status": "failed",
+    "message": "OBS-3 lies outside the site boundary",
+    "evidence": [
+      "OBS-3"
+    ]
+  }
+]

@@ -168,4 +168,17 @@ describe("ProjectLayout run synchronisation", () => {
     await waitFor(() =>
       expect(screen.getByTestId("search").textContent).not.toContain("run="));
   });
+
+  it("never selects an unknown projectId — no projectRuns loop", async () => {
+    // Regression: /projects/<run-id-or-stale>/… used to setProject() the
+    // bogus id; fetchRuns() 404 cleared it, the layout restored it, and
+    // the pair looped projectRuns requests at fetch speed.
+    projectRuns.mockRejectedValue(new Error("404"));
+    renderAt("/projects/ghost/audit/findings");
+    await screen.findByText("Project not found");
+    // Give any would-be loop several ticks to fire, then assert the
+    // bogus id never reached the runs endpoint.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(projectRuns).not.toHaveBeenCalledWith("ghost");
+  });
 });

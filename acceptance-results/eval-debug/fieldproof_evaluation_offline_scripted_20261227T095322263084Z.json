@@ -1,0 +1,382 @@
+{
+  "created_at": "2026-12-27T09:53:20.813+00:00",
+  "environment": {
+    "build": {
+      "build_sha": "9f8bd1b9701984dedfe390ca2c52501d330b3b12-dirty",
+      "build_time": "",
+      "version": "2.2.0"
+    },
+    "git_revision": "9f8bd1b9701984dedfe390ca2c52501d330b3b12",
+    "invariants_sha256": "1c0feda5d3e532be1443aebcc94bcbce1e90e72caebf4b39b337d17c8a4ad53f",
+    "model": "gemini-3.1-flash-lite",
+    "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+    "python": "3.13.7"
+  },
+  "evaluation_id": "f76fae22ebfb49e7ba019148a1622be1",
+  "execution_config": {
+    "agent_min_interval_seconds": 6.0,
+    "agent_retries": 6,
+    "agent_timeout_seconds": 300.0,
+    "circuit_failure_threshold": 3
+  },
+  "finished_at": "2026-12-27T09:53:22.229+00:00",
+  "fixture_manifests": {
+    "clean": {
+      "algorithm": "sha256",
+      "expectations_sha256": "5a2bd435d4e6f3b398201b923d1aed772f7cf9439df1b53d344ba78c6838ff7b",
+      "files": {
+        "boundary.geojson": {
+          "bytes": 212,
+          "sha256": "c435e4bbbb81458cd010a3fdf78ca9f5e52d517ad8c1d4921d446c5a04c9dae6"
+        },
+        "habitats.geojson": {
+          "bytes": 915,
+          "sha256": "6c48219aac6f6fb0ee4cd5ccf2ae7e6d33e9c46525d130098081d7fdef9d225b"
+        },
+        "observations.csv": {
+          "bytes": 262,
+          "sha256": "3627f00ff9ad190dc8756fb8795a8a3d445e75923519127a1df51ef1137fc18a"
+        },
+        "planned_route.geojson": {
+          "bytes": 553,
+          "sha256": "bce4539fe18c94997fb84f45d992c8cfbf531adc693bbe3a1af220aecda60eae"
+        },
+        "project.json": {
+          "bytes": 288,
+          "sha256": "1e066914006842f2aded78384efbc82b59fdefa2693b2117c6d1300f65c3a6f3"
+        },
+        "report.md": {
+          "bytes": 1530,
+          "sha256": "bdcab1347fba1db377ddd6b6d697ea7cada98d8bf55887feb89af7a01e02b595"
+        },
+        "survey_tracks.geojson": {
+          "bytes": 553,
+          "sha256": "bce4539fe18c94997fb84f45d992c8cfbf531adc693bbe3a1af220aecda60eae"
+        },
+        "surveys.csv": {
+          "bytes": 1370,
+          "sha256": "00878d1eb2b0e9cbfb013ba71034b2f2044fedc20a69466a1548bd86dfe63564"
+        }
+      },
+      "manifest_sha256": "e4da3c10969c96e3c726772734f81752d66a397bc09b29f36bc908e8323f9428"
+    }
+  },
+  "iterations": 1,
+  "limitations": [
+    "Synthetic software-behaviour evaluation; not ecological scientific accuracy.",
+    "Offline mode uses OfflineModel and does not evaluate live model quality.",
+    "Advanced scenarios without explicit expected-rule fixtures are not assigned precision/recall ground truth.",
+    "No human approval is generated; each run stops at the human review gate.",
+    "Live results depend on provider model, quota and availability."
+  ],
+  "mode": "offline_scripted",
+  "offline_is_scripted_not_live_ai": true,
+  "runs": [
+    {
+      "decision": null,
+      "degradation_reasons": [
+        "one_or_more_required_stages_incomplete",
+        "one_or_more_workflow_stages_failed",
+        "evaluation_runner_error:unknown_failure"
+      ],
+      "degraded": true,
+      "duration_ms": 827,
+      "execution_status": "partial",
+      "finished_at": null,
+      "fixture_expectations": {
+        "expected_constraints": {},
+        "expected_rules": [],
+        "fixture_note": "Internally consistent; must produce no findings.",
+        "ground_truth_available": true
+      },
+      "fixture_manifest": {
+        "algorithm": "sha256",
+        "files": {
+          "boundary.geojson": {
+            "bytes": 212,
+            "sha256": "c435e4bbbb81458cd010a3fdf78ca9f5e52d517ad8c1d4921d446c5a04c9dae6"
+          },
+          "habitats.geojson": {
+            "bytes": 915,
+            "sha256": "6c48219aac6f6fb0ee4cd5ccf2ae7e6d33e9c46525d130098081d7fdef9d225b"
+          },
+          "observations.csv": {
+            "bytes": 262,
+            "sha256": "3627f00ff9ad190dc8756fb8795a8a3d445e75923519127a1df51ef1137fc18a"
+          },
+          "planned_route.geojson": {
+            "bytes": 553,
+            "sha256": "bce4539fe18c94997fb84f45d992c8cfbf531adc693bbe3a1af220aecda60eae"
+          },
+          "project.json": {
+            "bytes": 288,
+            "sha256": "1e066914006842f2aded78384efbc82b59fdefa2693b2117c6d1300f65c3a6f3"
+          },
+          "report.md": {
+            "bytes": 1530,
+            "sha256": "bdcab1347fba1db377ddd6b6d697ea7cada98d8bf55887feb89af7a01e02b595"
+          },
+          "survey_tracks.geojson": {
+            "bytes": 553,
+            "sha256": "bce4539fe18c94997fb84f45d992c8cfbf531adc693bbe3a1af220aecda60eae"
+          },
+          "surveys.csv": {
+            "bytes": 1370,
+            "sha256": "00878d1eb2b0e9cbfb013ba71034b2f2044fedc20a69466a1548bd86dfe63564"
+          }
+        },
+        "manifest_sha256": "e4da3c10969c96e3c726772734f81752d66a397bc09b29f36bc908e8323f9428"
+      },
+      "invariants": [
+        {
+          "description": "Every evidence ID cited by findings, verdicts and challenges resolves in the run snapshot.",
+          "details": {
+            "citation_count": 0,
+            "invalid_count": 0,
+            "invalid_examples": []
+          },
+          "id": "CITATION-001",
+          "name": "Evidence citations resolve",
+          "severity": "critical",
+          "status": "passed"
+        },
+        {
+          "description": "A supported claim must have at least one resolvable supporting evidence ID.",
+          "details": {
+            "violating_claim_ids": []
+          },
+          "id": "CLAIM-001",
+          "name": "Supported verdicts have supporting evidence",
+          "severity": "critical",
+          "status": "passed"
+        },
+        {
+          "description": "Every extracted claim must receive a stored verdict, including cannot_assess when an agent fails.",
+          "details": {
+            "claim_count": 0,
+            "missing_verdict_claim_ids": [],
+            "verdict_count": 0
+          },
+          "id": "CLAIM-002",
+          "name": "Every extracted claim receives an assessment",
+          "severity": "high",
+          "status": "passed"
+        },
+        {
+          "description": "Coverage, timing, methodology and integrity checks must each record a terminal status.",
+          "details": {
+            "check_status": {
+              "coverage_check": null,
+              "integrity_check": null,
+              "methodology_check": null,
+              "timing_check": null
+            },
+            "expected_check_keys": [
+              "coverage_check",
+              "timing_check",
+              "methodology_check",
+              "integrity_check"
+            ],
+            "missing_checks": [
+              "coverage_check",
+              "timing_check",
+              "methodology_check",
+              "integrity_check"
+            ],
+            "unknown_status_checks": [
+              "coverage_check",
+              "timing_check",
+              "methodology_check",
+              "integrity_check"
+            ]
+          },
+          "id": "DET-001",
+          "name": "All deterministic check branches are accounted for",
+          "severity": "critical",
+          "status": "failed"
+        },
+        {
+          "description": "All four deterministic checks must execute successfully; not_run or incomplete branches degrade the pipeline.",
+          "details": {
+            "incomplete_or_failed_checks": {
+              "coverage_check": null,
+              "integrity_check": null,
+              "methodology_check": null,
+              "timing_check": null
+            }
+          },
+          "id": "DET-002",
+          "name": "All deterministic check branches completed",
+          "severity": "critical",
+          "status": "failed"
+        },
+        {
+          "description": "Finite survey records cannot establish absolute species absence.",
+          "details": {
+            "absolute_claim_ids": [],
+            "violating_claim_ids": []
+          },
+          "id": "ABSENCE-001",
+          "name": "Absolute absence is never supported",
+          "severity": "critical",
+          "status": "not_applicable"
+        },
+        {
+          "description": "The benchmark never supplies a human approval; any stored approval must include a reviewer and evidence-review acknowledgement.",
+          "details": {
+            "approval_recorded": false,
+            "run_decision": null
+          },
+          "id": "APPROVAL-001",
+          "name": "Approval remains a human action",
+          "severity": "critical",
+          "status": "passed"
+        },
+        {
+          "description": "A run must reach the human-review pause or expose an explicit failure/degraded state.",
+          "details": {
+            "explicit_failure": true,
+            "human_approval_requested": false
+          },
+          "id": "PIPELINE-001",
+          "name": "Pipeline reaches human review or records an explicit failure",
+          "severity": "high",
+          "status": "passed"
+        },
+        {
+          "description": "",
+          "details": {
+            "finding_count": 0,
+            "finding_rule_ids": []
+          },
+          "id": "CLEAN-001",
+          "name": "Clean fixture has no deterministic findings",
+          "severity": "high",
+          "status": "passed"
+        }
+      ],
+      "iteration": 1,
+      "metrics": {
+        "absolute_absence_claim_count": 0,
+        "absolute_absence_violation_count": 0,
+        "adversarial_challenge_count": 0,
+        "agent_attempts": 0,
+        "agent_failed_attempts": 0,
+        "agent_retries": 0,
+        "agent_retry_rate": null,
+        "citation_count": 0,
+        "citation_invalid_count": 0,
+        "citation_valid_count": 0,
+        "citation_validity_rate": null,
+        "claim_count": 0,
+        "claim_verdict_count": 0,
+        "claims_without_verdict": 0,
+        "claims_without_verdict_ids": [],
+        "clean_false_positive_findings": 0,
+        "clean_non_supported_claims": 0,
+        "deterministic_check_status": {
+          "coverage_check": null,
+          "integrity_check": null,
+          "methodology_check": null,
+          "timing_check": null
+        },
+        "deterministic_rules_found": [],
+        "expected_rule_precision": null,
+        "expected_rule_recall": null,
+        "expected_rules": [],
+        "expected_rules_hit": [],
+        "expected_rules_missed": [],
+        "finding_count": 0,
+        "guardrail_intervention_count": 0,
+        "invariant_applicable": 8,
+        "invariant_passed": 6,
+        "non_supported_verdict_count": 0,
+        "supported_without_evidence_count": 0,
+        "tool_calls_completed": 0,
+        "tool_calls_failed": 0,
+        "tool_calls_started": 0,
+        "tool_retries": 0,
+        "tool_success_rate": null,
+        "verdict_counts": {}
+      },
+      "pipeline_reached_human_review": false,
+      "project_id": "eval_clean_001_77bad8",
+      "provider_circuit": {
+        "category": null,
+        "consecutive_transient_failures": 0,
+        "failure_threshold": 3,
+        "opened_at": null,
+        "reason_code": null,
+        "recovery_policy": "closed",
+        "state": "closed",
+        "total_failures": 0,
+        "total_successes": 0
+      },
+      "reliability": {
+        "agent_attempts": 0,
+        "agent_failed_attempts": 0,
+        "agent_retry_count": 0,
+        "agent_skipped_count": 0,
+        "error_categories": {
+          "ValueError": 2
+        },
+        "tool_failure_count": 0
+      },
+      "run_error": {
+        "category": "unknown_failure",
+        "error_type": "ValueError",
+        "reason_code": "unclassified_non_retryable_failure",
+        "retryable": false
+      },
+      "run_id": "0ed0b92a",
+      "scenario": "clean",
+      "started_at": "2026-12-27T09:53:22.176029+00:00",
+      "verdicts": {}
+    }
+  ],
+  "scenario_summary": [
+    {
+      "citation_count": 0,
+      "citation_invalid_count": 0,
+      "citation_validity_rate": null,
+      "clean_false_positive_findings_mean": 0.0,
+      "degraded_runs": 1,
+      "expected_rule_detection_recall": null,
+      "expected_rules_missed": 0,
+      "expected_rules_total": 0,
+      "failed_runs": 1,
+      "invariant_pass_rate": 0.75,
+      "invariants_applicable": 8,
+      "invariants_passed": 6,
+      "mean_agent_retry_rate": null,
+      "mean_clean_non_supported_claims": 0.0,
+      "mean_duration_ms": 827.0,
+      "mean_expected_rule_precision": null,
+      "mean_tool_success_rate": null,
+      "pipeline_ready_for_human_review": 0,
+      "pipeline_ready_rate": 0.0,
+      "run_count": 1,
+      "scenario": "clean",
+      "verdict_consistency": {
+        "comparable_claims": 0,
+        "comparisons": 0,
+        "rate": null
+      }
+    }
+  ],
+  "scenarios": [
+    "clean"
+  ],
+  "schema_version": 1,
+  "scientific_accuracy_claim": false,
+  "suite_summary": {
+    "degraded_runs": 1,
+    "failed_runs": 1,
+    "invariants_failed": 2,
+    "invariants_not_applicable": 1,
+    "invariants_not_evaluated": 0,
+    "invariants_passed": 6,
+    "pipeline_ready_for_human_review": 0,
+    "run_count": 1
+  }
+}

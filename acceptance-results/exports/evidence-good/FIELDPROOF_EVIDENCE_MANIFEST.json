@@ -1,0 +1,46 @@
+{
+  "run_id": "6fad16b2",
+  "manifest_sha256": "2e1994aa7f524d4bd857d216515759800a46973db74508ea701dc4941c630a29",
+  "files": [
+    {
+      "path": "boundary.geojson",
+      "sha256": "c435e4bbbb81458cd010a3fdf78ca9f5e52d517ad8c1d4921d446c5a04c9dae6",
+      "bytes": 212
+    },
+    {
+      "path": "habitats.geojson",
+      "sha256": "6c48219aac6f6fb0ee4cd5ccf2ae7e6d33e9c46525d130098081d7fdef9d225b",
+      "bytes": 915
+    },
+    {
+      "path": "observations.csv",
+      "sha256": "3627f00ff9ad190dc8756fb8795a8a3d445e75923519127a1df51ef1137fc18a",
+      "bytes": 262
+    },
+    {
+      "path": "planned_route.geojson",
+      "sha256": "bce4539fe18c94997fb84f45d992c8cfbf531adc693bbe3a1af220aecda60eae",
+      "bytes": 553
+    },
+    {
+      "path": "project.json",
+      "sha256": "503d2c055f29e904beb68004f9b94cf8fd5d2ccfb610bae44d57d1950981d7b5",
+      "bytes": 282
+    },
+    {
+      "path": "report.md",
+      "sha256": "e8ece7b98de8c960cd32559e7dbc4c32155bc826dcd061aafc98f6d66f93d138",
+      "bytes": 1570
+    },
+    {
+      "path": "survey_tracks.geojson",
+      "sha256": "bce4539fe18c94997fb84f45d992c8cfbf531adc693bbe3a1af220aecda60eae",
+      "bytes": 553
+    },
+    {
+      "path": "surveys.csv",
+      "sha256": "00878d1eb2b0e9cbfb013ba71034b2f2044fedc20a69466a1548bd86dfe63564",
+      "bytes": 1370
+    }
+  ]
+}

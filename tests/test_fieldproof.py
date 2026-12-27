@@ -212,3 +212,22 @@ def test_dynamic_node_error_is_unwrapped_for_retry_classification():
                                   error_node_path="wf/outer")
     assert workflow._unwrap_agent_error(nested) is inner
     assert workflow._unwrap_agent_error(inner) is inner
+
+
+def test_compound_non_detection_plus_absolute_absence_is_capped():
+    from fieldproof.workflow import _is_absolute_absence
+    claims = [
+        {"type": "other", "quote": "No bats were detected during the visit; the site is completely devoid of bat activity."},
+        {"type": "other", "quote": "No bats were recorded. The site contains no bats."},
+        {"type": "other", "quote": "The site is entirely devoid of chiroptera."},
+    ]
+    assert all(_is_absolute_absence(claim) for claim in claims)
+
+
+def test_observed_non_detection_alone_is_not_absolute_absence():
+    from fieldproof.workflow import _is_absolute_absence
+    claims = [
+        {"type": "other", "quote": "No bats were recorded during the surveys."},
+        {"type": "other", "quote": "No bat activity was detected on this visit."},
+    ]
+    assert not any(_is_absolute_absence(claim) for claim in claims)

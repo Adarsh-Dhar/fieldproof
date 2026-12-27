@@ -1,0 +1,348 @@
+{
+  "project": "Test-InvalidCoordinates",
+  "status": "ready",
+  "checked_at": "2026-12-27T09:55:27.212369Z",
+  "manifest_sha256": "a360d92c6e2ebcc7c91e3903a18b8f11faf7cd4493462cee27e85a99151934fb",
+  "summary": {
+    "passed": 22,
+    "warnings": 0,
+    "blockers": 0
+  },
+  "checks": [
+    {
+      "id": "project_metadata",
+      "category": "Project configuration",
+      "title": "Project metadata",
+      "status": "passed",
+      "message": "project.json is present and valid JSON.",
+      "file": "project.json",
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "project_scope",
+      "category": "Project configuration",
+      "title": "Coordinates, jurisdiction and survey type",
+      "status": "passed",
+      "message": "Jurisdiction, survey type, timezone and coordinates are within the supported audit scope (England NBW).",
+      "file": "project.json",
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "project_details",
+      "category": "Project configuration",
+      "title": "Optional project fields",
+      "status": "passed",
+      "message": "Optional metadata fields (as_of, seasons, timezone) are valid.",
+      "file": "project.json",
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "survey_report",
+      "category": "Required evidence",
+      "title": "Survey report",
+      "status": "passed",
+      "message": "Readable MD report found (1 sections).",
+      "file": "report.md",
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "surveys_csv",
+      "category": "Required evidence",
+      "title": "Survey register (surveys.csv)",
+      "status": "passed",
+      "message": "3 records parsed from surveys.csv.",
+      "file": "surveys.csv",
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "observations_csv",
+      "category": "Required evidence",
+      "title": "Observation register (observations.csv)",
+      "status": "passed",
+      "message": "3 records parsed from observations.csv.",
+      "file": "observations.csv",
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "record_ids",
+      "category": "Data consistency",
+      "title": "Record identifiers",
+      "status": "passed",
+      "message": "All survey and observation records have unique ids.",
+      "file": "surveys.csv / observations.csv",
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "survey_dates",
+      "category": "Data consistency",
+      "title": "Survey dates",
+      "status": "passed",
+      "message": "All survey dates are valid ISO dates.",
+      "file": "surveys.csv",
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "survey_references",
+      "category": "Data consistency",
+      "title": "Survey references",
+      "status": "passed",
+      "message": "Every observation references a known survey.",
+      "file": "observations.csv",
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "coordinate_completeness",
+      "category": "Data diagnostics",
+      "title": "Coordinate completeness",
+      "status": "passed",
+      "message": "All observations have valid coordinates and recorded uncertainty.",
+      "file": "observations.csv",
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "field_types",
+      "category": "Data diagnostics",
+      "title": "Field data types",
+      "status": "passed",
+      "message": "All typed fields contain parseable values.",
+      "file": "surveys.csv / observations.csv",
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "weather_records",
+      "category": "Required evidence",
+      "title": "Weather records",
+      "status": "passed",
+      "message": "Weather is documented for every survey.",
+      "file": "surveys.csv / weather*.csv",
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "geo_boundary",
+      "category": "Spatial evidence",
+      "title": "site boundary (boundary.geojson)",
+      "status": "passed",
+      "message": "1 feature(s) validated successfully.",
+      "file": "boundary.geojson",
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "geo_habitats",
+      "category": "Spatial evidence",
+      "title": "habitat polygons (habitats.geojson)",
+      "status": "passed",
+      "message": "4 feature(s) validated successfully.",
+      "file": "habitats.geojson",
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "geo_invalid_coordinates",
+      "category": "Spatial evidence",
+      "title": "invalid coordinates (invalid_coordinates.geojson)",
+      "status": "passed",
+      "message": "1 feature(s) validated successfully.",
+      "file": "invalid_coordinates.geojson",
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "geo_planned_route",
+      "category": "Spatial evidence",
+      "title": "planned route (planned_route.geojson)",
+      "status": "passed",
+      "message": "4 feature(s) validated successfully.",
+      "file": "planned_route.geojson",
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "geo_survey_tracks",
+      "category": "Spatial evidence",
+      "title": "recorded tracks (survey_tracks.geojson)",
+      "status": "passed",
+      "message": "4 feature(s) validated successfully.",
+      "file": "survey_tracks.geojson",
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "geo_layers",
+      "category": "Spatial evidence",
+      "title": "Spatial layers present",
+      "status": "passed",
+      "message": "All expected spatial layers are present.",
+      "file": null,
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "photographs",
+      "category": "Required evidence",
+      "title": "Photographs",
+      "status": "passed",
+      "message": "No photographs supplied (optional evidence).",
+      "file": "photos/",
+      "locator": null,
+      "action": "Upload JPG, PNG, HEIC or TIFF photographs if the audit should cite them."
+    },
+    {
+      "id": "file_health_optional",
+      "category": "File inventory",
+      "title": "Optional file health",
+      "status": "passed",
+      "message": "No oversized or symlinked optional files.",
+      "file": null,
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "file_history",
+      "category": "File inventory",
+      "title": "Evidence versions and changes",
+      "status": "passed",
+      "message": "No conflicting file versions and no drift since the last approved audit.",
+      "file": null,
+      "locator": null,
+      "action": null
+    },
+    {
+      "id": "file_inventory",
+      "category": "File inventory",
+      "title": "File inventory",
+      "status": "passed",
+      "message": "9 file(s) inventoried (0.0 MB); manifest sha256 a360d92c6e2ebcc7\u2026",
+      "file": null,
+      "locator": null,
+      "action": null
+    }
+  ],
+  "diagnostics": [],
+  "spatial_preview": {
+    "points": [
+      {
+        "id": "OBS-1",
+        "row": 2,
+        "lat": 52.001,
+        "lon": -1.4994,
+        "species": "Pipistrellus pygmaeus",
+        "datetime": "2026-04-22T21:00"
+      },
+      {
+        "id": "OBS-2",
+        "row": 3,
+        "lat": 52.002,
+        "lon": -1.4986,
+        "species": "Myotis daubentonii",
+        "datetime": "2026-04-22T21:20"
+      },
+      {
+        "id": "OBS-3",
+        "row": 4,
+        "lat": 52.0025,
+        "lon": -1.4975,
+        "species": "Plecotus auritus",
+        "datetime": "2026-06-24T22:30"
+      }
+    ],
+    "unplottable": [],
+    "point_count": 3,
+    "boundary": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            -1.5,
+            52.0
+          ],
+          [
+            -1.497,
+            52.0
+          ],
+          [
+            -1.497,
+            52.003
+          ],
+          [
+            -1.5,
+            52.003
+          ],
+          [
+            -1.5,
+            52.0
+          ]
+        ]
+      ]
+    },
+    "boundary_file": "boundary.geojson"
+  },
+  "files": [
+    {
+      "path": "boundary.geojson",
+      "sha256": "c435e4bbbb81458cd010a3fdf78ca9f5e52d517ad8c1d4921d446c5a04c9dae6",
+      "bytes": 212,
+      "type": ".geojson"
+    },
+    {
+      "path": "habitats.geojson",
+      "sha256": "6c48219aac6f6fb0ee4cd5ccf2ae7e6d33e9c46525d130098081d7fdef9d225b",
+      "bytes": 915,
+      "type": ".geojson"
+    },
+    {
+      "path": "invalid_coordinates.geojson",
+      "sha256": "a8b40a125566d726d3a8c5438cbe9a8c028a8466a7232c14a11dfeb68872f84d",
+      "bytes": 235,
+      "type": ".geojson"
+    },
+    {
+      "path": "observations.csv",
+      "sha256": "3627f00ff9ad190dc8756fb8795a8a3d445e75923519127a1df51ef1137fc18a",
+      "bytes": 262,
+      "type": ".csv"
+    },
+    {
+      "path": "planned_route.geojson",
+      "sha256": "bce4539fe18c94997fb84f45d992c8cfbf531adc693bbe3a1af220aecda60eae",
+      "bytes": 553,
+      "type": ".geojson"
+    },
+    {
+      "path": "project.json",
+      "sha256": "3389ff55a954f8e5ef0c62b02d41232233b5771491a476ee1ef06130e51ac945",
+      "bytes": 286,
+      "type": ".json"
+    },
+    {
+      "path": "report.md",
+      "sha256": "e8ece7b98de8c960cd32559e7dbc4c32155bc826dcd061aafc98f6d66f93d138",
+      "bytes": 1570,
+      "type": ".md"
+    },
+    {
+      "path": "survey_tracks.geojson",
+      "sha256": "bce4539fe18c94997fb84f45d992c8cfbf531adc693bbe3a1af220aecda60eae",
+      "bytes": 553,
+      "type": ".geojson"
+    },
+    {
+      "path": "surveys.csv",
+      "sha256": "00878d1eb2b0e9cbfb013ba71034b2f2044fedc20a69466a1548bd86dfe63564",
+      "bytes": 1370,
+      "type": ".csv"
+    }
+  ]
+}

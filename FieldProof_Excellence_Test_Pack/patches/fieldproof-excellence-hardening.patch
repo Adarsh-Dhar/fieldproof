@@ -1,0 +1,404 @@
+diff --git a/.env.example b/.env.example
+index ad21539..2488c54 100644
+--- a/.env.example
++++ b/.env.example
+@@ -69,3 +69,8 @@ FIELDPROOF_TOKEN_SECRET=
+ # nginx container proxies to the backend (see frontend/nginx.conf). Set only
+ # when the API lives on a different origin, e.g. http://localhost:8000
+ # VITE_API_URL=
++
++# Self-service account creation is disabled by default; create local users as admin/CLI.
++FIELDPROOF_ALLOW_SELF_REGISTRATION=0
++# Stricter per-IP sign-in limit, separate from general API rate limiting.
++FIELDPROOF_LOGIN_RATE_LIMIT=10
+diff --git a/fieldproof/api.py b/fieldproof/api.py
+index cf60ed7..1435674 100644
+--- a/fieldproof/api.py
++++ b/fieldproof/api.py
+@@ -95,10 +95,11 @@ app = FastAPI(title="FieldProof", version="2.2", lifespan=_lifespan,
+ class RateLimitMiddleware:
+     """Per-IP sliding-window rate limit (pure ASGI, no extra dependencies)."""
+ 
+-    def __init__(self, app, general=None, upload=None, window=60.0):
++    def __init__(self, app, general=None, upload=None, login=None, window=60.0):
+         self.app = app
+         self.general = general or config.RATE_LIMIT_PER_MIN
+         self.upload = upload or config.UPLOAD_RATE_LIMIT_PER_MIN
++        self.login = login or config.LOGIN_RATE_LIMIT_PER_MIN
+         self.window = window
+         self._hits: dict[str, deque] = {}
+         self._lock = threading.Lock()
+@@ -110,19 +111,25 @@ class RateLimitMiddleware:
+         method = scope.get("method", "GET")
+         path = scope.get("path", "")
+         is_upload = method == "POST" and path.endswith("/files")
+-        limit = self.upload if is_upload else self.general
++        is_login = method == "POST" and path == "/auth/login"
++        limit = (self.login if is_login else
++                 self.upload if is_upload else self.general)
+         client = (scope.get("client") or ("unknown", 0))[0]
++        bucket = f"{client}:auth-login" if is_login else client
+         now = time.monotonic()
+         with self._lock:
+-            hits = self._hits.setdefault(client, deque())
++            hits = self._hits.setdefault(bucket, deque())
+             while hits and now - hits[0] > self.window:
+                 hits.popleft()
+             if len(hits) >= limit:
+                 resp = JSONResponse(
+-                    {"detail": {"code": "UPLOAD_RATE_LIMITED" if is_upload
+-                                else "RATE_LIMITED",
++                    {"detail": {"code": ("UPLOAD_RATE_LIMITED" if is_upload
++                                           else "LOGIN_RATE_LIMITED" if is_login
++                                           else "RATE_LIMITED"),
+                                 "message": ("Too many files are being uploaded."
+                                             if is_upload else
++                                            "Too many sign-in attempts. Try again later."
++                                            if is_login else
+                                             "Rate limit exceeded."),
+                                 "retry_after_seconds": int(self.window)}},
+                     status_code=429,
+@@ -139,14 +146,17 @@ app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS,
+                    allow_methods=["*"], allow_headers=["*"])
+ 
+ # Paths reachable without credentials even when auth is enabled.
+-AUTH_PUBLIC_PATHS = {"/auth/session", "/auth/login", "/auth/register",
++AUTH_PUBLIC_PATHS = {"/auth/session", "/auth/login",
+                      "/auth/config", "/healthz", "/readyz"}
+ 
+ 
+ def _auth(request: Request,
+           x_api_key: str | None = Header(default=None),
+           authorization: str | None = Header(default=None)):
+-    if request.url.path in AUTH_PUBLIC_PATHS:
++    public_paths = AUTH_PUBLIC_PATHS
++    if config.ALLOW_SELF_REGISTRATION:
++        public_paths = AUTH_PUBLIC_PATHS | {"/auth/register"}
++    if request.url.path in public_paths:
+         return
+     request.state.identity = authn.resolve_identity(
+         request, x_api_key=x_api_key, authorization=authorization,
+@@ -242,6 +252,7 @@ def auth_config():
+     """
+     return {
+         "api_key_auth": bool(API_KEY),
++        "registration_enabled": bool(config.ALLOW_SELF_REGISTRATION),
+         "auth0": {
+             "enabled": config.AUTH0_ENABLED,
+             "domain": config.AUTH0_DOMAIN,
+@@ -278,13 +289,9 @@ class UserRegisterIn(BaseModel):
+ 
+ @app.post("/auth/register", status_code=201)
+ def user_register(body: UserRegisterIn):
+-    """Self-service sign-up.
+-
+-    Open registration always creates a `read_only_auditor` account with
+-    unverified credentials — privileged roles can only be granted by an
+-    administrator afterwards. Disable in hardened deployments by removing
+-    "/auth/register" from AUTH_PUBLIC_PATHS.
+-    """
++    """Opt-in self-service sign-up; new accounts are read-only and unverified."""
++    if not config.ALLOW_SELF_REGISTRATION:
++        raise HTTPException(404, "self-service registration is disabled")
+     try:
+         user = auth_users.create_user(
+             full_name=body.full_name, email=body.email,
+@@ -383,9 +390,18 @@ def create_auth_user(request: Request, body: UserCreateIn):
+ def update_auth_user(request: Request, user_id: str, body: UserUpdateIn):
+     _admin_identity(request)
+     try:
+-        return auth_users.update_user(
++        before = auth_users.get_user(user_id)
++        updated = auth_users.update_user(
+             user_id, full_name=body.full_name, role=body.role,
+             status=body.status)
++        # Revoke existing sessions on role changes and suspension/disable so
++        # stale browser tokens cannot retain old permissions or revive later.
++        role_changed = bool(before and body.role and
++                            before.get("role") != body.role)
++        deactivated = bool(body.status and body.status != "active")
++        if role_changed or deactivated:
++            auth_sessions.revoke_user_sessions(user_id)
++        return updated
+     except KeyError:
+         raise HTTPException(404, "user not found")
+     except ValueError as e:
+diff --git a/fieldproof/config.py b/fieldproof/config.py
+index 46a7b32..6458cf5 100644
+--- a/fieldproof/config.py
++++ b/fieldproof/config.py
+@@ -32,6 +32,14 @@ TOKEN_SECRET = os.getenv("FIELDPROOF_TOKEN_SECRET", "")
+ TOKEN_TTL_SECONDS = int(os.getenv("FIELDPROOF_TOKEN_TTL_HOURS", "12")) * 3600
+ RATE_LIMIT_PER_MIN = int(os.getenv("FIELDPROOF_RATE_LIMIT", "300"))
+ UPLOAD_RATE_LIMIT_PER_MIN = int(os.getenv("FIELDPROOF_UPLOAD_RATE_LIMIT", "120"))
++# Authentication endpoints get a stricter per-IP budget than ordinary API
++# traffic. This is a local/single-worker abuse-control layer, not a substitute
++# for an upstream WAF or account-based risk engine.
++LOGIN_RATE_LIMIT_PER_MIN = int(os.getenv("FIELDPROOF_LOGIN_RATE_LIMIT", "10"))
++# Self-service registration is opt-in. Local test accounts should be created
++# by an administrator/CLI; public signup must not be silently available.
++ALLOW_SELF_REGISTRATION = os.getenv(
++    "FIELDPROOF_ALLOW_SELF_REGISTRATION", "0").strip().lower() in ("1", "true", "yes")
+ # Separation of duties: when "1", a user may approve an audit they
+ # themselves started — every such approval is flagged as a recorded
+ # exception in the approval record. Default "0" blocks self-approval.
+diff --git a/fieldproof/workflow.py b/fieldproof/workflow.py
+index ad061af..dc5cfac 100644
+--- a/fieldproof/workflow.py
++++ b/fieldproof/workflow.py
+@@ -64,7 +64,10 @@ ABSOLUTE_ABSENCE = re.compile(
+     r"|\b(site|area|development|land|boundary|survey\s+area)\b[^.]{0,50}"
+     r"\b(contains?|holds?|supports?|has|comprises?)\s+no\s+(bats?|chiroptera)\b"
+     r"|\bbat[- ]free\b|\bsupports?\s+no\s+bats?\b"
+-    r"|\bno\s+evidence\s+that\s+(bats?|chiroptera)\s+(are|is|were|occur|exist|live)",
++    r"|\bno\s+evidence\s+that\s+(bats?|chiroptera)\s+(are|is|were|occur|exist|live)"
++    r"|\b(completely|entirely|totally|wholly)\s+devoid\s+of\s+(bat|bats|bat activity|chiroptera)\b"
++    r"|\bno\s+bats?\s+(exist|occur|live|inhabit)\b"
++    r"|\bthere\s+are\s+no\s+(bats?|chiroptera)\b",
+     re.I)
+ ACTION_TYPES = {"supply_evidence", "correct_wording", "provide_justification",
+                 "arrange_documentation", "additional_survey", "expert_review"}
+@@ -217,9 +220,11 @@ def _is_absolute_absence(claim: dict) -> bool:
+     """
+     if claim.get("type") == "species_absence":
+         return True
+-    quote = claim.get("quote", "")
+-    if NON_DETECTION.search(quote):
+-        return False
++    quote = str(claim.get("quote", "") or "")
++    # A compound sentence can describe a non-detection and then make an
++    # absolute ecological assertion (e.g. "No bats were detected; the site
++    # is completely devoid of bat activity"). Never let the weaker phrase
++    # short-circuit the stronger statement elsewhere in the same quotation.
+     return bool(ABSOLUTE_ABSENCE.search(quote))
+ 
+ 
+diff --git a/frontend/src/App.tsx b/frontend/src/App.tsx
+index 898dd95..a7495f8 100644
+--- a/frontend/src/App.tsx
++++ b/frontend/src/App.tsx
+@@ -48,6 +48,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
+   const [err, setErr] = useState("");
+   const [who, setWho] = useState(getCurrentUser());
+   const [sso, setSso] = useState(false);
++  const [registrationEnabled, setRegistrationEnabled] = useState(false);
+   // null = not yet fetched; the UI stays permissive until /auth/me
+   // resolves (the backend remains the enforcement point regardless).
+   const [perms, setPerms] = useState<string[] | null>(null);
+@@ -56,8 +57,13 @@ function AuthGate({ children }: { children: React.ReactNode }) {
+     (async () => {
+       // Complete an Auth0 redirect callback first, if present.
+       await handleAuth0Redirect();
+-      const ssoOn = !!(await auth0Config());
++      const [ssoCfg, authCfg] = await Promise.all([
++        auth0Config(), api.authConfig().catch(() => null),
++      ]);
++      const ssoOn = !!ssoCfg;
+       setSso(ssoOn);
++      setRegistrationEnabled(!!authCfg?.registration_enabled);
++      if (!authCfg?.registration_enabled) setMode("user");
+       // Signed in via SSO? /auth/me provisions the FieldProof user record
+       // and returns role/credential status — use it as the identity.
+       if (ssoOn && (await getAuth0User())) {
+@@ -197,7 +203,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
+               : mode === "register" ? "Create account" : "Sign in with API key"}
+           </button>
+           <p className="hint">
+-            {mode !== "key" && (
++            {mode !== "key" && (mode === "register" || registrationEnabled) && (
+               <a href="#" onClick={(e) => { e.preventDefault();
+                 setMode(mode === "register" ? "user" : "register"); setErr(""); }}>
+                 {mode === "register"
+diff --git a/frontend/src/api/client.ts b/frontend/src/api/client.ts
+index 7a6b970..d3a36fd 100644
+--- a/frontend/src/api/client.ts
++++ b/frontend/src/api/client.ts
+@@ -190,6 +190,8 @@ async function reqBlob(path: string, opts: RequestInit = {}): Promise<Blob> {
+ }
+ 
+ export const api = {
++  authConfig: () => req<{ registration_enabled: boolean;
++    api_key_auth: boolean; auth0: { enabled: boolean } }>("/auth/config"),
+   login: (apiKey: string) =>
+     req<{ token: string; expires_in: number }>("/auth/session", {
+       method: "POST", body: JSON.stringify({ api_key: apiKey }),
+diff --git a/frontend/src/pages/EvidenceUpload.tsx b/frontend/src/pages/EvidenceUpload.tsx
+index 2f9568a..a893890 100644
+--- a/frontend/src/pages/EvidenceUpload.tsx
++++ b/frontend/src/pages/EvidenceUpload.tsx
+@@ -56,9 +56,15 @@ export default function EvidenceUpload() {
+     api.projectFiles(project).then(setFiles)
+       .catch((e) => setErr(`Could not load project files: ${e.message}`));
+   };
+-  useEffect(() => { setFiles([]); setErr(""); setPlan(null); setFailed([]);
++  useEffect(() => {
++    setFiles([]); setErr(""); setPlan(null); setFailed([]);
+     setProgress(null); setDone(false); setSelected(new Set());
+-    setDelMsg(""); }, [project]); // eslint-disable-line
++    setDelMsg("");
++    if (project) {
++      api.projectFiles(project).then(setFiles).catch((e) =>
++        setErr(`Could not load project files: ${e.message}`));
++    }
++  }, [project]);
+ 
+   // File listing is visible to evidence.read holders; upload and delete
+   // controls require projects.manage (enforced by the backend too).
+diff --git a/frontend/src/pages/Report.tsx b/frontend/src/pages/Report.tsx
+index 682c709..cc57ca7 100644
+--- a/frontend/src/pages/Report.tsx
++++ b/frontend/src/pages/Report.tsx
+@@ -3,6 +3,7 @@ import { api } from "../api/client";
+ import { useSelection } from "../api/selection";
+ import PageHeader from "../components/ui/PageHeader";
+ import Card from "../components/ui/Card";
++import { useAuth } from "../context/AuthContext";
+ 
+ /** Minimal markdown renderer: headings, lists, bold, code, quotes, tables-as-text. */
+ function md(src: string): string {
+@@ -48,6 +49,7 @@ function md(src: string): string {
+ 
+ export default function Report() {
+   const { runId, project, chooseRun, Selectors, runs } = useSelection();
++  const { can } = useAuth();
+   const [mdText, setMdText] = useState("");
+   const [err, setErr] = useState("");
+   const [raw, setRaw] = useState(false);
+@@ -127,14 +129,14 @@ export default function Report() {
+             <button onClick={downloadEvidenceZip} disabled={zipBusy}>
+               {zipBusy ? "Preparing archive…" : "Download evidence appendix (.zip)"}
+             </button>
+-            <button onClick={() => {
++            {can("reports.export") && <button onClick={() => {
+               const blob = new Blob([mdText], { type: "text/markdown" });
+               const a = document.createElement("a");
+               a.href = URL.createObjectURL(blob);
+               a.download = `fieldproof-${runId}.md`;
+               a.click();
+               URL.revokeObjectURL(a.href);
+-            }}>Export Markdown</button>
++            }}>Export Markdown</button>}
+             <label className="inline">
+               <input type="checkbox" checked={raw}
+                 onChange={(e) => setRaw(e.target.checked)} /> raw source
+diff --git a/tests/test_auth_login_rate_limit.py b/tests/test_auth_login_rate_limit.py
+new file mode 100644
+index 0000000..2cc448a
+--- /dev/null
++++ b/tests/test_auth_login_rate_limit.py
+@@ -0,0 +1,37 @@
++"""Focused authentication throttling tests."""
++from fastapi.testclient import TestClient
++from fieldproof import api
++
++
++def _rate_limiter():
++    stack = api.app.middleware_stack
++    seen = set()
++    while stack is not None and id(stack) not in seen:
++        seen.add(id(stack))
++        if isinstance(stack, api.RateLimitMiddleware):
++            return stack
++        stack = getattr(stack, "app", None)
++    raise AssertionError("RateLimitMiddleware not found")
++
++
++def test_login_uses_a_stricter_per_ip_bucket(monkeypatch):
++    client = TestClient(api.app)
++    limiter = _rate_limiter()
++    old_login = limiter.login
++    old_general = limiter.general
++    try:
++        limiter.login = 2
++        limiter.general = 100
++        with limiter._lock:
++            limiter._hits.clear()
++        body = {"email": "missing@example.test", "password": "wrong-password"}
++        assert client.post("/auth/login", json=body).status_code == 401
++        assert client.post("/auth/login", json=body).status_code == 401
++        r = client.post("/auth/login", json=body)
++        assert r.status_code == 429
++        assert r.json()["detail"]["code"] == "LOGIN_RATE_LIMITED"
++    finally:
++        limiter.login = old_login
++        limiter.general = old_general
++        with limiter._lock:
++            limiter._hits.clear()
+diff --git a/tests/test_auth_register.py b/tests/test_auth_register.py
+index 2420648..19a6f94 100644
+--- a/tests/test_auth_register.py
++++ b/tests/test_auth_register.py
+@@ -11,6 +11,7 @@ def client(tmp_path, monkeypatch):
+     monkeypatch.setattr(config, "OUTPUT", tmp_path / "runs")
+     config.PROJECTS.mkdir(parents=True, exist_ok=True)
+     monkeypatch.setattr(api, "API_KEY", "")
++    monkeypatch.setattr(config, "ALLOW_SELF_REGISTRATION", True)
+     return TestClient(api.app)
+ 
+ 
+@@ -57,3 +58,11 @@ def test_registered_user_cannot_self_elevate(client):
+         "role": "administrator"})
+     assert r.status_code == 201
+     assert r.json()["user"]["role"] == "read_only_auditor"
++
++
++def test_registration_is_disabled_by_default_when_flag_off(client, monkeypatch):
++    monkeypatch.setattr(config, "ALLOW_SELF_REGISTRATION", False)
++    r = client.post("/auth/register", json={
++        "full_name": "Blocked", "email": "blocked@example.com",
++        "password": "a-very-long-password-123"})
++    assert r.status_code == 404
+diff --git a/tests/test_authorization_matrix.py b/tests/test_authorization_matrix.py
+index 0354d16..72165c6 100644
+--- a/tests/test_authorization_matrix.py
++++ b/tests/test_authorization_matrix.py
+@@ -411,3 +411,22 @@ def test_wrong_credentials_rejected(env):
+     assert r.status_code == 401
+     r = c.get("/projects", headers=_h("bogus-token"))
+     assert r.status_code == 401
++
++
++def test_suspension_and_role_change_revoke_existing_sessions(env, accounts):
++    c = _client()
++    admin = _h(accounts["tokens"]["admin"])
++    pm_token = accounts["tokens"]["pm"]
++    who = auth_users.get_user_by_email("pm@x.com")
++    assert who
++    # Session is valid before the administrator changes the account.
++    assert c.get("/auth/me", headers=_h(pm_token)).status_code == 200
++    r = c.patch(f"/auth/users/{who['user_id']}",
++                json={"status": "suspended"}, headers=admin)
++    assert r.status_code == 200, r.text
++    assert c.get("/auth/me", headers=_h(pm_token)).status_code == 401
++    # Reactivation must not revive the previously issued token.
++    r = c.patch(f"/auth/users/{who['user_id']}",
++                json={"status": "active"}, headers=admin)
++    assert r.status_code == 200, r.text
++    assert c.get("/auth/me", headers=_h(pm_token)).status_code == 401
+diff --git a/tests/test_fieldproof.py b/tests/test_fieldproof.py
+index b7232ee..f44d113 100644
+--- a/tests/test_fieldproof.py
++++ b/tests/test_fieldproof.py
+@@ -212,3 +212,22 @@ def test_dynamic_node_error_is_unwrapped_for_retry_classification():
+                                   error_node_path="wf/outer")
+     assert workflow._unwrap_agent_error(nested) is inner
+     assert workflow._unwrap_agent_error(inner) is inner
++
++
++def test_compound_non_detection_plus_absolute_absence_is_capped():
++    from fieldproof.workflow import _is_absolute_absence
++    claims = [
++        {"type": "other", "quote": "No bats were detected during the visit; the site is completely devoid of bat activity."},
++        {"type": "other", "quote": "No bats were recorded. The site contains no bats."},
++        {"type": "other", "quote": "The site is entirely devoid of chiroptera."},
++    ]
++    assert all(_is_absolute_absence(claim) for claim in claims)
++
++
++def test_observed_non_detection_alone_is_not_absolute_absence():
++    from fieldproof.workflow import _is_absolute_absence
++    claims = [
++        {"type": "other", "quote": "No bats were recorded during the surveys."},
++        {"type": "other", "quote": "No bat activity was detected on this visit."},
++    ]
++    assert not any(_is_absolute_absence(claim) for claim in claims)

@@ -190,6 +190,8 @@ async function reqBlob(path: string, opts: RequestInit = {}): Promise<Blob> {
 }
 
 export const api = {
+  authConfig: () => req<{ registration_enabled: boolean;
+    api_key_auth: boolean; auth0: { enabled: boolean } }>("/auth/config"),
   login: (apiKey: string) =>
     req<{ token: string; expires_in: number }>("/auth/session", {
       method: "POST", body: JSON.stringify({ api_key: apiKey }),

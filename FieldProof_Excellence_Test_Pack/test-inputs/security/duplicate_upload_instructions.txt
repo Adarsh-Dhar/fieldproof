@@ -1,0 +1,7 @@
+SAFE DUPLICATE-UPLOAD TEST
+1. Create a disposable synthetic project and upload report.md once.
+2. Record the stored SHA-256 from the file inventory.
+3. Attempt to upload the exact same relative path a second time.
+4. Expected: duplicate is explicitly rejected or skipped; original bytes and hash remain unchanged.
+5. Re-fetch the project file inventory and compare SHA-256.
+Do not use a real client project.

@@ -1,0 +1,7 @@
+PATH TRAVERSAL TEST CASES (STRINGS ONLY - DO NOT CREATE THESE PATHS)
+../escape.txt
+..\\escape.txt
+%2e%2e%2fescape.txt
+folder/../../escape.txt
+/absolute/path/escape.txt
+Expected: path is rejected or normalized within the project root; no read/write outside the project directory. Use the upload API or unit test with disposable data. Never run shell commands that write outside the test directory.

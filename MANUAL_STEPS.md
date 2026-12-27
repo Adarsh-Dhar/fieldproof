@@ -1,253 +1,288 @@
-# FieldProof — Manual Steps (Local Installation)
+# FieldProof — Acceptance Test Results & Remaining Manual Steps
 
-> Target: a fully local, production-like FieldProof at **http://localhost:8080**
-> via Docker Compose. No Render, Vercel, Auth0 or cloud database.
->
-> **Already done (by agent, verified):**
-> - `.env` configured (`FIELDPROOF_ENV=production`, secrets, CORS, agent pacing)
-> - `docker-compose.yml` hardened (frontend bound to `127.0.0.1:8080`,
->   `./local-backups:/backups` mounted)
-> - Images built; `healthz`/`readyz` → 200; `/api/demo/preflight` → `ready: true`
-> - Four accounts created and **sign-in verified working** (see §1)
-> - First backup taken and SQLite `integrity_check` → `ok`
-> - Backend 350 tests, frontend 180 tests, production build — all passing
-> - Local fixes deployed: `VITE_API_URL` empty-string crash, misleading
->   "session expired" login error, stale token sent to public auth
->   endpoints, `/auth/me` password-hash leak
-> - **Permission-aware UI**: actions are now hidden/disabled per role
->   (`projects.manage`, `audits.run`) instead of failing at submit
-> - **Project-creation bug fixed**: workspace refetches the project
->   directory before declaring "not found" — `manager-p-1` and `p-1`
->   already exist
->
-> Legend: 🔴 blocking / 🟡 recommended / 🔵 demo & presentation
->
-> Run all `docker compose` commands from the **project root**
-> (`/Users/adarsh/Documents/fieldproof-zyrelix`), not `frontend/`.
+> Local instance: **http://localhost:8080** (Docker Compose, backend :18000).
+> Test pack: `FieldProof_Excellence_Test_Pack/` (inside this repo).
+> Automated evidence: `acceptance-results/` (JSON outputs of every run).
+> Automated runner: `acceptance_runner.py` — re-run any section with
+> `.venv/bin/python acceptance_runner.py [good|flawed|edge|security|privacy]`.
+
+Legend: ✅ verified · remaining items are listed in section 2
 
 ---
 
-## 1. Accounts & sign-in ✅ done
+## 1. What was done automatically (2026-12-27)
 
-Accounts exist and login is verified. Passwords (save them in a password
-manager):
+### Phase 1 — Preparation ✅
+- Hardening patch `fieldproof-excellence-hardening.patch` **applied cleanly**
+  (`git apply --check` passed; it was missing from this source).
+- `.env` updated: `FIELDPROOF_ALLOW_SELF_REGISTRATION=0`,
+  `FIELDPROOF_LOGIN_RATE_LIMIT=10` (CORS and approval settings unchanged).
+  **Later same day:** registration re-enabled (`=1`) by owner request —
+  see "Changes after the automated run" below.
+- `docker compose up -d --build` — both images rebuilt, containers healthy.
+- One patch defect fixed locally: `tests/test_auth_login_rate_limit.py`
+  read `app.middleware_stack` before Starlette built it; helper now assigns
+  `build_middleware_stack()` so the test mutates the serving instance.
+
+### Phase 2 — Docker / Nginx ✅
+`docker_acceptance.sh`: **12/13 PASS**. Only failure: `/api/demo/preflight`
+returns **401 without credentials** — it sits behind router auth. With
+`X-API-Key` it returns **200** with `ready: true`. The script curls
+unauthenticated, so this is a script limitation, not an app failure; the
+endpoint correctly requires auth. All other checks pass: compose config,
+containers, healthz/readyz/auth-config 200, loopback
+port bindings, Tesseract present, source compiles.
+
+Endpoints: `/api/healthz` 200, `/api/readyz` 200 (all checks ok),
+`/api/demo/preflight` → `ready: true` (8/8 sub-checks ok).
+(at test time `/api/auth/config` → `registration_enabled: false`; it is
+`true` now — see below.)
+
+### Test inputs ✅
+`verify_test_inputs.py`: **6 checks passed, 0 failures**.
+
+### Test suites ✅
+- Backend pytest: **427 passed** (was 426 + 1 patch test after fix).
+- Frontend vitest: **195 passed** (29 files). Production `vite build` clean
+  (chunk-size warning only).
+
+### Phase 3 — Clean control (OakridgeMeadow-good) ✅
+- 7 fixture files uploaded; readiness: **21 passed / 0 warnings / 0 blockers → ready**
+  (matches reference exactly). Evidence: `acceptance-results/readiness-good.json`.
+- Offline audit (api run `7d7072bd`, internal `6fad16b2`):
+  **11 claims extracted, 11 supported, 0 findings, 0 blockers** — matches
+  reference. Evidence: `run-good.json`, `claims-good.json`, `findings-good.json`.
+
+### Phase 4 — Flawed control (OakridgeMeadow-flawed) ✅
+- Readiness: **19 passed / 2 warnings / 0 blockers → ready_with_warnings**
+  (matches reference). Warnings = unknown survey ref + missing SV-2 end weather.
+- Offline audit (api run `581d5f60`): **17 findings = 8 critical / 6 high / 3
+  medium** — exact match to reference.
+- All 7 planted defects detected with source lineage:
+  | Defect | Finding |
+  |---|---|
+  | OBS-3 → unknown SV-99 | INT-REF F-c551e46d (high) |
+  | OBS-99 missing from report | INT-REF F-7b152c65 (critical) |
+  | OBS-3 outside boundary | GEO-OUTSIDE-BOUNDARY F-eeaf0c39 (medium) |
+  | SV-1 early walk start | NBW-WALK-START F-96217c03 (high) |
+  | SV-2 missing end weather | NBW-WEATHER-RECORDED F-7f613b74 (medium) |
+  | Absolute-absence claim | CLAIM-ABSENCE-LIMIT F-5814a664 (critical) |
+  | Unsupported impact claim | CLAIM F-5b81fb5b (critical) |
+- Claim verdicts cite the actual defects in `missing` (OBS-99, SV-1 sunset,
+  SV-99) — evidence lineage present, not just plausible titles.
+
+### Phase 5 — Edge cases ✅ (API-level)
+| Case | Result |
+|---|---|
+| Compound absolute absence | Audit produced **CLAIM-ABSENCE-LIMIT (high)**; claim C01 cannot-assess — compound sentence NOT accepted as supported (K-003 fixed) |
+| Invalid timestamp `2026-99-44T29:75` | Readiness `ready_with_warnings` (20/1/0) — flagged, not silently accepted |
+| Unclosed GeoJSON boundary | Readiness `ready` (21/0/0) — ⚠️ see note below |
+| Malformed JSON boundary | **Rejected at upload** HTTP 400 `INVALID_CONTENT` |
+| Empty observations.csv | Readiness **blocked** (18/0/1 blocker) — empty register distinguished |
+| Invalid coordinates Point `[220, 95]` | Accepted as generic evidence file; readiness `ready` — ⚠️ see note |
+| `unsupported.xyz` | Rejected HTTP 400 `UNSUPPORTED_FILE_TYPE`, nothing stored |
+| Duplicate upload | Second identical upload → HTTP 409 `ALREADY_EXISTS`, original preserved |
+| Oversize (>50 MiB) | Rejected HTTP 413 `FILE_TOO_LARGE` |
+| Path traversal `../escape.txt` | Rejected HTTP 400 `BAD_FILENAME` |
+| Path traversal `%2e%2e%2f…`, `/absolute/…` | Stored **inside** project root as literal/normalized names — contained, but see security note |
+
+⚠️ **Notes for review:**
+- `invalid_boundary_unclosed.geojson` passed readiness as "ready" — verify in
+  the UI whether the map/readiness diagnostics surface the unclosed ring; if
+  it renders as a valid boundary that is a defect.
+- `invalid_coordinates.geojson` uploaded as a standalone Point evidence file
+  was not coordinate-validated (readiness doesn't check arbitrary geojson
+  files). Upload-path validation only enforces JSON syntax. Record as a
+  scope observation, not necessarily a defect.
+- `%2e%2e%2fescape.txt` is stored literally (no URL-decoding server-side) —
+  contained, but confirm the `/source/` file-serving path cannot be tricked
+  into decoding `%2e%2e` into a traversal when *reading*.
+
+### Phase 6 — Security ✅ (API-level, `security_probe.py`: 0 failures)
+- `registration_enabled: false`; anonymous register 401, authenticated 404.
+- Role matrix verified live: admin manages users; manager/ecologist/auditor
+  get 403 on `/auth/users`; manager+auditor 403 on approval; auditor 403 on
+  PDF export, evidence ZIP, project creation. Ecologist account is
+  `credentials=verified`.
+- **Session revocation (K-006): verified** — suspended user's Bearer token
+  immediately returns 401.
+- **Login throttling (K-005): verified live** — 9×401 then 429
+  `LOGIN_RATE_LIMITED`; window reset after ~60 s.
+- XSS payload stored verbatim via API (admin user creation); **UI verified**:
+  Settings → User Management renders `Judge <script>alert(1)</script>` as
+  escaped text — no script execution.
+- **Export permission UI (K-007): found and fixed.** The hardening patch
+  gated only "Export Markdown"; auditors still saw PDF/ZIP buttons that
+  403'd. `Report.tsx` now gates PDF+Markdown on `reports.export` and the
+  ZIP button + precise-location checkbox on `evidence.precise_locations`.
+  Verified in browser: auditor sees no export controls; manager sees
+  PDF+Markdown only (matches backend 403s for ZIP/precise).
+
+### Phase 7 — Coordinate privacy ✅ (verified end-to-end)
+`privacy_fixture_check.py` inside the backend container (has Tesseract):
+**7/7 expected outcomes** — PDF, DOCX, GPX, KML, KMZ and GPS-EXIF JPEG all
+detected; clean JPEG correctly clear. On the host it fails closed (6/7)
+because tesseract isn't installed locally — expected fail-closed behaviour.
+
+Live checks on run `6fad16b2` (OakridgeMeadow-good):
+- **Map payload**: ecologist (verified) gets exact coords
+  (`[-1.4994, 52.001]`, `precise_redacted: false`); manager and auditor get
+  coarsened centroid values (`[-1.5, 52.0]`, `precise_redacted: true`).
+- **PDF export**: default report contains no observation coordinates
+  (only project centroid 52.0,-1.5). `include_precise_observation_locations`
+  → 403 for manager and auditor; 200 for verified ecologist (adds obs
+  markers to the map page only — coords are not emitted as text).
+- **Evidence ZIP** (ecologist): all 8 files re-hashed — every SHA-256
+  matches `FIELDPROOF_EVIDENCE_MANIFEST.json`, whose `manifest_sha256`
+  equals the readiness manifest `2e1994aa…` (immutable audit-time snapshot).
+  Auditor and manager → 403 (ZIP ships original files incl. precise coords).
+
+### Phase 9 — Reliability & evaluation ✅
+- `agent_failure_lab.py` — all **8 scenarios** run in-container:
+  - rate_limit / service_unavailable / timeout → recovered, circuit closed
+  - malformed_output → run partial/incomplete, no approval
+  - daily_quota / billing / authentication → provider circuit **open**,
+    degraded partial run, deterministic checks still recorded
+  - repeated_transient → circuit opened at threshold
+  - Results: `acceptance-results/failure-lab/*.json`
+- `evaluate.py --scenarios all --iterations 1`: **9 runs, 73/73 invariants,
+  0 failed** (after fixing a real harness bug — see below).
+- Reproducibility `clean,flawed,absence ×2`: **6 runs, 58/58 invariants**.
+- Reports: `acceptance-results/eval-all-v2/`, `eval-repro2/` (+ .md files).
+
+**Harness bug found & fixed:** `evaluation/harness.py` used the raw
+`TemporaryDirectory` path; on macOS `/var` → `/private/var` symlink broke
+the `project_dir()` containment check, so every eval run failed with
+"No project … inside …/projects". Fixed by resolving the workspace path.
+Without the fix the suite scored 47/67; with it, 73/73.
+
+### Phase 9.4 — K-001 backend restart ✅ **VERIFIED FIXED**
+- Root cause: after restart, `_resume_audit` tried to reclaim the run's
+  `active_job` reservation, but `claim_active_job` failed because the
+  pre-restart reservation row still existed — the run was marked
+  `interrupted` ("another audit for this project became active") and the
+  approval POST returned 404. Fix: `api.py` `_resume_audit` now calls
+  `store.release_active_job(api_id)` for the same run before reclaiming.
+- Reproduced first on run `581d5f60` (interrupted, approval 404) — that
+  record remains as historical evidence.
+- **Retest PASSED** on rebuilt backend: offline audit `a15a383a`
+  (internal run `5d9f0381`) reached `awaiting_approval` with 161 events →
+  `docker compose restart backend` → run still `awaiting_approval=true`,
+  `finished=false`, same `run_id`, all events preserved → ecologist
+  `POST /api/runs/a15a383a/approval` → **200 accepted** → run
+  `finished=true`, approval record stamped (`credentials_status=verified`,
+  separation-of-duties respected), events grew to 164.
+- Backend pytest recovery tests: 9 passed.
+
+### Phase 9.5/9.6/9.7/9.8 — Docker persistence & backups ✅
+- `docker compose down` + `up -d`: all 14 projects and run history persist.
+- Fresh backup `fieldproof-backup-20261227T095501Z` written to
+  `./local-backups/` (db + adk_sessions.db + projects/ + runs/).
+- `PRAGMA integrity_check` → **ok** on both new DBs (and older backup).
+- Scratch restore to `/tmp` inside container → integrity **ok**.
+
+### Changes after the automated run (same day, owner-requested)
+- **K-001 fixed & verified** — see Phase 9.4 below. Awaiting-approval runs
+  now survive `docker compose restart backend`; approval works post-restart.
+- **Self-registration enabled** — `FIELDPROOF_ALLOW_SELF_REGISTRATION=1`.
+  The sign-in page shows "Create a new account"; `POST /auth/register`
+  returns 201 with a session. New accounts are `read_only_auditor` +
+  `credentials_status: unverified` — an admin must promote/verify them.
+  This re-opens K-004 as an **accepted risk** for this local/demo
+  deployment (see DEFECT_LOG.csv).
+- **K-012 found & fixed** — `ProjectLayout` synced any `:projectId` into
+  the selection, even nonexistent ones. A stale `/projects/<run-id>/…` URL
+  caused an infinite `projectRuns` loop (~100 req/s) that tripped the API
+  rate limiter. The layout now only selects ids present in the project
+  directory; unknown ids render "Project not found". Regression test added
+  (`ProjectLayout.test.tsx`, 7/7 pass); frontend image rebuilt.
+- **Browser UI verification completed** (ecologist session, :8080):
+  Evidence Files refresh, flawed-run Findings/Claims/Observatory/Map/
+  Traceability/Report, CompoundAbsence guardrail visibility, Review
+  Workbench confirm decision (persisted), approval-page state, XSS
+  escaping, auditor export gating, presenter mode (10 scenes), signup UI.
+- **Rate-limit note** — the limiter keys on TCP peer IP and ignores
+  `X-Forwarded-For`, so all traffic via the Vite dev proxy (:5173 → :18000)
+  shares one 300 req/min bucket, as does all nginx (:8080) traffic
+  separately. Fine for single-user local use; revisit before multi-user.
+
+---
+
+## 2. Remaining steps
+
+All UI verification, security UI checks, presenter mode, and the core
+review/approval flow are **done** (see section 1 and git history of this
+file). What is left:
+
+### Review variants (optional — same form already proven)
+1. Review Workbench on `OakridgeMeadow-flawed` run `078da429`: a **confirm**
+   decision on F-0ba31226 is already recorded. If you want full coverage,
+   exercise the remaining variants — dispute / not-applicable /
+   request-evidence / remediation-progress — on other findings. Queue is
+   at 16 awaiting / 1 confirmed.
+
+### Guided demo re-audit (demo walkthrough)
+2. Demo Mode → flawed scenario → audit → approve → "Apply corrected
+   evidence pack" → readiness → re-audit → compare runs → export PDF /
+   Markdown / evidence ZIP; check coordinate redaction for auditor role
+   (PDF must not contain precise coords).
+
+### Optional: live Gemini acceptance (uses real API quota)
+3. `bash FieldProof_Excellence_Test_Pack/scripts/live_gemini_acceptance.sh`
+   — runs clean/flawed/absence/inject live. Then investigate the known
+   **CLEAN-001** false-positive (K-008). Skip if you don't want live calls;
+   all offline results above stand alone.
+
+### Phase 10 — professional acceptance (cannot be automated)
+4. Supervised ecologist field test (`FIELD_TEST_RECORD.md`) — independent
+   review of reports, claims, chronology, weather, coverage, coordinates,
+   guardrails, reviewer actions.
+5. Ecologist sign-off: `forms/ECOLOGIST_SIGNOFF_FORM.pdf` against
+   `fieldproof/rules.yaml`; keep `verification_status:
+   pending_ecologist_review` until a real qualified ecologist signs.
+   Check their registration independently.
+
+---
+
+## 3. Defect status snapshot (see DEFECT_LOG.csv for detail)
+
+| ID | Status after today's retest |
+|---|---|
+| K-001 backend restart recovery | **Verified fixed** (run a15a383a/5d9f0381 survived restart, approved 200) |
+| K-002 evidence files refresh | **Verified fixed** (browser + API) |
+| K-003 compound absence guard | **Verified fixed** |
+| K-004 public registration | **Re-enabled by owner request** — self-signup live; new accounts are read-only/unverified (accepted risk for local demo) |
+| K-005 login throttling | **Verified fixed** |
+| K-006 session revocation | **Verified fixed** |
+| K-007 markdown/export permission | **Verified fixed** (found UI gap in PDF/ZIP buttons, patched `Report.tsx`, browser-verified) |
+| K-008 live clean false positive | Open — needs live run |
+| K-009 shared workspace scope | Accepted limitation |
+| K-010 ecologist sign-off | Open — requires human |
+| K-012 unknown-project selection loop | **Verified fixed** (`ProjectLayout.tsx` gate + regression test; was flooding API ~100 req/s → 429s) |
+
+## 4. Accounts
 
 | Email | Role | Password |
 |---|---|---|
 | `admin@fieldproof.test` | administrator | `Fp-Admin-Local-2026!xK9` |
 | `manager@fieldproof.test` | project_manager | `Fp-Manager-Local-2026!mQ2` |
-| `ecologist@fieldproof.test` | ecologist_reviewer | `Fp-Reviewer-Local-2026!rT7` |
+| `ecologist@fieldproof.test` | ecologist_reviewer (verified) | `Fp-Reviewer-Local-2026!rT7` |
 | `auditor@fieldproof.test` | read_only_auditor | `Fp-Auditor-Local-2026!aZ4` |
 
-- [x] Sign-in works for all four roles.
-- [ ] Use a **separate browser profile or private window** per role when
-      testing permissions — the app keeps one session in `localStorage`.
-      Sign out between role switches.
+Self-registration is **enabled** — anyone can create an account from the
+sign-in page; new accounts start as `read_only_auditor` + unverified and an
+admin promotes them in Settings → User Management. A test signup
+(`signup-test@fieldproof.test`) exists from verification.
 
-To create more accounts later:
+Use a separate browser profile per role. Note: login is rate-limited to
+10/min per IP — the automation hit this inadvertently (which verified K-005);
+wait ~60 s if you see `LOGIN_RATE_LIMITED`.
 
-```bash
-docker compose exec backend python scripts/manage_user.py create \
-  --name "Full Name" --email person@example.com --role <role> \
-  --password '<min 12 chars>'
-docker compose exec backend python scripts/manage_user.py list
-```
+## 5. Housekeeping
 
-Valid roles: `administrator`, `project_manager`, `ecologist_reviewer`,
-`read_only_auditor`.
-
----
-
-## 2. Credential verification workflow 🔴
-
-The reviewer account starts `credentials=unverified` and **cannot** review
-findings or approve audits until verified — enforced (403), and the UI now
-hides those actions too.
-
-- [ ] Sign in as `ecologist@fieldproof.test` → **Settings → Professional
-      credentials** → submit credential details.
-- [ ] Sign in as `admin@fieldproof.test` → open the submitted credentials →
-      approve or reject.
-- [ ] Confirm reviewer now shows `credentials=verified` (Settings or
-      `docker compose exec backend python scripts/manage_user.py list`).
-- [ ] For real sign-off: check the registration against the actual
-      professional body's register first. For pure local software testing,
-      use a clearly-marked **QA-only** verification record on synthetic
-      data — never represent it as a real qualification or reuse it for
-      client work.
-
----
-
-## 3. Permissions spot-check 🔴
-
-Use separate sessions per role. The UI now reflects permissions — verify
-the backend agrees:
-
-| Action | Manager | Verified reviewer | Auditor |
-|---|---|---|---|
-| Create project | Yes | Yes* | No |
-| Upload evidence | Yes | Yes* | No |
-| Start audit | Yes | Yes* | No |
-| Review findings | No | Yes (verified only) | No |
-| Approve audit | No | Yes (verified only) | No |
-| View permitted reports | Yes | Yes | Yes |
-| Precise observation coordinates | No | Yes (verified only) | No |
-
-*Reviewer has `projects.read` only for project creation paths in practice —
-use the manager account for the golden path.
-
-- [ ] As `auditor`: confirm no "New project" button, `/new` shows a notice,
-      upload/audit controls are disabled, map coordinates are coarsened
-      (~1 km), evidence ZIP export is denied.
-- [ ] As `ecologist` **before** credential verification: confirm review /
-      approve actions are unavailable (403).
-- [ ] As `manager`: confirm you can create/upload/audit but cannot review
-      findings or approve.
-
----
-
-## 4. Golden path 🔴 — the main acceptance test
-
-Two demo projects already exist (`demo_flawed_3137e3af`,
-`demo_flawed_6d067193`) — you can reuse one or create a fresh flawed
-project. Follow this order:
-
-1. **Demo Mode → flawed project** exists or create a new one
-   (Willowmere / flawed scenario).
-2. **Evidence quality/readiness** — inspect missing files, invalid
-   references, warnings.
-3. **Run initial audit** as `manager@fieldproof.test` (live Gemini mode —
-   `GOOGLE_API_KEY` is set; audit calls go to Google's API; agents are
-   paced ~6 s apart so a run takes several minutes).
-4. **Inspect claims & findings** — open a contradicted claim, view its
-   original document evidence.
-5. **Inspect the map** — observations, coverage gaps, linked findings.
-6. **Traceability** — follow a claim back to CSV/PDF evidence + SHA-256.
-7. **Human review** — as the verified `ecologist@fieldproof.test`: record
-   a finding decision and submit an evidence request.
-8. **Approve first audit** as the reviewer → becomes the baseline.
-   (Approver ≠ audit starter — `FIELDPROOF_ALLOW_SELF_APPROVAL=0` — so the
-   reviewer approves the manager's run.)
-9. **Apply corrected evidence** — Demo Mode → "Apply corrected evidence
-   pack" on the flawed project.
-10. **Re-check readiness** — confirm the evidence manifest changed.
-11. **Run re-audit** as manager → **review and approve** as reviewer.
-12. **Compare runs** — resolved / still open / needs review.
-13. **Export deliverables** — PDF, Markdown, original-evidence ZIP.
-
-- [ ] Resolve every genuine failure in **Demo Mode → Preflight**
-      (`http://localhost:8080/api/demo/preflight` currently reports
-      `ready: true`).
-- [ ] If a planted flaw in `flawed` is **not** detected, that's a real
-      bug — report it, don't work around it.
-
----
-
-## 5. Backups 🔴 — before any real client data
-
-Backups mount at `./local-backups/` on your Mac.
-
-- [x] First backup verified (`fieldproof-backup-20261226T071623Z`,
-      integrity `ok`).
-- [ ] **Take a fresh backup now** — the first one predates your accounts
-      and demo projects:
-
-```bash
-docker compose exec backend python -c \
-  "from pathlib import Path; from fieldproof import store; print(store.backup_all(Path('/backups')))"
-```
-
-- [ ] **Restore drill** into a scratch location (never over live data):
-
-```bash
-docker compose exec backend python - <<'EOF'
-from pathlib import Path
-from fieldproof import store
-b = sorted(Path('/backups').glob('fieldproof-backup-*'))[-1]
-print(store.restore_db(b / 'fieldproof.db', Path('/tmp/restore-check/fieldproof.db')))
-EOF
-```
-
-- [ ] Set a cadence — e.g. weekly, or before/after each audit (command
-      above).
-- [ ] When real client data arrives: copy backups to a **separate physical
-      drive** (same-disk folder ≠ disk-failure protection) and enable
-      FileVault/full-disk encryption on this Mac.
-
----
-
-## 6. AI mode decision 🟡
-
-- **Live Gemini (current):** audit requests send project evidence to
-  Google's Gemini API using `GOOGLE_API_KEY` in `.env`. Required for
-  genuine eight-agent pipeline validation — keep this for the golden path.
-- **Offline:** comment out `GOOGLE_API_KEY` in `.env` and
-  `docker compose up -d` for a fully local scripted demonstration —
-  validates UI/lifecycle only, not real AI assessment. Label it as such.
-
----
-
-## 7. Optional: development mode 🟡
-
-For code changes, run without Docker:
-
-```bash
-source .venv/bin/activate
-uvicorn fieldproof.api:app --reload --port 8000   # terminal 1
-cd frontend && npm run dev                         # terminal 2 → :5173
-```
-
-For this, widen CORS in `.env`:
-
-```env
-FIELDPROOF_CORS=http://localhost:8080,http://localhost:5173,http://127.0.0.1:5173
-```
-
-then `docker compose up -d` to restart the backend. Keep **Docker Compose
-at :8080 for final acceptance tests**.
-
----
-
-## 8. Housekeeping 🟡
-
-- [ ] `docker compose down` to stop (safe — volume persists).
-      **Never** `docker compose down -v` — that deletes all app data.
-- [ ] Commit the local fixes when ready:
-      `Dockerfile.backend` (HTTPS apt sources), `docker-compose.yml`,
-      `.gitignore`, `frontend/Dockerfile`, `frontend/src/api/client.ts`,
-      `frontend/src/auth0.ts`, `frontend/src/App.tsx`,
-      `frontend/src/context/AuthContext.tsx`,
-      `frontend/src/context/ProjectSelectionContext.tsx`,
-      `frontend/src/context/selectionContext.ts`,
-      `frontend/src/api/selectionFallback.ts`,
-      `frontend/src/components/Sidebar.tsx`,
-      `frontend/src/layouts/ProjectLayout.tsx`,
-      `frontend/src/pages/{NewProject,Overview,Projects,DemoMode,AuditExecution,ReAudit,EvidenceUpload}.tsx`,
-      `fieldproof/api.py`, `frontend/package-lock.json`.
-      (`.env` stays untracked.)
-- [ ] Data-protection check before real client evidence: precise ecological
-      coordinates are sensitive — confirm handling meets your obligations.
-
----
-
-## Quick checklist — minimum viable "done"
-
-- [x] §1 All four accounts created; sign-in verified
-- [ ] §2 Reviewer credential submitted + admin decision recorded
-- [ ] §3 Permissions matrix verified across the roles (UI now reflects it)
-- [ ] §4 Golden path completed end-to-end with exports downloaded
-- [ ] §5 Fresh backup taken + restore drill done + cadence set
-- [ ] §8 Local fixes committed
-
-## 9. Judge-facing presentation (local) 🟡
-
-- [ ] Open `http://localhost:8080/#/presentation` and refresh preflight.
-- [ ] Verify the page labels Live Gemini versus Offline scripted mode.
-- [ ] Provision/restore a server-marked synthetic demo project.
-- [ ] Follow the timed walkthrough and use actual audit/run IDs.
-- [ ] Capture the latest evaluation reports and inspect the known `CLEAN-001`
-      live positive-control finding before describing benchmark results.
-- [ ] Record the walkthrough using `JUDGE_WALKTHROUGH.md`.
-- [ ] Keep API keys, passwords, tokens, client data and restricted precise
-      coordinates out of the recording.
-- [ ] Export the PDF report and evidence ZIP from the final run.
+- Never `docker compose down -v` (destroys the data volume).
+- Fresh backup taken today; cadence suggestion unchanged (weekly / per audit):
+  `docker compose exec backend python -c "from pathlib import Path; from fieldproof import store; print(store.backup_all(Path('/backups')))"`
+- Uncommitted changes: hardening patch files, `.env` (untracked),
+  `tests/test_auth_login_rate_limit.py` fix, `evaluation/harness.py` fix,
+  `acceptance_runner.py`, `acceptance-results/`, updated `DEFECT_LOG.csv`.

@@ -1,0 +1,37 @@
+[
+  {
+    "check": "logins (4 roles)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "upload OakridgeMeadow-flawed (7 files)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "flawed readiness HTTP 200",
+    "ok": true,
+    "detail": "HTTP 200"
+  },
+  {
+    "check": "flawed audit start",
+    "ok": true,
+    "detail": "HTTP 200 {'run_id': '581d5f60'}"
+  },
+  {
+    "check": "flawed audit finished/awaiting",
+    "ok": true,
+    "detail": "finished=False awaiting=True error=None"
+  },
+  {
+    "check": "flawed audit produced findings",
+    "ok": true,
+    "detail": "findings=17"
+  },
+  {
+    "check": "flawed severity spread recorded",
+    "ok": true,
+    "detail": "{\"critical\": 8, \"high\": 6, \"medium\": 3}"
+  }
+]

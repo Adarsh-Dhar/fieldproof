@@ -56,9 +56,15 @@ export default function EvidenceUpload() {
     api.projectFiles(project).then(setFiles)
       .catch((e) => setErr(`Could not load project files: ${e.message}`));
   };
-  useEffect(() => { setFiles([]); setErr(""); setPlan(null); setFailed([]);
+  useEffect(() => {
+    setFiles([]); setErr(""); setPlan(null); setFailed([]);
     setProgress(null); setDone(false); setSelected(new Set());
-    setDelMsg(""); }, [project]); // eslint-disable-line
+    setDelMsg("");
+    if (project) {
+      api.projectFiles(project).then(setFiles).catch((e) =>
+        setErr(`Could not load project files: ${e.message}`));
+    }
+  }, [project]);
 
   // File listing is visible to evidence.read holders; upload and delete
   // controls require projects.manage (enforced by the backend too).

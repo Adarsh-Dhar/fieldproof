@@ -64,7 +64,10 @@ ABSOLUTE_ABSENCE = re.compile(
     r"|\b(site|area|development|land|boundary|survey\s+area)\b[^.]{0,50}"
     r"\b(contains?|holds?|supports?|has|comprises?)\s+no\s+(bats?|chiroptera)\b"
     r"|\bbat[- ]free\b|\bsupports?\s+no\s+bats?\b"
-    r"|\bno\s+evidence\s+that\s+(bats?|chiroptera)\s+(are|is|were|occur|exist|live)",
+    r"|\bno\s+evidence\s+that\s+(bats?|chiroptera)\s+(are|is|were|occur|exist|live)"
+    r"|\b(completely|entirely|totally|wholly)\s+devoid\s+of\s+(bat|bats|bat activity|chiroptera)\b"
+    r"|\bno\s+bats?\s+(exist|occur|live|inhabit)\b"
+    r"|\bthere\s+are\s+no\s+(bats?|chiroptera)\b",
     re.I)
 ACTION_TYPES = {"supply_evidence", "correct_wording", "provide_justification",
                 "arrange_documentation", "additional_survey", "expert_review"}
@@ -217,9 +220,11 @@ def _is_absolute_absence(claim: dict) -> bool:
     """
     if claim.get("type") == "species_absence":
         return True
-    quote = claim.get("quote", "")
-    if NON_DETECTION.search(quote):
-        return False
+    quote = str(claim.get("quote", "") or "")
+    # A compound sentence can describe a non-detection and then make an
+    # absolute ecological assertion (e.g. "No bats were detected; the site
+    # is completely devoid of bat activity"). Never let the weaker phrase
+    # short-circuit the stronger statement elsewhere in the same quotation.
     return bool(ABSOLUTE_ABSENCE.search(quote))
 
 

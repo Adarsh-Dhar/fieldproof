@@ -1,0 +1,15 @@
+{
+  "name": "OakridgeMeadow-good",
+  "lat": 52.0,
+  "lon": -1.5,
+  "jurisdiction": "England",
+  "survey_type": "NBW",
+  "timezone": "Europe/London",
+  "as_of": "2026-12-21",
+  "required_seasons": [
+    "spring",
+    "summer",
+    "autumn"
+  ],
+  "data_classification": "synthetic"
+}

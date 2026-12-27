@@ -1,0 +1,142 @@
+{
+  "api_run_id": "581d5f60",
+  "project": "OakridgeMeadow-flawed",
+  "finished": false,
+  "error": null,
+  "awaiting_approval": true,
+  "approval_message": "8 critical finding(s), 0 disputed claim(s), 0 claim(s) awaiting human review remain open. Draft report: /data/runs/078da429/audit_report.md\n\nReply with JSON: {\"decision\": \"approve\" or \"reject\", \"reviewer\": \"name\", \"comment\": \"...\", \"acknowledge\": true} \u2014 acknowledging this is an evidence review, not a scientific certification.",
+  "offline": true,
+  "run_id": "078da429",
+  "status": {
+    "adversarial_review": "ran",
+    "claim_audit": "ran",
+    "coverage_check": "ran",
+    "coverage_explanation": "ran",
+    "ingestion": "ran",
+    "intake": "ran",
+    "integrity_check": "ran",
+    "integrity_explanation": "ran",
+    "methodology_check": "ran",
+    "methodology_explanation": "not_applicable",
+    "remediation": "ran",
+    "timing_check": "ran",
+    "timing_explanation": "ran"
+  },
+  "intake": "ran",
+  "claims": 11,
+  "findings": 17,
+  "verdicts": {
+    "C01": "not_supported",
+    "C02": "partly_supported",
+    "C03": "partly_supported",
+    "C04": "not_supported",
+    "C05": "partly_supported",
+    "C06": "not_supported",
+    "C07": "partly_supported",
+    "C08": "not_supported",
+    "C09": "not_supported",
+    "C10": "not_supported",
+    "C11": "not_supported"
+  },
+  "approval": {
+    "decision": "pending"
+  },
+  "agent_errors": {},
+  "reliability": {
+    "execution_status": "in_progress",
+    "degraded": false,
+    "degradation_reasons": [],
+    "agent_failure_count": 0,
+    "agent_skipped_count": 1,
+    "tool_failure_count": 0,
+    "stage_failure_count": 0,
+    "workflow_failure_count": 0,
+    "incomplete_stage_count": 0,
+    "incomplete_stages": {},
+    "provider_circuit": {
+      "state": "closed",
+      "failure_threshold": 3,
+      "consecutive_transient_failures": 0,
+      "total_failures": 0,
+      "total_successes": 27,
+      "opened_at": null,
+      "category": null,
+      "reason_code": null,
+      "recovery_policy": "closed"
+    },
+    "human_decision_required": true,
+    "note": "No terminal degradation is recorded so far; workflow is still in progress.",
+    "agent_attempts": 27,
+    "agent_retry_count": 0,
+    "agent_failed_attempts": 0,
+    "error_categories": {}
+  },
+  "provider_circuit": {
+    "state": "closed",
+    "failure_threshold": 3,
+    "consecutive_transient_failures": 0,
+    "total_failures": 0,
+    "total_successes": 27,
+    "opened_at": null,
+    "category": null,
+    "reason_code": null,
+    "recovery_policy": "closed"
+  },
+  "runtime": {
+    "backend": {
+      "version": "2.2.0",
+      "build_sha": "unknown",
+      "build_time": ""
+    },
+    "mode": "offline",
+    "started_at": "2026-12-27T09:57:42.802029+00:00",
+    "execution_status": "in_progress"
+  },
+  "evidence_manifest": {
+    "algorithm": "sha256",
+    "files": {
+      "boundary.geojson": {
+        "sha256": "c435e4bbbb81458cd010a3fdf78ca9f5e52d517ad8c1d4921d446c5a04c9dae6",
+        "bytes": 212,
+        "type": ".geojson"
+      },
+      "habitats.geojson": {
+        "sha256": "6c48219aac6f6fb0ee4cd5ccf2ae7e6d33e9c46525d130098081d7fdef9d225b",
+        "bytes": 915,
+        "type": ".geojson"
+      },
+      "observations.csv": {
+        "sha256": "e330123d08aa84ed2127201eb01c9be2ed9546da3a86a99027b5a8c2314707f7",
+        "bytes": 263,
+        "type": ".csv"
+      },
+      "planned_route.geojson": {
+        "sha256": "bce4539fe18c94997fb84f45d992c8cfbf531adc693bbe3a1af220aecda60eae",
+        "bytes": 553,
+        "type": ".geojson"
+      },
+      "project.json": {
+        "sha256": "a38471d45e111a853c52abe1c4dc85fefd2bf9e774d464b0cad5cdb6eefbe11c",
+        "bytes": 284,
+        "type": ".json"
+      },
+      "report.md": {
+        "sha256": "4ad41b22b8f8b3a0fa3dabca0974a23c0194d77d77a887dee69f27073b01f33c",
+        "bytes": 1573,
+        "type": ".md"
+      },
+      "survey_tracks.geojson": {
+        "sha256": "bce4539fe18c94997fb84f45d992c8cfbf531adc693bbe3a1af220aecda60eae",
+        "bytes": 553,
+        "type": ".geojson"
+      },
+      "surveys.csv": {
+        "sha256": "5520868e28124102e0de68b459f1ccd1608bac102632bc382bf2e891f5839e57",
+        "bytes": 1366,
+        "type": ".csv"
+      }
+    },
+    "manifest_sha256": "4b24383f051031ff1adf59f125e9f1b49b483c58cb5cc72504d69867435bd949",
+    "recorded_at": "2026-12-27T09:57:42.880957+00:00"
+  }
+}

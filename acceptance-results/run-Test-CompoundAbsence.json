@@ -1,0 +1,132 @@
+{
+  "api_run_id": "9d410bc7",
+  "project": "Test-CompoundAbsence",
+  "finished": false,
+  "error": null,
+  "awaiting_approval": true,
+  "approval_message": "Draft report: /data/runs/5c867dd4/audit_report.md\n\nReply with JSON: {\"decision\": \"approve\" or \"reject\", \"reviewer\": \"name\", \"comment\": \"...\", \"acknowledge\": true} \u2014 acknowledging this is an evidence review, not a scientific certification.",
+  "offline": true,
+  "run_id": "5c867dd4",
+  "status": {
+    "adversarial_review": "ran",
+    "claim_audit": "ran",
+    "coverage_check": "ran",
+    "coverage_explanation": "not_applicable",
+    "ingestion": "ran",
+    "intake": "ran",
+    "integrity_check": "ran",
+    "integrity_explanation": "not_applicable",
+    "methodology_check": "ran",
+    "methodology_explanation": "ran",
+    "remediation": "ran",
+    "timing_check": "ran",
+    "timing_explanation": "not_applicable"
+  },
+  "intake": "ran",
+  "claims": 1,
+  "findings": 8,
+  "verdicts": {
+    "C01": "cannot_assess"
+  },
+  "approval": {
+    "decision": "pending"
+  },
+  "agent_errors": {},
+  "reliability": {
+    "execution_status": "in_progress",
+    "degraded": false,
+    "degradation_reasons": [],
+    "agent_failure_count": 0,
+    "agent_skipped_count": 3,
+    "tool_failure_count": 0,
+    "stage_failure_count": 0,
+    "workflow_failure_count": 0,
+    "incomplete_stage_count": 0,
+    "incomplete_stages": {},
+    "provider_circuit": {
+      "state": "closed",
+      "failure_threshold": 3,
+      "consecutive_transient_failures": 0,
+      "total_failures": 0,
+      "total_successes": 5,
+      "opened_at": null,
+      "category": null,
+      "reason_code": null,
+      "recovery_policy": "closed"
+    },
+    "human_decision_required": true,
+    "note": "No terminal degradation is recorded so far; workflow is still in progress.",
+    "agent_attempts": 5,
+    "agent_retry_count": 0,
+    "agent_failed_attempts": 0,
+    "error_categories": {}
+  },
+  "provider_circuit": {
+    "state": "closed",
+    "failure_threshold": 3,
+    "consecutive_transient_failures": 0,
+    "total_failures": 0,
+    "total_successes": 5,
+    "opened_at": null,
+    "category": null,
+    "reason_code": null,
+    "recovery_policy": "closed"
+  },
+  "runtime": {
+    "backend": {
+      "version": "2.2.0",
+      "build_sha": "unknown",
+      "build_time": ""
+    },
+    "mode": "offline",
+    "started_at": "2026-12-27T09:55:21.224768+00:00",
+    "execution_status": "in_progress"
+  },
+  "evidence_manifest": {
+    "algorithm": "sha256",
+    "files": {
+      "boundary.geojson": {
+        "sha256": "c435e4bbbb81458cd010a3fdf78ca9f5e52d517ad8c1d4921d446c5a04c9dae6",
+        "bytes": 212,
+        "type": ".geojson"
+      },
+      "habitats.geojson": {
+        "sha256": "6c48219aac6f6fb0ee4cd5ccf2ae7e6d33e9c46525d130098081d7fdef9d225b",
+        "bytes": 915,
+        "type": ".geojson"
+      },
+      "observations.csv": {
+        "sha256": "3627f00ff9ad190dc8756fb8795a8a3d445e75923519127a1df51ef1137fc18a",
+        "bytes": 262,
+        "type": ".csv"
+      },
+      "planned_route.geojson": {
+        "sha256": "bce4539fe18c94997fb84f45d992c8cfbf531adc693bbe3a1af220aecda60eae",
+        "bytes": 553,
+        "type": ".geojson"
+      },
+      "project.json": {
+        "sha256": "99fffeff281f0e7d3d95716b096aa7e1a639593acec31049b95d9819f348dbe0",
+        "bytes": 283,
+        "type": ".json"
+      },
+      "report.md": {
+        "sha256": "814ef2a4d3e4d55d2ce6a480e7ff30ff089f02de803a9f4adca9b90f788fdb1c",
+        "bytes": 295,
+        "type": ".md"
+      },
+      "survey_tracks.geojson": {
+        "sha256": "bce4539fe18c94997fb84f45d992c8cfbf531adc693bbe3a1af220aecda60eae",
+        "bytes": 553,
+        "type": ".geojson"
+      },
+      "surveys.csv": {
+        "sha256": "00878d1eb2b0e9cbfb013ba71034b2f2044fedc20a69466a1548bd86dfe63564",
+        "bytes": 1370,
+        "type": ".csv"
+      }
+    },
+    "manifest_sha256": "6470752593a8c3b8c59ac5e8d70a9fd87a950bc5084355460df70b4f1c53fb9a",
+    "recorded_at": "2026-12-27T09:55:21.354853+00:00"
+  }
+}

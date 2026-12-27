@@ -95,10 +95,11 @@ app = FastAPI(title="FieldProof", version="2.2", lifespan=_lifespan,
 class RateLimitMiddleware:
     """Per-IP sliding-window rate limit (pure ASGI, no extra dependencies)."""
 
-    def __init__(self, app, general=None, upload=None, window=60.0):
+    def __init__(self, app, general=None, upload=None, login=None, window=60.0):
         self.app = app
         self.general = general or config.RATE_LIMIT_PER_MIN
         self.upload = upload or config.UPLOAD_RATE_LIMIT_PER_MIN
+        self.login = login or config.LOGIN_RATE_LIMIT_PER_MIN
         self.window = window
         self._hits: dict[str, deque] = {}
         self._lock = threading.Lock()
@@ -110,19 +111,25 @@ class RateLimitMiddleware:
         method = scope.get("method", "GET")
         path = scope.get("path", "")
         is_upload = method == "POST" and path.endswith("/files")
-        limit = self.upload if is_upload else self.general
+        is_login = method == "POST" and path == "/auth/login"
+        limit = (self.login if is_login else
+                 self.upload if is_upload else self.general)
         client = (scope.get("client") or ("unknown", 0))[0]
+        bucket = f"{client}:auth-login" if is_login else client
         now = time.monotonic()
         with self._lock:
-            hits = self._hits.setdefault(client, deque())
+            hits = self._hits.setdefault(bucket, deque())
             while hits and now - hits[0] > self.window:
                 hits.popleft()
             if len(hits) >= limit:
                 resp = JSONResponse(
-                    {"detail": {"code": "UPLOAD_RATE_LIMITED" if is_upload
-                                else "RATE_LIMITED",
+                    {"detail": {"code": ("UPLOAD_RATE_LIMITED" if is_upload
+                                           else "LOGIN_RATE_LIMITED" if is_login
+                                           else "RATE_LIMITED"),
                                 "message": ("Too many files are being uploaded."
                                             if is_upload else
+                                            "Too many sign-in attempts. Try again later."
+                                            if is_login else
                                             "Rate limit exceeded."),
                                 "retry_after_seconds": int(self.window)}},
                     status_code=429,
@@ -139,14 +146,17 @@ app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS,
                    allow_methods=["*"], allow_headers=["*"])
 
 # Paths reachable without credentials even when auth is enabled.
-AUTH_PUBLIC_PATHS = {"/auth/session", "/auth/login", "/auth/register",
+AUTH_PUBLIC_PATHS = {"/auth/session", "/auth/login",
                      "/auth/config", "/healthz", "/readyz"}
 
 
 def _auth(request: Request,
           x_api_key: str | None = Header(default=None),
           authorization: str | None = Header(default=None)):
-    if request.url.path in AUTH_PUBLIC_PATHS:
+    public_paths = AUTH_PUBLIC_PATHS
+    if config.ALLOW_SELF_REGISTRATION:
+        public_paths = AUTH_PUBLIC_PATHS | {"/auth/register"}
+    if request.url.path in public_paths:
         return
     request.state.identity = authn.resolve_identity(
         request, x_api_key=x_api_key, authorization=authorization,
@@ -242,6 +252,7 @@ def auth_config():
     """
     return {
         "api_key_auth": bool(API_KEY),
+        "registration_enabled": bool(config.ALLOW_SELF_REGISTRATION),
         "auth0": {
             "enabled": config.AUTH0_ENABLED,
             "domain": config.AUTH0_DOMAIN,
@@ -278,13 +289,9 @@ class UserRegisterIn(BaseModel):
 
 @app.post("/auth/register", status_code=201)
 def user_register(body: UserRegisterIn):
-    """Self-service sign-up.
-
-    Open registration always creates a `read_only_auditor` account with
-    unverified credentials — privileged roles can only be granted by an
-    administrator afterwards. Disable in hardened deployments by removing
-    "/auth/register" from AUTH_PUBLIC_PATHS.
-    """
+    """Opt-in self-service sign-up; new accounts are read-only and unverified."""
+    if not config.ALLOW_SELF_REGISTRATION:
+        raise HTTPException(404, "self-service registration is disabled")
     try:
         user = auth_users.create_user(
             full_name=body.full_name, email=body.email,
@@ -383,9 +390,18 @@ def create_auth_user(request: Request, body: UserCreateIn):
 def update_auth_user(request: Request, user_id: str, body: UserUpdateIn):
     _admin_identity(request)
     try:
-        return auth_users.update_user(
+        before = auth_users.get_user(user_id)
+        updated = auth_users.update_user(
             user_id, full_name=body.full_name, role=body.role,
             status=body.status)
+        # Revoke existing sessions on role changes and suspension/disable so
+        # stale browser tokens cannot retain old permissions or revive later.
+        role_changed = bool(before and body.role and
+                            before.get("role") != body.role)
+        deactivated = bool(body.status and body.status != "active")
+        if role_changed or deactivated:
+            auth_sessions.revoke_user_sessions(user_id)
+        return updated
     except KeyError:
         raise HTTPException(404, "user not found")
     except ValueError as e:
@@ -1359,15 +1375,21 @@ def _resume_audit(api_id: str, rec: dict) -> None:
             "interrupt_id": rec.get("interrupt_id"),
             "run_id": rec.get("run_id"),
             "message": rec.get("approval_message")}
+    project = rec.get("project")
     if not all(info.get(k) for k in ("session_id", "interrupt_id", "run_id")):
-        _persist(api_id, "interrupted",
+        _persist(api_id, "interrupted", project=project,
+                 run_id=rec.get("run_id"),
                  error="paused audit lacks session data; start a new audit")
         return
-    project = rec.get("project")
+    # The pre-restart reservation for THIS job may still be held in
+    # active_job — release it so the resume can reclaim the project's
+    # single active slot. A reservation belonging to a different api_id
+    # still makes claim_active_job fail below.
+    store.release_active_job(api_id)
     # Re-reserve the project's active slot so a resumed audit cannot race a
     # newly started one.
     if not store.claim_active_job(project, api_id):
-        _persist(api_id, "interrupted",
+        _persist(api_id, "interrupted", project=project,
                  run_id=rec.get("run_id"),
                  error="another audit for this project became active; "
                        "start a new audit")
@@ -1432,7 +1454,7 @@ def _recover_jobs() -> None:
                 continue
             except Exception:
                 pass
-        _persist(api_id, "interrupted",
+        _persist(api_id, "interrupted", project=rec.get("project"),
                  run_id=rec.get("run_id"),
                  error="server restarted while the audit was running; "
                        "start a new audit or re-audit the project")

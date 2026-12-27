@@ -32,6 +32,14 @@ TOKEN_SECRET = os.getenv("FIELDPROOF_TOKEN_SECRET", "")
 TOKEN_TTL_SECONDS = int(os.getenv("FIELDPROOF_TOKEN_TTL_HOURS", "12")) * 3600
 RATE_LIMIT_PER_MIN = int(os.getenv("FIELDPROOF_RATE_LIMIT", "300"))
 UPLOAD_RATE_LIMIT_PER_MIN = int(os.getenv("FIELDPROOF_UPLOAD_RATE_LIMIT", "120"))
+# Authentication endpoints get a stricter per-IP budget than ordinary API
+# traffic. This is a local/single-worker abuse-control layer, not a substitute
+# for an upstream WAF or account-based risk engine.
+LOGIN_RATE_LIMIT_PER_MIN = int(os.getenv("FIELDPROOF_LOGIN_RATE_LIMIT", "10"))
+# Self-service registration is opt-in. Local test accounts should be created
+# by an administrator/CLI; public signup must not be silently available.
+ALLOW_SELF_REGISTRATION = os.getenv(
+    "FIELDPROOF_ALLOW_SELF_REGISTRATION", "0").strip().lower() in ("1", "true", "yes")
 # Separation of duties: when "1", a user may approve an audit they
 # themselves started — every such approval is flagged as a recorded
 # exception in the approval record. Default "0" blocks self-approval.

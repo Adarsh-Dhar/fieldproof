@@ -734,7 +734,10 @@ def run_suite(
     fixture_digests: dict[str, dict] = {}
 
     with tempfile.TemporaryDirectory(prefix="fieldproof-evaluation-") as tmp:
-        workspace = Path(tmp)
+        # Resolve symlinks (e.g. macOS /var -> /private/var): project_dir()
+        # resolves candidate paths, so an unresolved base would fail the
+        # "inside PROJECTS" containment check on every run.
+        workspace = Path(tmp).resolve()
         fixture_root = workspace / "fixtures"
         project_root = workspace / "projects"
         run_root = workspace / "runs"

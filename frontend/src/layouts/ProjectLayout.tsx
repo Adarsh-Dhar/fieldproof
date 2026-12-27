@@ -37,8 +37,14 @@ export default function ProjectLayout() {
   }, [projectsLoaded, projects, projectId, refreshProjects]);
 
   useEffect(() => {
-    if (projectId && project !== projectId) setProject(projectId);
-  }, [projectId, project, setProject]);
+    // Only sync ids that exist in the project directory. An unknown
+    // :projectId (stale link, deleted project, run id in the project
+    // slot) must not enter the selection — fetchRuns() would 404 and
+    // clear it, this effect would restore it, and the pair would loop
+    // projectRuns requests as fast as the API answers.
+    if (projectId && projectsLoaded && projects.includes(projectId) &&
+        project !== projectId) setProject(projectId);
+  }, [projectId, project, setProject, projectsLoaded, projects]);
 
   // Deep links carry ?run=<api_run_id|run_id> — validate it against the
   // newly loaded project's runs, canonicalise to api_run_id, and strip
