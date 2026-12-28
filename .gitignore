@@ -30,3 +30,4 @@ frontend/tsconfig.tsbuildinfo
 
 # Reproducible evaluation artefacts (keep source invariants tracked)
 evaluation/results/
+.DS_Store
