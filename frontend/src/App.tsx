@@ -35,6 +35,7 @@ import ReAudit from "./pages/ReAudit";
 import Compare from "./pages/Compare";
 import Approval from "./pages/Approval";
 import Report from "./pages/Report";
+import Biodiversity from "./pages/Biodiversity";
 
 /** Gate the UI behind the backend session token when auth is enabled.
  *  With no FIELDPROOF_API_KEY on the server every call succeeds and this
@@ -265,6 +266,7 @@ export default function App() {
               <Route path="/projects" element={<Projects />} />
               <Route path="/work" element={<MyWork />} />
               <Route path="/reports" element={<GlobalReports />} />
+              <Route path="/biodiversity" element={<Biodiversity />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/new" element={<NewProject />} />
               <Route path="/demo" element={<DemoMode />} />

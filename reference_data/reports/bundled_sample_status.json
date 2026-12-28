@@ -1,0 +1,10 @@
+{
+  "status": "sample_pack_created",
+  "generated_at": "2026-12-28",
+  "included_real_preview_rows": 4,
+  "source_id": "national_woodland_bat_survey_2021_2024",
+  "full_raw_dataset_downloaded": false,
+  "reason": "Binary bulk downloads are not available to this runtime; the exact official download URLs and local downloader are included.",
+  "sample_is_complete_dataset": false,
+  "note": "The bat rows are official CSV preview rows and represent activity-index metrics on a delocalised grid, not individual animals."
+}

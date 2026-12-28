@@ -59,6 +59,8 @@ from starlette.background import BackgroundTask
 from starlette.responses import JSONResponse
 
 from . import cli, config, geo_privacy, observability, reliability, store
+from .biodiversity import service as biodiversity
+from .biodiversity import schemas as biodiversity_schemas
 from .auth import authentication as authn
 from .auth import credentials as auth_credentials
 from .auth import sessions as auth_sessions
@@ -2722,3 +2724,176 @@ def fulfill_evidence_request(run_id: str, request_id: str,
                  "evidence_ids": list(body.evidence_ids),
                  "actor_id": actor["actor_id"]})
     return {"request": req}
+
+
+# ------------------------------------------------- biodiversity reference --
+# External reference data (NBN Atlas, GBIF, Natural England, ...). These
+# endpoints expose lookup context only — records are never project survey
+# evidence and never feed deterministic NBW checks.
+
+def _bio_unavailable() -> HTTPException:
+    return HTTPException(503, "biodiversity reference database unavailable")
+
+
+@app.get("/biodiversity/status")
+def biodiversity_status(request: Request = None):
+    _require(request, "biodiversity.read")
+    return biodiversity.status()
+
+
+@app.get("/biodiversity/datasets")
+def biodiversity_datasets(request: Request = None):
+    _require(request, "biodiversity.read")
+    try:
+        return {"datasets": biodiversity.datasets()}
+    except FileNotFoundError:
+        raise _bio_unavailable()
+
+
+@app.get("/biodiversity/records")
+def biodiversity_records(request: Request = None,
+                        scientific_name: str = "",
+                        taxon_group: str = "",
+                        source_id: str = "",
+                        lat: float | None = None,
+                        lon: float | None = None,
+                        radius_km: float = 5.0,
+                        date_from: str = "",
+                        date_to: str = "",
+                        occurrence_status: str = "",
+                        include_preview: bool = True,
+                        limit: int = 50,
+                        offset: int = 0):
+    _require(request, "biodiversity.query")
+    if (lat is None) != (lon is None):
+        raise HTTPException(422, "lat and lon must be provided together")
+    if lat is not None and not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise HTTPException(422, "coordinates out of range")
+    q = biodiversity_schemas.RecordQuery(
+        scientific_name=scientific_name, taxon_group=taxon_group,
+        source_id=source_id, lat=lat, lon=lon, radius_km=radius_km,
+        date_from=date_from, date_to=date_to,
+        occurrence_status=occurrence_status,
+        include_preview=include_preview,
+        limit=min(max(limit, 1), 500), offset=max(offset, 0))
+    try:
+        return biodiversity.query(q.model_dump())
+    except FileNotFoundError:
+        raise _bio_unavailable()
+
+
+@app.get("/biodiversity/records/{record_id}")
+def biodiversity_record(record_id: str, request: Request = None):
+    _require(request, "biodiversity.read")
+    rec = biodiversity.get(record_id)
+    if rec is None:
+        raise HTTPException(404, "reference record not found")
+    rec["raw_properties"] = biodiversity.raw_properties(record_id) or {}
+    return rec
+
+
+@app.post("/biodiversity/nbn/search")
+def biodiversity_nbn_search(body: biodiversity_schemas.NbnSearchIn,
+                            request: Request = None):
+    """Live NBN Atlas lookup — external context only, never persisted."""
+    _require(request, "biodiversity.query")
+    try:
+        return biodiversity.nbn_search(body.model_dump())
+    except PermissionError as exc:
+        raise HTTPException(403, str(exc))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    except Exception as exc:
+        raise HTTPException(502, f"NBN Atlas lookup failed: {exc}")
+
+
+@app.post("/biodiversity/links", status_code=201)
+def biodiversity_link_create(body: biodiversity_schemas.LinkIn,
+                             request: Request = None):
+    _require(request, "biodiversity.link")
+    actor = _identity(request)
+    if body.project:
+        _project_dir_or_404(body.project)
+    if body.run_id:
+        _resolve(body.run_id)  # 404 on unknown run
+    try:
+        return biodiversity.create_link(
+            body.model_dump(),
+            created_by=actor.get("user_id") or actor.get("full_name") or "")
+    except KeyError as exc:
+        raise HTTPException(404, str(exc))
+    except FileNotFoundError:
+        raise _bio_unavailable()
+
+
+@app.get("/biodiversity/links")
+def biodiversity_link_list(project: str = "", run_id: str = "",
+                          record_id: str = "", request: Request = None):
+    _require(request, "biodiversity.read")
+    try:
+        return {"links": biodiversity.links(project=project, run_id=run_id,
+                                            record_id=record_id)}
+    except FileNotFoundError:
+        raise _bio_unavailable()
+
+
+@app.get("/biodiversity/export.csv")
+def biodiversity_export(request: Request = None,
+                       scientific_name: str = "", taxon_group: str = "",
+                       source_id: str = "", lat: float | None = None,
+                       lon: float | None = None, radius_km: float = 5.0,
+                       date_from: str = "", date_to: str = "",
+                       limit: int = 500):
+    """CSV export of reference records — always includes licence columns."""
+    _require(request, "biodiversity.export")
+    if (lat is None) != (lon is None):
+        raise HTTPException(422, "lat and lon must be provided together")
+    q = biodiversity_schemas.RecordQuery(
+        scientific_name=scientific_name, taxon_group=taxon_group,
+        source_id=source_id, lat=lat, lon=lon, radius_km=radius_km,
+        date_from=date_from, date_to=date_to, limit=limit)
+    try:
+        cols, rows = biodiversity.export(q.model_dump())
+    except FileNotFoundError:
+        raise _bio_unavailable()
+    ident = _identity(request)
+    store.put("biodiversity", "access_event", uuid.uuid4().hex, {
+        "event": "reference_export", "at": _utcnow_iso(),
+        "actor_id": ident.get("user_id"), "actor_role": ident.get("role"),
+        "rows": len(rows), "filters": q.model_dump()})
+    import csv as _csv, io as _io
+    buf = _io.StringIO()
+    w = _csv.writer(buf)
+    w.writerow(cols)
+    w.writerows(rows)
+    return PlainTextResponse(
+        buf.getvalue(), media_type="text/csv",
+        headers={"Content-Disposition":
+                 "attachment; filename=biodiversity_reference_export.csv"})
+
+
+@app.post("/biodiversity/import")
+def biodiversity_import(request: Request = None):
+    """Re-run normalize + SQLite import from the data dir's raw/ downloads.
+
+    Synchronous; intended for operator use after download_sources.py /
+    download_nbn_occurrences.py have populated raw/. Requires projects.manage
+    (operational permission — imports rewrite the reference DB).
+    """
+    _require(request, "projects.manage")
+    from .biodiversity import import_service
+    try:
+        return import_service.run_import()
+    except Exception as exc:
+        raise HTTPException(500, f"reference import failed: {exc}")
+
+
+@app.get("/runs/{run_id}/external-context")
+def run_external_context(run_id: str, request: Request = None):
+    """The external biodiversity reference snapshot captured at ingest."""
+    _require(request, "biodiversity.read")
+    run = _resolve(run_id)
+    snap = biodiversity.run_context(run)
+    if snap is None:
+        raise HTTPException(404, "no external reference context for this run")
+    return snap

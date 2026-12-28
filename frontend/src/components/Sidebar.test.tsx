@@ -12,10 +12,10 @@ function renderSidebar(route = "/") {
 }
 
 describe("Sidebar", () => {
-  it("renders the five global navigation links", () => {
+  it("renders the global navigation links", () => {
     renderSidebar();
     for (const label of ["Overview", "Projects", "My Work",
-                         "Reports", "Settings"]) {
+                         "Reports", "Biodiversity", "Settings"]) {
       expect(screen.getByRole("link", { name: new RegExp(label) }))
         .toBeInTheDocument();
     }

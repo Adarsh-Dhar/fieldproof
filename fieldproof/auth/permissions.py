@@ -18,12 +18,16 @@ ROLE_PERMISSIONS = {
         "evidence.read", "evidence.request",
         "evidence.export", "evidence.precise_locations",
         "reports.read", "reports.export",
+        "biodiversity.read", "biodiversity.query",
+        "biodiversity.link", "biodiversity.export",
     },
     "project_manager": {
         "projects.manage", "projects.read",
         "audits.run", "audits.read",
         "remediation.update", "evidence.read", "evidence.request",
         "evidence.export", "reports.read", "reports.export",
+        "biodiversity.read", "biodiversity.query",
+        "biodiversity.link", "biodiversity.export",
     },
     "ecologist_reviewer": {
         "projects.read", "audits.read", "audits.approve",
@@ -31,10 +35,12 @@ ROLE_PERMISSIONS = {
         "evidence.read", "evidence.request",
         "evidence.export", "evidence.precise_locations",
         "reports.read", "reports.export",
+        "biodiversity.read", "biodiversity.query",
     },
     "read_only_auditor": {
         "projects.read", "audits.read",
         "evidence.read", "reports.read",
+        "biodiversity.read", "biodiversity.query",
     },
 }
 

@@ -1,0 +1,509 @@
+{
+  "schema_version": "1.0",
+  "jurisdiction": "England and wider UK datasets where identified",
+  "generated_at": "2026-12-28",
+  "sources": [
+    {
+      "id": "national_woodland_bat_survey_2021_2024",
+      "title": "National Woodland Bat Survey - Verified Bat Activity (2021-2024)",
+      "provider": "Forestry Commission / Forest Research / Bat Conservation Trust",
+      "organism_groups": [
+        "bats"
+      ],
+      "data_kind": "survey_activity_metrics",
+      "period": "2021-06-01/2024-09-30",
+      "published": "2026-09-02",
+      "updated": "2026-11-27",
+      "format": "csv",
+      "access": "open_download",
+      "license": "Open Government Licence v3.0",
+      "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attribution": "© Forestry Commission & Bat Conservation Trust copyright and/or database right 2026.",
+      "download_url": "https://environment.data.gov.uk/api/file/download?fileDataSetId=552656e0-93a7-4ad9-9d9f-f186b3b5836c&fileName=National+Woodland+Bat+Survey+Data+2021-24.csv",
+      "landing_url": "https://www.data.gov.uk/dataset/5aab3da3-6074-48cc-9828-fa51d9972ee7/national-woodland-bat-survey-verified-bat-activity",
+      "normalizer": "nwbs_bat_metrics",
+      "filename": "National_Woodland_Bat_Survey_2021_24.csv",
+      "caveats": [
+        "This is an activity index for delocalised National Forest Inventory squares, not individual bat sightings or absolute abundance.",
+        "Presence of each species per square is confirmed by manual sonogram review; activity values are adjusted for classification error.",
+        "Coordinates are supplied as delocalised EPSG:27700 bounding boxes. Do not interpret their centroid as an exact bat location.",
+        "Read the source evidence pack and limitations statement before operational use."
+      ]
+    },
+    {
+      "id": "natural_england_gcn_dll_edna_hsi_2017_2019",
+      "title": "Great Crested Newt eDNA and Habitat Suitability Index Pond Surveys for District Level Licensing (2017-2019)",
+      "provider": "Natural England",
+      "organism_groups": [
+        "amphibians",
+        "great_crested_newt"
+      ],
+      "data_kind": "pond_survey_results",
+      "period": "2017/2018/2019",
+      "published": "2019-11-15",
+      "updated": "2019-06-03",
+      "format": "geojson_zip",
+      "access": "open_download",
+      "license": "Open Government Licence",
+      "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attribution": "© Natural England [Year], reproduced with permission of Natural England; contains Ordnance Survey data and third-party data as described in source metadata.",
+      "download_url": "https://environment.data.gov.uk/api/datasets/39bfada8-9234-43d8-ac96-b6b3975c5f00/files/Great_Crested_Newt_eDNA_Habitat_Suitability_Index_Pond_Surveys_for_District_Level_Licensing_2017_2018_2019.geojson.zip/download",
+      "landing_url": "https://environment.data.gov.uk/dataset/babd7aa2-615c-46be-85b1-c891a4774d51",
+      "normalizer": "generic_geojson",
+      "filename": "GCN_DLL_Pond_Surveys_2017_2019.geojson.zip",
+      "source_crs": "EPSG:27700",
+      "caveats": [
+        "Historical 2017-2019 data; not a current site-specific survey.",
+        "Includes eDNA and Habitat Suitability Index results; some pond records include pH, temperature and life-stage observations.",
+        "Do not infer current presence or absence at a new project from these historical records."
+      ]
+    },
+    {
+      "id": "natural_england_gcn_class_survey_licence_returns",
+      "title": "Great Crested Newt Class Survey Licence Returns (England)",
+      "provider": "Natural England",
+      "organism_groups": [
+        "amphibians",
+        "great_crested_newt"
+      ],
+      "data_kind": "presence_only_survey_records",
+      "period": "2018 survey returns",
+      "published": "2018-11-15",
+      "updated": "2025-07-14",
+      "format": "geojson_zip",
+      "access": "open_download",
+      "license": "Open Government Licence",
+      "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attribution": "© Natural England copyright. Contains Ordnance Survey data © Crown copyright and database right [year].",
+      "download_url": "https://environment.data.gov.uk/api/datasets/b2034dee-7d3c-4a78-8743-2505e84df2d9/files/Great_Crested_Newt_Class_Survey_Licence_Returns_England.geojson.zip/download",
+      "landing_url": "https://environment.data.gov.uk/dataset/905c4ec6-4203-443a-9236-c829d2d0dd7c",
+      "normalizer": "generic_geojson",
+      "filename": "GCN_Class_Survey_Licence_Returns_England.geojson.zip",
+      "source_crs": "EPSG:27700",
+      "caveats": [
+        "Presence-only dataset: absence is not represented.",
+        "Point geometry is the centroid of a six-figure OS grid reference and may not be the actual pond location.",
+        "Survey return period is historical and limited; do not use it as a current site-survey substitute."
+      ]
+    },
+    {
+      "id": "environment_agency_freshwater_fish_counts",
+      "title": "Environment Agency Freshwater Fish Counts (NFPD)",
+      "provider": "Environment Agency",
+      "organism_groups": [
+        "freshwater_fish"
+      ],
+      "data_kind": "fish_survey_counts",
+      "period": "1975 onwards (source archive; verify latest source coverage)",
+      "format": "zip",
+      "access": "open_download",
+      "license": "Open Government Licence",
+      "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attribution": "© Environment Agency copyright and/or database right [year].",
+      "download_url": "https://environment.data.gov.uk/ecology/explorer/downloads/FW_Fish_Counts.zip",
+      "landing_url": "https://environment.data.gov.uk/ecology/explorer/downloads/",
+      "normalizer": "generic_archive",
+      "filename": "EA_Freshwater_Fish_Counts_NFPD.zip",
+      "source_crs": "EPSG:27700",
+      "caveats": [
+        "England-wide archive can be large.",
+        "Use the Environment Agency download documentation to relate counts to sites, data types and measurement tables.",
+        "Survey counts and captured fish are not equivalent to all wildlife presence at the location."
+      ]
+    },
+    {
+      "id": "environment_agency_freshwater_fish_sites",
+      "title": "Environment Agency Freshwater Fish Survey Sites (NFPD)",
+      "provider": "Environment Agency",
+      "organism_groups": [
+        "freshwater_fish"
+      ],
+      "data_kind": "survey_site_reference",
+      "format": "zip",
+      "access": "open_download",
+      "license": "Open Government Licence",
+      "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attribution": "© Environment Agency copyright and/or database right [year].",
+      "download_url": "https://environment.data.gov.uk/ecology/explorer/downloads/FW_Fish_Sites.zip",
+      "landing_url": "https://environment.data.gov.uk/ecology/explorer/downloads/",
+      "normalizer": "generic_archive",
+      "filename": "EA_Freshwater_Fish_Sites_NFPD.zip",
+      "source_crs": "EPSG:27700",
+      "caveats": [
+        "Site reference table; join to NFPD count tables using the source-defined key, not inferred location matching."
+      ]
+    },
+    {
+      "id": "environment_agency_freshwater_macroinvertebrates",
+      "title": "Environment Agency Freshwater River Macroinvertebrate Surveys (Biosys)",
+      "provider": "Environment Agency",
+      "organism_groups": [
+        "freshwater_invertebrates",
+        "macroinvertebrates"
+      ],
+      "data_kind": "macroinvertebrate_survey_samples",
+      "format": "zip",
+      "access": "open_download",
+      "license": "Open Government Licence",
+      "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attribution": "© Environment Agency copyright and/or database right [year].",
+      "download_url": "https://environment.data.gov.uk/ecology/explorer/downloads/INV_OPEN_DATA.zip",
+      "landing_url": "https://environment.data.gov.uk/ecology/explorer/downloads/",
+      "normalizer": "generic_archive",
+      "filename": "EA_Freshwater_River_Macroinvertebrates_Biosys.zip",
+      "source_crs": "EPSG:27700",
+      "caveats": [
+        "Large archive; inspect source taxonomy and survey keys before joining tables.",
+        "Survey sample records and ecological metrics require their documented interpretation."
+      ]
+    },
+    {
+      "id": "environment_agency_biosys_taxon_info",
+      "title": "Environment Agency Biosys Taxon Information",
+      "provider": "Environment Agency",
+      "organism_groups": [
+        "freshwater_invertebrates",
+        "macroinvertebrates",
+        "freshwater_plants"
+      ],
+      "data_kind": "taxonomic_reference",
+      "format": "zip",
+      "access": "open_download",
+      "license": "Open Government Licence",
+      "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attribution": "© Environment Agency copyright and/or database right [year].",
+      "download_url": "https://environment.data.gov.uk/ecology/explorer/downloads/OPEN_DATA_TAXON_INFO.zip",
+      "landing_url": "https://environment.data.gov.uk/ecology/explorer/downloads/",
+      "normalizer": "generic_archive",
+      "filename": "EA_Biosys_Taxon_Info.zip",
+      "caveats": [
+        "Taxonomic reference table, not an occurrence dataset. Preserve source keys and join only according to official data documentation."
+      ]
+    },
+    {
+      "id": "environment_agency_trac_fish_counts",
+      "title": "Environment Agency Transitional and Coastal Fish Counts (NFPD)",
+      "provider": "Environment Agency",
+      "organism_groups": [
+        "marine_fish",
+        "estuarine_fish"
+      ],
+      "data_kind": "fish_survey_counts",
+      "format": "zip",
+      "access": "open_download",
+      "license": "Open Government Licence",
+      "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attribution": "© Environment Agency copyright and/or database right [year].",
+      "download_url": "https://environment.data.gov.uk/ecology/explorer/downloads/TRAC_Fish_Counts.zip",
+      "landing_url": "https://environment.data.gov.uk/ecology/explorer/downloads/",
+      "normalizer": "generic_archive",
+      "filename": "EA_Transitional_Coastal_Fish_Counts.zip",
+      "source_crs": "EPSG:27700",
+      "caveats": [
+        "England-wide transitional/coastal data; do not merge with freshwater survey counts without retaining survey type and waterbody context."
+      ]
+    },
+    {
+      "id": "environment_agency_trac_benthic_invertebrates",
+      "title": "Environment Agency Transitional and Coastal Benthic Invertebrate Surveys (Biosys)",
+      "provider": "Environment Agency",
+      "organism_groups": [
+        "marine_invertebrates",
+        "benthic_invertebrates"
+      ],
+      "data_kind": "invertebrate_survey_samples",
+      "format": "zip",
+      "access": "open_download",
+      "license": "Open Government Licence",
+      "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attribution": "© Environment Agency copyright and/or database right [year].",
+      "download_url": "https://environment.data.gov.uk/ecology/explorer/downloads/TC_BENT_OPEN_DATA_TAXA.zip",
+      "landing_url": "https://environment.data.gov.uk/ecology/explorer/downloads/",
+      "normalizer": "generic_archive",
+      "filename": "EA_Transitional_Coastal_Benthic_Invertebrates.zip",
+      "source_crs": "EPSG:27700",
+      "caveats": [
+        "Benthic survey data; specialist taxonomy and sample methodology must be retained."
+      ]
+    },
+    {
+      "id": "uk_poms_pan_trap_2017_2023",
+      "title": "UK Pollinator Monitoring Scheme Pan-Trap Survey Data (2017-2023)",
+      "provider": "UKCEH / UK PoMS / JNCC",
+      "organism_groups": [
+        "bees",
+        "hoverflies",
+        "pollinators",
+        "insects"
+      ],
+      "data_kind": "pan_trap_survey_and_occurrences",
+      "period": "2017-01-01/2023-12-31",
+      "published": "2026-06-22",
+      "format": "zip",
+      "access": "open_download",
+      "license": "Open Government Licence",
+      "license_url": "https://eidc.ac.uk/licences/ogl/plain",
+      "attribution": "UK PoMS is a partnership funded jointly by UKCEH and JNCC, with support from Defra and the devolved administrations; include the full acknowledgement in the dataset citation file.",
+      "download_url": "https://data-package.ceh.ac.uk/data/5841bfae-471b-498c-af89-c30e5140d6c5.zip",
+      "landing_url": "https://catalogue.ceh.ac.uk/documents/5841bfae-471b-498c-af89-c30e5140d6c5",
+      "normalizer": "generic_archive",
+      "filename": "UK_PoMS_Pan_Trap_2017_2023.zip",
+      "source_crs": "EPSG:27700",
+      "caveats": [
+        "Contains sample/trap data and bee/hoverfly occurrence records identified to species where possible.",
+        "Records are collected from sampled 1 km squares, not a complete national census.",
+        "Apply the mandatory UK PoMS acknowledgement when redistributing or publishing outputs."
+      ]
+    },
+    {
+      "id": "uk_poms_fit_counts_2017_2023",
+      "title": "UK Pollinator Monitoring Scheme Flower-Insect Timed Count Data (2017-2023)",
+      "provider": "UKCEH / UK PoMS / JNCC",
+      "organism_groups": [
+        "pollinators",
+        "insects"
+      ],
+      "data_kind": "timed_count_survey",
+      "period": "2017-01-01/2023-12-31",
+      "published": "2026-06-03",
+      "format": "zip",
+      "access": "open_download",
+      "license": "Open Government Licence",
+      "license_url": "https://eidc.ac.uk/licences/ogl/plain",
+      "attribution": "UK PoMS is a partnership funded jointly by UKCEH and JNCC, with support from Defra and the devolved administrations; include the full acknowledgement in the dataset citation file.",
+      "download_url": "https://data-package.ceh.ac.uk/data/d706088c-9d48-4be5-b156-6ed6ad5e0618.zip",
+      "landing_url": "https://catalogue.ceh.ac.uk/documents/d706088c-9d48-4be5-b156-6ed6ad5e0618",
+      "normalizer": "generic_archive",
+      "filename": "UK_PoMS_Flower_Insect_Timed_Counts_2017_2023.zip",
+      "source_crs": "EPSG:27700",
+      "caveats": [
+        "Many records are counts by broad insect groups rather than species-level identifications.",
+        "Count data are collected using a ten-minute quadrat method; retain the survey method and observation duration.",
+        "Apply mandatory UK PoMS acknowledgement."
+      ]
+    },
+    {
+      "id": "environment_agency_otter_surveys_1977_2010",
+      "title": "Environment Agency Otter Surveys (1977-2010)",
+      "provider": "Environment Agency",
+      "organism_groups": [
+        "otters",
+        "mammals"
+      ],
+      "data_kind": "national_species_survey",
+      "period": "1977-1979; 1984-1986; 1991-1994; 2000-2002; 2009-2010",
+      "format": "xls",
+      "access": "open_download",
+      "license": "Open Government Licence",
+      "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attribution": "© Environment Agency copyright and/or database right 2015. All rights reserved.",
+      "download_url": "https://environment.data.gov.uk/api/file/download?fileDataSetId=347b7ebb-0961-455f-a2b9-99b50fdfbb06&fileName=Otter_Surveys_1977-2010.xls",
+      "landing_url": "https://www.data.gov.uk/dataset/c4895c9f-193c-4fb3-9909-0a3253f5cb55/otter-surveys-1977-2010",
+      "normalizer": "generic_table",
+      "filename": "EA_Otter_Surveys_1977_2010.xls",
+      "source_crs": "EPSG:27700",
+      "caveats": [
+        "Historical national survey only, ending in 2010.",
+        "Records are signs such as spraints and footprints from defined survey designs; do not treat as current site evidence."
+      ]
+    },
+    {
+      "id": "natural_england_wild_beaver_catchments_2025",
+      "title": "Wild Beavers in Catchment Based Approach Partnerships 2025 (England)",
+      "provider": "Natural England",
+      "organism_groups": [
+        "beavers",
+        "mammals"
+      ],
+      "data_kind": "catchment_population_status",
+      "period": "Knowledge base July 2025; layer publication 2025-11-27",
+      "format": "geojson_zip",
+      "access": "open_download",
+      "license": "Open Government Licence",
+      "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attribution": "© Natural England copyright. Contains Ordnance Survey data © Crown copyright and database right [2025].",
+      "download_url": "https://environment.data.gov.uk/api/datasets/2896da61-7675-41d6-8230-250a2a0b732f/files/Wild_Beavers_in_Catchment_Based_Approach_Partnerships_2025_England.geojson.zip/download",
+      "landing_url": "https://environment.data.gov.uk/dataset/68bcef67-925c-411e-be04-45ca5fa899cf",
+      "normalizer": "generic_geojson",
+      "filename": "Natural_England_Wild_Beaver_Catchments_2025.geojson.zip",
+      "source_crs": "EPSG:27700",
+      "caveats": [
+        "Catchment-level population status categories, not individual animal sightings or site-specific survey evidence.",
+        "Status reflects Natural England knowledge in July 2025 and should not be treated as a current survey."
+      ]
+    },
+    {
+      "id": "ukbms_butterfly_occurrence_records",
+      "title": "UK Butterfly Monitoring Scheme (UKBMS) Occurrence Dataset",
+      "provider": "UKBMS / Butterfly Conservation / UKCEH / BTO / JNCC via NBN Atlas",
+      "organism_groups": [
+        "butterflies",
+        "insects"
+      ],
+      "data_kind": "transect_occurrence_and_counts",
+      "format": "dwca_zip",
+      "access": "open_download_with_attribution",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "Contains UK Butterfly Monitoring Scheme (UKBMS) data © copyright and database right Butterfly Conservation, UKCEH, BTO and JNCC. Cite the GBIF/UKBMS dataset record.",
+      "download_url": "https://registry.nbnatlas.org/archives/dr1206/dr1206.zip",
+      "landing_url": "https://www.gbif.org/dataset/1e266c3d-92ef-4d5a-8e4a-c04742c772c3",
+      "normalizer": "darwin_core_archive",
+      "filename": "UKBMS_Occurrence_Dataset_DwCA.zip",
+      "caveats": [
+        "This dataset covers fixed transect monitoring, not every butterfly occurrence in England.",
+        "Data are licensed CC BY 4.0; retain the complete attribution.",
+        "Sensitive species/site records may be generalised or omitted."
+      ]
+    },
+    {
+      "id": "ukbms_butterfly_site_locations_2021",
+      "title": "United Kingdom Butterfly Monitoring Scheme Site Location Data 2021 v2",
+      "provider": "UKBMS / UKCEH / EIDC",
+      "organism_groups": [
+        "butterflies",
+        "insects"
+      ],
+      "data_kind": "monitoring_transect_site_reference",
+      "period": "2021-04-01/2021-09-30",
+      "format": "zip",
+      "access": "open_download",
+      "license": "Open Government Licence with UKBMS-specific attribution",
+      "license_url": "https://eidc.ac.uk/licences/ogl/plain",
+      "attribution": "Contains UKBMS data © copyright and database right Butterfly Conservation, UKCEH, BTO and JNCC.",
+      "download_url": "https://data-package.ceh.ac.uk/data/1cfdcd20-afb8-4b58-9ab2-604b90f5242d.zip",
+      "landing_url": "https://catalogue.ceh.ac.uk/documents/1cfdcd20-afb8-4b58-9ab2-604b90f5242d",
+      "normalizer": "generic_archive",
+      "filename": "UKBMS_Site_Locations_2021_v2.zip",
+      "source_crs": "EPSG:27700",
+      "caveats": [
+        "This is site/transect metadata, not the full butterfly count dataset.",
+        "Some sensitive site locations are intentionally excluded."
+      ]
+    },
+    {
+      "id": "nbn_atlas_nearby_occurrence_api",
+      "title": "NBN Atlas Occurrence Search API (multi-taxon; query by project location)",
+      "provider": "National Biodiversity Network Atlas",
+      "organism_groups": [
+        "bats",
+        "amphibians",
+        "reptiles",
+        "birds",
+        "mammals",
+        "fish",
+        "invertebrates",
+        "all_animals"
+      ],
+      "data_kind": "opportunistic_and_monitoring_occurrences",
+      "format": "json_api",
+      "access": "api_search_per_record_license_review",
+      "license": "Per-record licences vary",
+      "license_url": "https://docs.nbnatlas.org/nbn-atlas-downloading-data/",
+      "attribution": "NBN Atlas and the relevant record data provider(s); retain per-record attribution and licence fields.",
+      "download_url": null,
+      "api_url": "https://records-ws.nbnatlas.org/occurrences/search",
+      "landing_url": "https://records.nbnatlas.org/",
+      "normalizer": "nbn_occurrence_api",
+      "filename": null,
+      "caveats": [
+        "Use a project location and bounded radius, not a whole-country scrape.",
+        "The documented API pageSize maximum is 1,000 per request.",
+        "Bulk CSV/TSV downloads require an NBN Atlas login and acceptance of individual record licences.",
+        "Exclude absent records from presence context; preserve verification and licence fields.",
+        "CC BY-NC records are not suitable for commercial use."
+      ]
+    },
+    {
+      "id": "bto_wetland_bird_survey",
+      "title": "BTO Wetland Bird Survey (WeBS) data",
+      "provider": "British Trust for Ornithology",
+      "organism_groups": [
+        "birds",
+        "waterbirds"
+      ],
+      "data_kind": "waterbird_counts",
+      "format": "xlsx_csv_pdf",
+      "access": "open_summaries_plus_data_request_for_detail",
+      "license": "Open Government Licence for published annual peak/site totals; detailed requests separately licensed/quoted",
+      "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attribution": "BTO Wetland Bird Survey; use the acknowledgement and source-specific terms supplied with the selected output.",
+      "download_url": null,
+      "landing_url": "https://www.bto.org/get-involved/volunteer/projects/wetland-bird-survey/data",
+      "normalizer": "manual_request",
+      "filename": null,
+      "caveats": [
+        "Detailed monthly count data by WeBS sector/site are obtained through BTO data request service and may be chargeable.",
+        "Public annual peak counts and site totals are aggregate outputs, not raw observation histories.",
+        "The current published summary is not the same as a detailed site-level survey export."
+      ]
+    },
+    {
+      "id": "arg_uk_record_pool",
+      "title": "ARG UK Record Pool",
+      "provider": "Amphibian and Reptile Groups of the UK",
+      "organism_groups": [
+        "amphibians",
+        "reptiles"
+      ],
+      "data_kind": "amphibian_reptile_occurrences_and_survey_submissions",
+      "format": "csv_export",
+      "access": "free_account_required_for_download",
+      "license": "Check record-level terms before reuse",
+      "license_url": "https://www.recordpool.org.uk/",
+      "attribution": "ARG UK Record Pool and the underlying recorder/data providers; retain source attribution as supplied.",
+      "download_url": null,
+      "landing_url": "https://www.recordpool.org.uk/",
+      "normalizer": "manual_import",
+      "filename": null,
+      "caveats": [
+        "Public browsing is available at coarser resolution; registered users can access additional exports.",
+        "Sensitive reptile records may be generalised; preserve original access restrictions."
+      ]
+    },
+    {
+      "id": "ptes_dormouse_monitoring",
+      "title": "National Dormouse Monitoring Programme",
+      "provider": "People's Trust for Endangered Species",
+      "organism_groups": [
+        "dormice",
+        "mammals"
+      ],
+      "data_kind": "site_monitoring",
+      "format": "portal_export_or_request",
+      "access": "controlled_monitor_access",
+      "license": "Permission required for third-party bulk reuse",
+      "license_url": "https://ptes.org/",
+      "attribution": "People's Trust for Endangered Species and contributing monitors.",
+      "download_url": null,
+      "landing_url": "https://ptes.org/get-involved/surveys/countryside/national-dormouse-monitoring-programme/",
+      "normalizer": "manual_import",
+      "filename": null,
+      "caveats": [
+        "Do not scrape the monitor portal or import private monitoring-site records without permission."
+      ]
+    },
+    {
+      "id": "ptes_water_vole_monitoring",
+      "title": "National Water Vole Monitoring Programme",
+      "provider": "People's Trust for Endangered Species",
+      "organism_groups": [
+        "water_voles",
+        "mammals"
+      ],
+      "data_kind": "site_monitoring",
+      "format": "csv_site_export",
+      "access": "registered_site_monitor_export",
+      "license": "Permission required for reuse beyond the monitor's own site export",
+      "license_url": "https://ptes.org/get-involved/surveys/countryside/national-water-vole-monitoring-programme/",
+      "attribution": "People's Trust for Endangered Species and contributing monitors.",
+      "download_url": null,
+      "landing_url": "https://ptes.org/get-involved/surveys/countryside/national-water-vole-monitoring-programme/",
+      "normalizer": "manual_import",
+      "filename": null,
+      "caveats": [
+        "Site volunteers can export their own site's historical records; this is not an unrestricted national bulk dataset."
+      ]
+    }
+  ]
+}

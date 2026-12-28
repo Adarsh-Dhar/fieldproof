@@ -70,6 +70,48 @@ GUIDANCE = {
 ASSESSMENT_DATE = os.getenv("FIELDPROOF_ASSESSMENT_DATE", "")  # ISO date; defaults to project as_of / today
 APP_VERSION = os.getenv("FIELDPROOF_VERSION", "2.2.0")
 
+# External biodiversity reference data (Goal A: contextual lookups only).
+# The source registry/schemas live in reference_data/; mutable raw archives,
+# normalized output and reports go under REFERENCE_DATA_DIR (persistent /data
+# in Docker). The reference DB is separate from the per-run audit store.
+REFERENCE_DATA_DIR = Path(os.getenv(
+    "FIELDPROOF_REFERENCE_DATA_DIR", "reference_data")).resolve()
+REFERENCE_DB = Path(os.getenv(
+    "FIELDPROOF_REFERENCE_DB",
+    str(REFERENCE_DATA_DIR / "fieldproof_reference_data.sqlite"))).resolve()
+NBN_ENABLED = os.getenv("FIELDPROOF_NBN_ENABLED", "0") == "1"
+NBN_TIMEOUT_SECONDS = float(os.getenv("FIELDPROOF_NBN_TIMEOUT_SECONDS", "30"))
+NBN_MAX_RECORDS_PER_QUERY = int(os.getenv(
+    "FIELDPROOF_NBN_MAX_RECORDS_PER_QUERY", "2000"))
+REFERENCE_DEFAULT_RADIUS_KM = float(os.getenv(
+    "FIELDPROOF_REFERENCE_DEFAULT_RADIUS_KM", "5"))
+REFERENCE_MAX_RADIUS_KM = float(os.getenv(
+    "FIELDPROOF_REFERENCE_MAX_RADIUS_KM", "10"))
+
+
+def validate_reference_config() -> list:
+    """Startup checks for the reference-data settings; empty list = OK."""
+    problems = []
+    if not (0 < REFERENCE_MAX_RADIUS_KM <= 10):
+        problems.append("FIELDPROOF_REFERENCE_MAX_RADIUS_KM must be > 0 and "
+                        "<= 10 (NBN location API radius limit)")
+    if not (0 < REFERENCE_DEFAULT_RADIUS_KM <= REFERENCE_MAX_RADIUS_KM):
+        problems.append("FIELDPROOF_REFERENCE_DEFAULT_RADIUS_KM must be > 0 "
+                        "and <= FIELDPROOF_REFERENCE_MAX_RADIUS_KM")
+    if not (0 < NBN_TIMEOUT_SECONDS <= 300):
+        problems.append("FIELDPROOF_NBN_TIMEOUT_SECONDS must be in (0, 300]")
+    if not (0 < NBN_MAX_RECORDS_PER_QUERY <= 20000):
+        problems.append("FIELDPROOF_NBN_MAX_RECORDS_PER_QUERY must be in "
+                        "(0, 20000]")
+    return problems
+
+
+def require_reference_config() -> None:
+    problems = validate_reference_config()
+    if problems:
+        raise RuntimeError("FieldProof reference-data configuration invalid: "
+                           + "; ".join(problems))
+
 
 def _git_revision() -> str:
     """Best-effort source revision for local runs; empty outside a checkout."""
@@ -157,3 +199,9 @@ def adk_db_path() -> Path:
     """SQLite database backing the persistent ADK session service."""
     OUTPUT.mkdir(parents=True, exist_ok=True)
     return OUTPUT / "adk_sessions.db"
+
+
+def reference_db_path() -> Path:
+    """SQLite database holding imported external biodiversity reference data."""
+    REFERENCE_DB.parent.mkdir(parents=True, exist_ok=True)
+    return REFERENCE_DB

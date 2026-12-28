@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fieldproof.local/schemas/external-reference-record.schema.json",
+  "title": "FieldProof External Biodiversity Reference Record",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "record_id": {
+      "type": "string"
+    },
+    "source_id": {
+      "type": "string"
+    },
+    "source_record_id": {
+      "type": "string"
+    },
+    "source_provider": {
+      "type": "string"
+    },
+    "dataset_title": {
+      "type": "string"
+    },
+    "record_kind": {
+      "type": "string",
+      "enum": [
+        "occurrence",
+        "survey_sample",
+        "survey_metric",
+        "monitoring_site",
+        "catchment_status",
+        "taxonomy_reference",
+        "unknown"
+      ]
+    },
+    "taxon_group": {
+      "type": "string"
+    },
+    "scientific_name": {
+      "type": "string"
+    },
+    "common_name": {
+      "type": "string"
+    },
+    "taxon_rank": {
+      "type": "string"
+    },
+    "event_date": {
+      "type": "string"
+    },
+    "event_date_start": {
+      "type": "string"
+    },
+    "event_date_end": {
+      "type": "string"
+    },
+    "occurrence_status": {
+      "type": "string"
+    },
+    "basis_of_record": {
+      "type": "string"
+    },
+    "verification_status": {
+      "type": "string"
+    },
+    "quantity": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "quantity_type": {
+      "type": "string"
+    },
+    "activity_index": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "sampling_effort": {
+      "type": "string"
+    },
+    "latitude": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": -90,
+      "maximum": 90
+    },
+    "longitude": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": -180,
+      "maximum": 180
+    },
+    "easting": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "northing": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "coordinate_uncertainty_m": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "spatial_reference": {
+      "type": "string"
+    },
+    "geometry_semantics": {
+      "type": "string"
+    },
+    "geometry_json": {
+      "type": "string"
+    },
+    "licence": {
+      "type": "string"
+    },
+    "licence_url": {
+      "type": "string"
+    },
+    "attribution": {
+      "type": "string"
+    },
+    "dataset_url": {
+      "type": "string"
+    },
+    "record_url": {
+      "type": "string"
+    },
+    "source_file": {
+      "type": "string"
+    },
+    "source_row": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "raw_properties_json": {
+      "type": "string"
+    },
+    "retrieved_at": {
+      "type": "string"
+    },
+    "data_limitations": {
+      "type": "string"
+    },
+    "not_project_survey_evidence": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "record_id",
+    "source_id",
+    "record_kind",
+    "source_provider",
+    "dataset_title",
+    "not_project_survey_evidence"
+  ]
+}

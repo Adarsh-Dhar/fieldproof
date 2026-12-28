@@ -785,6 +785,15 @@ def ingest(run: str, name: str) -> dict:
               {"files": len(files), "pages": len(pages), "warnings": warnings,
                "report_readable": meta["report_readable"],
                "evidence_manifest_sha256": manifest_sha})
+
+    # External biodiversity reference context: a read-only snapshot of which
+    # imported datasets/records were relevant to this run. Never fatal —
+    # audits must work with the reference DB absent.
+    try:
+        from .biodiversity import service as _biodiversity
+        _biodiversity.attach_run_context(run)
+    except Exception:
+        pass
     return meta
 
 

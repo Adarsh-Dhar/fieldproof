@@ -42,11 +42,13 @@ You cannot change or dismiss a finding."""),
 For each documentation gap or deviation in the findings, say whether it is
 documented, not documented, not applicable, or needs ecologist review.
 A missing qualification name alone does not make a surveyor inadequate."""),
-    "integrity": (Explanation, [tools.get_evidence, tools.match_taxon], """
+    "integrity": (Explanation, [tools.get_evidence, tools.match_taxon,
+                                tools.query_reference_records], """
 Group related record problems and say which claims they weaken.
 A GBIF taxonomy match is supplementary only; never identify a species from a
 photograph, and never treat missing records as evidence of absence."""),
-    "claim_auditor": (ClaimVerdict, tools.READ + [tools.get_public_records], """
+    "claim_auditor": (ClaimVerdict, tools.READ + [tools.get_public_records,
+                                                tools.query_reference_records], """
 Judge ONE claim against its evidence and the findings.
 Verdicts: supported, partly_supported, not_supported, contradicted, cannot_assess.
 1. Read the original source passage for the claim.
@@ -65,8 +67,9 @@ do not treat a species-name miss as proof that OBS records are absent.
 Missing records are never evidence of absence. An absolute species-absence claim
 ("no bats are present anywhere") can never be "supported" by finite survey
 records — at most it is contradicted or cannot_assess.
-Public records are context only. If the input holds a reviewer question, answer
-it and revise the verdict where justified."""),
+Public records and imported biodiversity reference records are context
+only — never proof of presence or absence on site. If the input holds a
+reviewer question, answer it and revise the verdict where justified."""),
     "reviewer": (Review, tools.READ, """
 Try to break the verdict you are given, in both directions: passed too easily,
 or judged too harshly. Read the raw evidence yourself.

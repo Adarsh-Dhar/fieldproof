@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   ClipboardList, FolderKanban, LayoutDashboard, FileText,
   CircleHelp, PanelLeftClose, PanelLeftOpen, Settings as SettingsIcon,
-  Presentation, Network,
+  Presentation, Network, Leaf,
 } from "lucide-react";
 import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -12,6 +12,8 @@ const LINKS = [
   { to: "/projects", label: "Projects", icon: FolderKanban },
   { to: "/work", label: "My Work", icon: ClipboardList },
   { to: "/reports", label: "Reports", icon: FileText },
+  { to: "/biodiversity", label: "Biodiversity", icon: Leaf,
+    permission: "biodiversity.read" },
   { to: "/settings", label: "Settings", icon: SettingsIcon },
 ] as const;
 
@@ -57,7 +59,8 @@ export default function Sidebar({ open, onClose }: {
           </Link>
         )}
         <nav>
-          {LINKS.map(({ to, label, icon: Icon, ...rest }) => (
+          {LINKS.filter((l) => !("permission" in l) || can(l.permission))
+            .map(({ to, label, icon: Icon, ...rest }) => (
             <NavLink key={to} to={to} end={"end" in rest ? rest.end : false}
                      onClick={onClose}
                      className={({ isActive }) =>

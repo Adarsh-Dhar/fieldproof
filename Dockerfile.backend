@@ -27,7 +27,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     FIELDPROOF_PROJECTS=/data/projects \
-    FIELDPROOF_OUTPUT=/data/runs
+    FIELDPROOF_OUTPUT=/data/runs \
+    FIELDPROOF_REFERENCE_DATA_DIR=/data/reference_data \
+    FIELDPROOF_REFERENCE_DB=/data/reference_data/fieldproof_reference_data.sqlite
 
 WORKDIR /app
 COPY requirements.txt .
@@ -42,9 +44,14 @@ COPY scripts ./scripts
 # configured FIELDPROOF_OUTPUT volume, never into the packaged demo fixtures.
 COPY evaluation ./evaluation
 COPY evaluate.py ./evaluate.py
+# Biodiversity reference-data starter pack (manifest, schemas, scripts,
+# normalized previews). Mutable raw data, the SQLite reference DB and import
+# reports live on the /data volume via FIELDPROOF_REFERENCE_DATA_DIR; the app
+# seeds the volume from this packaged copy on first use.
+COPY reference_data ./reference_data
 
 # Persistent state (projects, evidence, SQLite stores) lives on the volume.
-RUN mkdir -p /data/projects /data/runs
+RUN mkdir -p /data/projects /data/runs /data/reference_data
 VOLUME ["/data"]
 
 EXPOSE 8000

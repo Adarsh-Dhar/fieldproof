@@ -192,4 +192,21 @@ def get_public_records(species: str, lat: float, lon: float,
                                        "decimalLongitude": f"{lon - .1},{lon + .1}"})
 
 
+@observed_tool
+def query_reference_records(scientific_name: str = "",
+                             source_id: str = "",
+                             limit: int = 20,
+                             tool_context: ToolContext = None) -> dict:
+    """Query FieldProof's imported external biodiversity reference datasets.
+
+    Read-only local lookup scoped to this project's location. Results are
+    third-party context — never proof of presence or absence on site, and
+    never project survey evidence. Check each record's licence_class before
+    relying on it."""
+    from .biodiversity import service as biodiversity
+    return biodiversity.query_for_agent(_run(tool_context),
+                                       scientific_name=scientific_name,
+                                       source_id=source_id, limit=limit)
+
+
 READ = [get_evidence, query_observations, list_survey_visits, search_project_text]

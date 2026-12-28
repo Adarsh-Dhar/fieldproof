@@ -1,0 +1,11 @@
+{
+  "created_at": "2026-12-28T04:26:02.726373+00:00",
+  "results": [
+    {
+      "source_id": "national_woodland_bat_survey_2021_2024",
+      "status": "failed",
+      "error": "URLError: <urlopen error [Errno -3] Temporary failure in name resolution>",
+      "url": "https://environment.data.gov.uk/api/file/download?fileDataSetId=552656e0-93a7-4ad9-9d9f-f186b3b5836c&fileName=National+Woodland+Bat+Survey+Data+2021-24.csv"
+    }
+  ]
+}

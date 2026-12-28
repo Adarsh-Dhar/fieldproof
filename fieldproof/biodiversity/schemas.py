@@ -1,0 +1,112 @@
+"""Pydantic schemas for the biodiversity reference-data API."""
+from __future__ import annotations
+
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
+
+class RecordQuery(BaseModel):
+    scientific_name: str = ""
+    taxon_group: str = ""
+    source_id: str = ""
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    radius_km: float = Field(default=5.0, ge=0, le=500)
+    date_from: str = ""
+    date_to: str = ""
+    occurrence_status: str = ""
+    include_preview: bool = True
+    limit: int = Field(default=50, ge=1, le=500)
+    offset: int = Field(default=0, ge=0)
+
+
+class RecordOut(BaseModel):
+    record_id: str
+    source_id: str
+    source_record_id: Optional[str] = None
+    source_provider: Optional[str] = None
+    dataset_title: Optional[str] = None
+    record_kind: Optional[str] = None
+    taxon_group: Optional[str] = None
+    scientific_name: Optional[str] = None
+    common_name: Optional[str] = None
+    event_date: Optional[str] = None
+    event_date_start: Optional[str] = None
+    event_date_end: Optional[str] = None
+    occurrence_status: Optional[str] = None
+    basis_of_record: Optional[str] = None
+    verification_status: Optional[str] = None
+    quantity: Optional[float] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    coordinate_uncertainty_m: Optional[float] = None
+    licence: Optional[str] = None
+    licence_url: Optional[str] = None
+    attribution: Optional[str] = None
+    dataset_url: Optional[str] = None
+    record_url: Optional[str] = None
+    distance_km: Optional[float] = None
+    licence_class: str = "review_required"
+    is_preview_record: bool = False
+    not_project_survey_evidence: bool = True
+
+
+class DatasetOut(BaseModel):
+    source_id: str
+    title: str
+    provider: str
+    organism_groups: list[str] = Field(default_factory=list)
+    data_kind: Optional[str] = None
+    period: Optional[str] = None
+    format: Optional[str] = None
+    access_mode: Optional[str] = None
+    licence: Optional[str] = None
+    licence_url: Optional[str] = None
+    attribution: Optional[str] = None
+    landing_url: Optional[str] = None
+    download_url: Optional[str] = None
+    caveats: list[str] = Field(default_factory=list)
+    record_count: int = 0
+    preview_records: int = 0
+
+
+class LinkIn(BaseModel):
+    record_id: str
+    project: str = ""
+    run_id: str = ""
+    note: str = ""
+    query_context: dict = Field(default_factory=dict)
+
+
+class LinkOut(BaseModel):
+    link_id: str
+    record_id: str
+    project: Optional[str] = None
+    run_id: Optional[str] = None
+    note: Optional[str] = None
+    query_context: dict = Field(default_factory=dict)
+    created_by: Optional[str] = None
+    created_at: str
+
+
+class NbnSearchIn(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    radius_km: float = Field(default=5.0, ge=0.1, le=50)
+    scientific_name: str = ""
+    event_date_from: str = ""
+    event_date_to: str = ""
+    limit: int = Field(default=50, ge=1, le=200)
+
+
+class StatusOut(BaseModel):
+    available: bool
+    db_path: str
+    data_dir: str
+    datasets: int = 0
+    records: int = 0
+    preview_records: int = 0
+    packaged_fallback: bool = False
+    seeded: bool = False
+    message: str = ""

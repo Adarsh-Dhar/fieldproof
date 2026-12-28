@@ -1187,6 +1187,48 @@ def _comparison(data):
     return out
 
 
+def _external_context(data):
+    ext = data.get("external_context") or {}
+    if not ext:
+        return [_p("No external reference context was captured for this "
+                   "run.", ST_BODY)]
+    if ext.get("status") != "captured":
+        return [_p("External reference lookup was unavailable at ingest "
+                   "time; no third-party records were used.", ST_BODY)]
+    centre = ext.get("project_centre") or {}
+    dbinfo = ext.get("db") or {}
+    out = [_kv_table([
+        ["Captured", str(ext.get("captured_at") or "—")],
+        ["Reference DB", f"{dbinfo.get('path', '—')} "
+                         f"(sha256 {str(dbinfo.get('sha256') or '—')[:16]}…)"],
+        ["Spatial scope", f"{(ext.get('filters') or {}).get('radius_km', '—')} km "
+                          f"around {centre.get('lat', '—')}, "
+                          f"{centre.get('lon', '—')}"],
+        ["Species queried",
+         ", ".join(ext.get("species_queried") or []) or "—"],
+        ["Datasets used",
+         ", ".join(ext.get("datasets_used") or []) or "—"],
+        ["Reference records matched", str(ext.get("records_matched", 0))],
+    ])]
+    counts = ext.get("species_match_counts") or {}
+    if counts:
+        out.append(_p("Matches per species: " +
+                      ", ".join(f"{k}: {v}" for k, v in sorted(counts.items())),
+                      ST_SMALL))
+    ids = ext.get("external_context_ids") or []
+    if ids:
+        shown = ", ".join(ids[:25])
+        if len(ids) > 25:
+            shown += f" (+{len(ids) - 25} more)"
+        out.append(_p(f"External context record IDs: {shown}", ST_SMALL))
+    out.append(_p("These are third-party reference records — context only, "
+                  "never project survey evidence; absence of a match is not "
+                  "evidence of absence.", ST_NOTE))
+    for lim in ext.get("limitations") or []:
+        out.append(_p(f"• Limitation: {lim}", ST_SMALL))
+    return out
+
+
 def _appendix(data, include_precise):
     runtime = data["runtime"]
     backend = data["backend"]
@@ -1246,6 +1288,7 @@ def build_story(data: dict, map_payload: dict,
         ("Adversarial challenges", _challenges(data)),
         ("Remediation", _remediation(data)),
         ("Human review and evidence requests", _human_review(data)),
+        ("External biodiversity reference context", _external_context(data)),
         ("Technical appendix",
          _appendix(data, include_precise_observation_locations)),
     ]

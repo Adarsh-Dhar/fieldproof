@@ -362,6 +362,43 @@ export const api = {
     req<Record<string, any>>(`/runs/${encodeURIComponent(runId)}/source/` +
       filePath.split("/").map(encodeURIComponent).join("/") +
       `?row=${row}`),
+  // ---- external biodiversity reference data ------------------------------
+  bioStatus: () => req<BioStatus>("/biodiversity/status"),
+  bioDatasets: () => req<{ datasets: BioDataset[] }>("/biodiversity/datasets"),
+  bioRecords: (q: BioQuery) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) {
+      if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
+    }
+    return req<BioQueryResult>(`/biodiversity/records?${p}`);
+  },
+  bioRecord: (id: string) =>
+    req<BioRecord>(`/biodiversity/records/${encodeURIComponent(id)}`),
+  bioNbnSearch: (body: BioNbnSearch) =>
+    req<BioNbnResult>("/biodiversity/nbn/search",
+      { method: "POST", body: JSON.stringify(body) }),
+  bioLinkCreate: (body: BioLinkIn) =>
+    req<BioLink>("/biodiversity/links",
+      { method: "POST", body: JSON.stringify(body) }),
+  bioLinks: (q: { project?: string; run_id?: string; record_id?: string } = {}) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) {
+      if (v) p.set(k, v);
+    }
+    return req<{ links: BioLink[] }>(`/biodiversity/links?${p}`);
+  },
+  bioExport: (q: BioQuery) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) {
+      if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
+    }
+    return reqBlob(`/biodiversity/export.csv?${p}`);
+  },
+  bioImport: () =>
+    req<{ at: string; db: string }>("/biodiversity/import",
+      { method: "POST" }),
+  runExternalContext: (runId: string) =>
+    req<BioRunContext>(`/runs/${encodeURIComponent(runId)}/external-context`),
 };
 
 export interface ProjectIn {
@@ -1215,4 +1252,150 @@ export interface DemoPreflight {
   offline_fallback: boolean;
   /** Golden-path demonstration checklist (accounts, readiness, exports). */
   checklist?: Record<string, { ok: boolean; detail: string }>;
+}
+
+// ---- external biodiversity reference data ---------------------------------
+
+export interface BioStatus {
+  available: boolean;
+  db_path: string;
+  data_dir: string;
+  datasets: number;
+  records: number;
+  preview_records: number;
+  packaged_fallback: boolean;
+  nbn_enabled?: boolean;
+  message: string;
+}
+
+export interface BioDataset {
+  source_id: string;
+  title: string;
+  provider: string;
+  organism_groups: string[];
+  data_kind?: string;
+  period?: string;
+  format?: string;
+  access_mode?: string;
+  licence?: string;
+  licence_url?: string;
+  attribution?: string;
+  landing_url?: string;
+  download_url?: string;
+  caveats: string[];
+  record_count: number;
+  preview_records: number;
+  licence_class?: string;
+}
+
+export interface BioRecord {
+  record_id: string;
+  source_id: string;
+  source_record_id?: string;
+  source_provider?: string;
+  dataset_title?: string;
+  record_kind?: string;
+  taxon_group?: string;
+  scientific_name?: string;
+  common_name?: string;
+  event_date?: string;
+  event_date_start?: string;
+  event_date_end?: string;
+  occurrence_status?: string;
+  basis_of_record?: string;
+  verification_status?: string;
+  quantity?: number;
+  quantity_type?: string;
+  data_limitations?: string;
+  latitude?: number;
+  longitude?: number;
+  coordinate_uncertainty_m?: number;
+  licence?: string;
+  licence_url?: string;
+  attribution?: string;
+  dataset_url?: string;
+  record_url?: string;
+  distance_km?: number;
+  licence_class?: string;
+  is_preview_record?: boolean;
+  not_project_survey_evidence?: boolean;
+  raw_properties?: Record<string, any>;
+}
+
+export interface BioQuery {
+  scientific_name?: string;
+  taxon_group?: string;
+  source_id?: string;
+  lat?: number;
+  lon?: number;
+  radius_km?: number;
+  date_from?: string;
+  date_to?: string;
+  occurrence_status?: string;
+  include_preview?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+export interface BioQueryResult {
+  records: BioRecord[];
+  count: number;
+  total: number;
+  limit: number;
+  offset: number;
+  filters?: Record<string, any>;
+  error?: string;
+}
+
+export interface BioNbnSearch {
+  lat: number;
+  lon: number;
+  radius_km?: number;
+  scientific_name?: string;
+  event_date_from?: string;
+  event_date_to?: string;
+  limit?: number;
+}
+
+export interface BioNbnResult {
+  records: BioRecord[];
+  count: number;
+  total_reported?: number;
+  truncated?: boolean;
+  disclaimer: string;
+  retrieved_at: string;
+}
+
+export interface BioLinkIn {
+  record_id: string;
+  project?: string;
+  run_id?: string;
+  note?: string;
+  query_context?: Record<string, any>;
+}
+
+export interface BioLink {
+  link_id: string;
+  record_id: string;
+  project?: string;
+  run_id?: string;
+  note?: string;
+  query_context: Record<string, any>;
+  created_by?: string;
+  created_at: string;
+}
+
+export interface BioRunContext {
+  kind: string;
+  captured_at: string;
+  db: { path: string; sha256: string; bytes: number };
+  project_centre?: { lat: number; lon: number } | null;
+  species_queried: string[];
+  filters: Record<string, any>;
+  datasets_used: string[];
+  external_context_ids: string[];
+  records_matched: number;
+  species_match_counts?: Record<string, number>;
+  status: string;
+  limitations: string[];
 }

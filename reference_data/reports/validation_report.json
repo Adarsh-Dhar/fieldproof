@@ -1,0 +1,8 @@
+{
+  "status": "passed",
+  "registered_sources": 20,
+  "normalized_records": 4,
+  "preview_records": 4,
+  "project_survey_evidence_misclassified": 0,
+  "note": "A valid starter pack can contain source definitions without bundled raw files. Check download_report.json after fetching datasets."
+}

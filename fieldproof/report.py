@@ -456,6 +456,8 @@ def collect_report_data(run: str) -> dict:
             "review_events": review_events,
             "evidence_requests": evidence_requests,
             "evidence_manifest": evidence_manifest,
+            "external_context": store.get(run, "meta",
+                                          "external_reference_context"),
             "comparison": comparison}
 
 
@@ -679,8 +681,39 @@ def render_markdown(data: dict) -> str:
     lines.append("Finding-level reviews never approve the audit itself; "
                  "whole-audit approval is recorded separately.")
 
+    ext = data.get("external_context") or {}
+    lines += ["", "## 13. External biodiversity reference context", ""]
+    if not ext:
+        lines.append("No external reference context was captured for this run.")
+    elif ext.get("status") != "captured":
+        lines.append("External reference lookup was unavailable at ingest "
+                     "time; no third-party records were used.")
+    else:
+        lines.append(f"- Captured: {ext.get('captured_at', '—')}")
+        lines.append(f"- Reference DB: `{(ext.get('db') or {}).get('path', '—')}` "
+                     f"sha256 `{(ext.get('db') or {}).get('sha256', '—')[:16]}…`")
+        centre = ext.get("project_centre") or {}
+        lines.append(f"- Spatial scope: {ext.get('filters', {}).get('radius_km', '—')} km "
+                     f"around {centre.get('lat', '—')}, {centre.get('lon', '—')}")
+        lines.append(f"- Species queried: {', '.join(ext.get('species_queried') or []) or '—'}")
+        lines.append(f"- Datasets used: {', '.join(ext.get('datasets_used') or []) or '—'}")
+        lines.append(f"- Reference records matched: {ext.get('records_matched', 0)}")
+        counts = ext.get("species_match_counts") or {}
+        if counts:
+            lines.append("- Matches per species: " +
+                         ", ".join(f"{k}: {v}" for k, v in sorted(counts.items())))
+        ids = ext.get("external_context_ids") or []
+        if ids:
+            lines.append(f"- External context record IDs: {', '.join(ids[:25])}"
+                         + (f" (+{len(ids) - 25} more)" if len(ids) > 25 else ""))
+        lines.append("- These are third-party reference records — context "
+                     "only, never project survey evidence, and absence of a "
+                     "match is not evidence of absence.")
+    for lim in ext.get("limitations") or []:
+        lines.append(f"- Limitation: {lim}")
+
     if diff := data["comparison"]:
-        lines += ["", f"## 13. Re-audit comparison (vs run {diff['previous_run']}, "
+        lines += ["", f"## 14. Re-audit comparison (vs run {diff['previous_run']}, "
                   f"previous decision: {diff['previous_decision']})", ""]
         for key, label in (("resolved", "Resolved"), ("still_open", "Still open"),
                            ("new", "New"), ("unverified", "Unverified"),
@@ -733,7 +766,7 @@ def render_markdown(data: dict) -> str:
                              f"[action: {o.get('action_type') or '—'}, "
                              f"closing test: {o.get('closing_test') or '—'}]{extra}")
 
-    lines += ["", "## 14. Limitations and disclaimers", "",
+    lines += ["", "## 15. Limitations and disclaimers", "",
               "- This is an evidence audit of submitted documents, not a scientific "
               "certification, regulatory approval or ecological sign-off.",
               "- Deterministic checks verify documentation completeness, internal "
