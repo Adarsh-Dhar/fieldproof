@@ -31,3 +31,12 @@ frontend/tsconfig.tsbuildinfo
 # Reproducible evaluation artefacts (keep source invariants tracked)
 evaluation/results/
 .DS_Store
+
+# Biodiversity reference-data generated artifacts (rebuild via
+# download_sources.py --all-open && normalize_sources.py && import_into_sqlite.py)
+reference_data/raw/
+reference_data/normalized/reference_records.csv
+reference_data/normalized/reference_records.jsonl
+reference_data/normalized/nbn_atlas_occurrences.csv
+reference_data/fieldproof_reference_data.sqlite
+reference_data/fieldproof_reference_data.sqlite-*

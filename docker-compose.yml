@@ -25,6 +25,12 @@ services:
       # only if you want a different mount point.
       FIELDPROOF_REFERENCE_DATA_DIR: ${FIELDPROOF_REFERENCE_DATA_DIR:-/data/reference_data}
       FIELDPROOF_REFERENCE_DB: ${FIELDPROOF_REFERENCE_DB:-/data/reference_data/fieldproof_reference_data.sqlite}
+      # Live NBN Atlas lookups: enabled by default in compose (bounded,
+      # read-only, results never persisted). Set FIELDPROOF_NBN_ENABLED=0 in
+      # .env to disable.
+      FIELDPROOF_NBN_ENABLED: ${FIELDPROOF_NBN_ENABLED:-1}
+      FIELDPROOF_NBN_TIMEOUT_SECONDS: ${FIELDPROOF_NBN_TIMEOUT_SECONDS:-30}
+      FIELDPROOF_NBN_MAX_RECORDS_PER_QUERY: ${FIELDPROOF_NBN_MAX_RECORDS_PER_QUERY:-2000}
       FIELDPROOF_VERSION: ${FIELDPROOF_VERSION:-2.2.0}
       FIELDPROOF_BUILD_SHA: ${GIT_SHA:-unknown}
       FIELDPROOF_BUILD_TIME: ${BUILD_TIME:-}

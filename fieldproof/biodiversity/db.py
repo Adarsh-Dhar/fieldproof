@@ -23,10 +23,15 @@ from .. import config
 APP_ROOT = Path(__file__).resolve().parents[2]
 PACKAGED_PACK = APP_ROOT / "reference_data"
 
-# Directories/files copied when seeding the mutable data dir. raw/ downloads
-# are large and operator-managed; reports/ are regenerated.
-_SEED_IGNORE = shutil.ignore_patterns(
-    "raw", "reports", "__pycache__", "*.pyc", ".DS_Store")
+# Seeding copies only what the runtime needs: manifest, schemas, pack
+# scripts, the packaged starter DB (when shipped) and the small preview
+# CSVs used as normalizer fallbacks. raw/ downloads, generated normalized
+# outputs, reports/ and the mutable SQLite DB are operator-managed and can
+# be gigabytes — they are never copied.
+_SEED_FILES = ("sources.json", "fieldproof_reference_data.sqlite")
+_SEED_DIRS = ("schemas",)
+_SEED_NORMALIZED = ("reference_records_preview.csv",
+                    "nwbs_bat_metrics_preview_source_rows.csv")
 
 
 def data_dir() -> Path:
@@ -59,12 +64,32 @@ def seed_if_needed() -> bool:
     target = data_dir()
     if not PACKAGED_PACK.is_dir():
         return False
+    # An explicitly configured/present DB means the operator already manages
+    # reference data — seeding the data dir would be pointless.
+    if db_path().is_file():
+        return False
     has_content = target.is_dir() and any(target.iterdir())
     if has_content:
         return False
     target.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(PACKAGED_PACK, target, dirs_exist_ok=True,
-                    ignore=_SEED_IGNORE)
+    for name in _SEED_FILES:
+        src = PACKAGED_PACK / name
+        if src.is_file():
+            shutil.copy2(src, target / name)
+    for dirname in _SEED_DIRS:
+        src = PACKAGED_PACK / dirname
+        if src.is_dir():
+            shutil.copytree(src, target / dirname, dirs_exist_ok=True)
+    for script in PACKAGED_PACK.glob("*.py"):
+        shutil.copy2(script, target / script.name)
+    norm_src = PACKAGED_PACK / "normalized"
+    if norm_src.is_dir():
+        norm_dst = target / "normalized"
+        norm_dst.mkdir(exist_ok=True)
+        for name in _SEED_NORMALIZED:
+            f = norm_src / name
+            if f.is_file():
+                shutil.copy2(f, norm_dst / name)
     return True
 
 

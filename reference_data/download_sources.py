@@ -14,8 +14,23 @@ from __future__ import annotations
 import argparse, hashlib, json, os, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.request import Request, urlopen
+from urllib.request import Request, urlopen, build_opener, HTTPSHandler
 from urllib.error import HTTPError, URLError
+
+try:
+    import certifi, ssl as _ssl
+    _SSL_CTX = _ssl.create_default_context(cafile=certifi.where())
+except Exception:
+    _SSL_CTX = None
+
+
+def _open(req, timeout):
+    """urlopen with a certifi-backed TLS context when available — some
+    Python installs (e.g. python.org framework builds) ship without a
+    usable system CA bundle."""
+    if _SSL_CTX is not None:
+        return build_opener(HTTPSHandler(context=_SSL_CTX)).open(req, timeout=timeout)
+    return urlopen(req, timeout=timeout)
 
 HERE = Path(__file__).resolve().parent
 MANIFEST = HERE / "sources.json"
@@ -59,7 +74,7 @@ def download_one(source: dict, overwrite: bool = False) -> dict:
     tmp = dest.with_suffix(dest.suffix + ".part")
     request = Request(url, headers={"User-Agent": "FieldProof-ReferenceData-Importer/1.0 (research data integration; respect publisher terms)", "Accept": "*/*"})
     try:
-        with urlopen(request, timeout=90) as response, tmp.open("wb") as target:
+        with _open(request, timeout=90) as response, tmp.open("wb") as target:
             status = getattr(response, "status", 200)
             if status < 200 or status >= 300:
                 raise RuntimeError(f"Publisher returned HTTP {status}")

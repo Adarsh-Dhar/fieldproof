@@ -76,16 +76,21 @@ def status() -> dict:
 def datasets() -> list[dict]:
     """Registered datasets with record counts and licence summary."""
     with db.connect() as conn:
+        # One pass over the source_id index instead of two correlated
+        # subqueries per dataset (much faster on large reference DBs).
+        counts = {
+            row["source_id"]: (row["n"], row["prev"])
+            for row in conn.execute(
+                "SELECT source_id, COUNT(*) AS n, "
+                " SUM(is_preview_record) AS prev "
+                "FROM external_reference_records GROUP BY source_id")
+        }
         rows = conn.execute(
-            "SELECT d.*, "
-            " (SELECT COUNT(*) FROM external_reference_records r "
-            "  WHERE r.source_id = d.source_id) AS record_count, "
-            " (SELECT COUNT(*) FROM external_reference_records r "
-            "  WHERE r.source_id = d.source_id AND r.is_preview_record=1) "
-            "  AS preview_records "
-            "FROM external_reference_datasets d ORDER BY d.source_id").fetchall()
+            "SELECT * FROM external_reference_datasets ORDER BY source_id"
+        ).fetchall()
     out = []
     for row in rows:
+        n, prev = counts.get(row["source_id"], (0, 0))
         try:
             groups = json.loads(row["organism_groups_json"] or "[]")
             caveats = json.loads(row["caveats_json"] or "[]")
@@ -99,8 +104,8 @@ def datasets() -> list[dict]:
             "licence": row["licence"], "licence_url": row["licence_url"],
             "attribution": row["attribution"], "landing_url": row["landing_url"],
             "download_url": row["download_url"], "caveats": caveats,
-            "record_count": row["record_count"],
-            "preview_records": row["preview_records"],
+            "record_count": n,
+            "preview_records": prev or 0,
             "licence_class": licensing.classify(row["licence"]),
         })
     return out

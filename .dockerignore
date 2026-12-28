@@ -1,0 +1,20 @@
+# Generated biodiversity reference-data artifacts — rebuild inside the
+# container or mount a populated FIELDPROOF_REFERENCE_DATA_DIR volume.
+# Keep: sources.json, schemas/, *.py scripts, preview CSVs, requirements-optional.txt
+reference_data/raw/
+reference_data/normalized/reference_records.csv
+reference_data/normalized/reference_records.jsonl
+reference_data/normalized/nbn_atlas_occurrences.csv
+reference_data/fieldproof_reference_data.sqlite
+reference_data/fieldproof_reference_data.sqlite-*
+reference_data/reports/
+reference_data/__pycache__/
+
+# Python caches
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Tests/evaluation scratch
+evaluation/results/

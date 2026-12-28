@@ -11,7 +11,18 @@ import argparse,csv,json,os,sys,time
 from datetime import datetime,timezone
 from pathlib import Path
 from urllib.parse import urlencode
-from urllib.request import Request,urlopen
+from urllib.request import Request,urlopen,build_opener,HTTPSHandler
+
+try:
+ import certifi,ssl as _ssl
+ _SSL_CTX=_ssl.create_default_context(cafile=certifi.where())
+except Exception:
+ _SSL_CTX=None
+
+def _open(req,timeout):
+ if _SSL_CTX is not None:
+  return build_opener(HTTPSHandler(context=_SSL_CTX)).open(req,timeout=timeout)
+ return urlopen(req,timeout=timeout)
 
 HERE=Path(__file__).resolve().parent
 
@@ -47,7 +58,7 @@ def main():
   params={"q":"*:*","fq":"-occurrence_status:\"absent\"","lat":args.lat,"lon":args.lon,"radius":args.radius_km,"pageSize":n,"start":start}
   url=BASE+"?"+urlencode(params)
   req=Request(url,headers={"User-Agent":"FieldProof-ReferenceData-Importer/1.0","Accept":"application/json"})
-  with urlopen(req,timeout=args.timeout) as r: payload=json.loads(r.read().decode("utf-8"))
+  with _open(req,timeout=args.timeout) as r: payload=json.loads(r.read().decode("utf-8"))
   rows=payload.get("occurrences") or payload.get("records") or payload.get("results") or []
   if not isinstance(rows,list): raise RuntimeError("Unexpected NBN response structure; inspect raw API response")
   for item in rows:

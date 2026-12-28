@@ -1,71 +1,99 @@
 {
-  "created_at": "2026-12-28T05:02:17.630334+00:00",
+  "created_at": "2026-12-28T06:13:59.366985+00:00",
   "output": "normalized/reference_records.csv",
-  "rows": 4,
+  "rows": 349504,
   "rows_by_source": {
     "national_woodland_bat_survey_2021_2024": {
-      "rows": 4,
-      "status": "official_preview_only"
+      "rows": 1813,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 1813,
+      "rows_capped": false
     },
     "natural_england_gcn_dll_edna_hsi_2017_2019": {
-      "rows": 0,
-      "status": "no_local_data"
+      "rows": 5865,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 5865,
+      "rows_capped": false
     },
     "natural_england_gcn_class_survey_licence_returns": {
-      "rows": 0,
-      "status": "no_local_data"
+      "rows": 23710,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 23710,
+      "rows_capped": false
     },
     "environment_agency_freshwater_fish_counts": {
-      "rows": 0,
-      "status": "no_local_data"
+      "rows": 50000,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 373946,
+      "rows_capped": true
     },
     "environment_agency_freshwater_fish_sites": {
-      "rows": 0,
-      "status": "no_local_data"
+      "rows": 16885,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 16885,
+      "rows_capped": false
     },
     "environment_agency_freshwater_macroinvertebrates": {
-      "rows": 0,
-      "status": "no_local_data"
+      "rows": 50000,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 7920606,
+      "rows_capped": true
     },
     "environment_agency_biosys_taxon_info": {
-      "rows": 0,
-      "status": "no_local_data"
+      "rows": 28665,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 28665,
+      "rows_capped": false
     },
     "environment_agency_trac_fish_counts": {
-      "rows": 0,
-      "status": "no_local_data"
+      "rows": 50000,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 59750,
+      "rows_capped": true
     },
     "environment_agency_trac_benthic_invertebrates": {
-      "rows": 0,
-      "status": "no_local_data"
+      "rows": 50000,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 307287,
+      "rows_capped": true
     },
     "uk_poms_pan_trap_2017_2023": {
-      "rows": 0,
-      "status": "no_local_data"
+      "rows": 44083,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 44083,
+      "rows_capped": false
     },
     "uk_poms_fit_counts_2017_2023": {
-      "rows": 0,
-      "status": "no_local_data"
+      "rows": 16510,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 16510,
+      "rows_capped": false
     },
     "environment_agency_otter_surveys_1977_2010": {
-      "rows": 0,
-      "status": "no_local_data"
+      "rows": 3337,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 3337,
+      "rows_capped": false
     },
     "natural_england_wild_beaver_catchments_2025": {
-      "rows": 0,
-      "status": "no_local_data"
+      "rows": 107,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 107,
+      "rows_capped": false
     },
     "ukbms_butterfly_occurrence_records": {
       "rows": 0,
       "status": "no_local_data"
     },
     "ukbms_butterfly_site_locations_2021": {
-      "rows": 0,
-      "status": "no_local_data"
+      "rows": 5529,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 5529,
+      "rows_capped": false
     },
     "nbn_atlas_nearby_occurrence_api": {
-      "rows": 0,
-      "status": "no_local_data"
+      "rows": 3000,
+      "status": "downloaded_source_rows"
     },
     "bto_wetland_bird_survey": {
       "rows": 0,

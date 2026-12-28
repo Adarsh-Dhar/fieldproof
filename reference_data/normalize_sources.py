@@ -6,7 +6,7 @@ project observations.csv file: external records must not be mistaken for
 first-hand project survey observations.
 """
 from __future__ import annotations
-import argparse, csv, hashlib, json, math, os, re, zipfile
+import argparse, csv, hashlib, json, math, os, re, subprocess, sys, zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -92,8 +92,10 @@ def make_row(src, raw, source_file, source_row, record_kind=None, geometry=None)
     quantity=maybe_float(pick(raw,"quantity"))
     out={k:"" for k in FIELDS}
     out.update(meta)
+    # record_id must be URL-path safe: source_file can contain '/'.
+    safe_sf=re.sub(r"[^A-Za-z0-9_.!:-]","_",str(source_file))
     out.update({
-      "record_id":f"{src['id']}:{eid}","source_record_id":eid,
+      "record_id":f"{src['id']}:{eid}:{safe_sf}:{source_row}","source_record_id":eid,
       "record_kind":record_kind or ("occurrence" if sci else "unknown"),
       "taxon_group":";".join(src.get("organism_groups",[])),"scientific_name":sci,"common_name":common,
       "event_date":date,"occurrence_status":pick(raw,"status"),"basis_of_record":pick(raw,"basis"),
@@ -220,6 +222,24 @@ def iter_source_files(src):
             except zipfile.BadZipFile:
                 print(f"WARN: invalid ZIP archive: {path}")
 
+def reservoir_sample(items,k):
+    """Uniform random sample of up to k items (reservoir sampling, fixed seed).
+
+    Returns (sample, total_seen) so callers can report how many source rows
+    were considered versus kept."""
+    import random
+    rng=random.Random(42)
+    res=[]; n=0
+    for it in items:
+        n+=1
+        if len(res)<k:
+            res.append(it)
+        else:
+            j=rng.randrange(n)
+            if j<k: res[j]=it
+    return res,n
+
+
 def iter_nbn_adapter_rows(src):
     """Read the optional location-bounded NBN adapter CSV into the common schema."""
     path=OUT/"nbn_atlas_occurrences.csv"
@@ -243,6 +263,10 @@ def iter_nbn_adapter_rows(src):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--source",action="append",default=[],help="Only normalize these source ids; repeatable.")
+    p.add_argument("--max-rows-per-source",type=int,default=None,
+                   help="Cap normalised rows per source via uniform random sampling "
+                        "(default: FIELDPROOF_MAX_ROWS_PER_SOURCE env or unlimited). "
+                        "Use when publisher archives are too large for the target store.")
     p.add_argument("--data-dir",default=None,
                    help="Persistent data root for raw/, normalized/, reports/ "
                         "(default: FIELDPROOF_REFERENCE_DATA_DIR or the pack directory)")
@@ -250,6 +274,11 @@ def main():
     global RAW,OUT
     data_dir=resolve_data_dir(args.data_dir)
     RAW=data_dir/"raw"; OUT=data_dir/"normalized"
+    max_rows=args.max_rows_per_source
+    if max_rows is None:
+        env=os.getenv("FIELDPROOF_MAX_ROWS_PER_SOURCE")
+        max_rows=int(env) if env else None
+    if max_rows is not None and max_rows<1: p.error("--max-rows-per-source must be >= 1")
     registry=json.loads((HERE/"sources.json").read_text(encoding="utf-8"))["sources"]
     selected=[s for s in registry if not args.source or s["id"] in args.source]
     OUT.mkdir(parents=True,exist_ok=True)
@@ -269,22 +298,34 @@ def main():
             if src.get("normalizer") in ("manual_request","manual_import") and not has_manual_files:
                 per_source[src["id"]]={"rows":0,"status":"manual_or_controlled_access"}
                 continue
-            count=0
+            count=0; seen=None
             if src.get("normalizer")=="nbn_occurrence_api":
                 for normalized_row in iter_nbn_adapter_rows(src) or []:
                     writer.writerow(normalized_row)
                     count+=1; total+=1
             else:
-                for path,row,i,geometry in iter_source_files(src):
+                if max_rows is not None:
+                    sampled,seen=reservoir_sample(iter_source_files(src),max_rows)
+                    stream=iter(sampled)
+                else:
+                    stream=iter_source_files(src)
+                for path,row,i,geometry in stream:
                     kind="survey_metric" if src["id"]=="national_woodland_bat_survey_2021_2024" else None
-                    try:
-                        source_file=str(path.relative_to(data_dir))
-                    except ValueError:
+                    if isinstance(path,Path):
+                        try:
+                            source_file=str(path.relative_to(data_dir))
+                        except ValueError:
+                            source_file=str(path)
+                    else:
                         source_file=str(path)
                     writer.writerow(make_row(src,row,source_file,i,kind,geometry))
                     count+=1; total+=1
             if count:
-                per_source[src["id"]]={"rows":count,"status":"downloaded_source_rows"}
+                entry={"rows":count,"status":"downloaded_source_rows"}
+                if seen is not None:
+                    entry["source_rows_seen"]=seen
+                    entry["rows_capped"]=seen>count
+                per_source[src["id"]]=entry
             else:
                 fallback=[r for r in preview_rows if r.get("source_id")==src["id"]]
                 for r in fallback:
@@ -294,7 +335,16 @@ def main():
                     writer.writerow(out)
                     count+=1; total+=1
                 per_source[src["id"]]={"rows":count,"status":"official_preview_only" if count else "no_local_data"}
-    report={"created_at":datetime.now(timezone.utc).isoformat(),"output":str(outpath.relative_to(data_dir)),"rows":total,"rows_by_source":per_source,"notes":["This is a best-effort common-field mapping; original source files and raw_properties_json must be retained.","A blank verification_status means the source file did not map a verification field; it must not be interpreted as verified.","This file contains external reference data, not project-collected survey evidence.","is_preview_record=true means the row was extracted only from a limited public preview, not the complete dataset.","Source-specific joins, units, sampling protocols and CRS definitions must be checked before scientific analysis."]}
+    enrich_note="source-specific enrichment not run"
+    enrich_script=HERE/"enrich_normalized.py"
+    if enrich_script.exists() and total:
+        proc=subprocess.run([sys.executable,str(enrich_script),"--data-dir",str(data_dir)],capture_output=True,text=True)
+        if proc.returncode==0:
+            enrich_note="source-specific field enrichment applied (taxon-key joins, source CRS columns, sample joins, 1km grid centroids)"
+        else:
+            enrich_note=f"source-specific enrichment failed: {proc.stderr.strip()[:200]}"
+            print(f"WARN: enrichment failed: {proc.stderr.strip()[:300]}",file=sys.stderr)
+    report={"created_at":datetime.now(timezone.utc).isoformat(),"output":str(outpath.relative_to(data_dir)),"rows":total,"rows_by_source":per_source,"enrichment":enrich_note,"notes":["This is a best-effort common-field mapping; original source files and raw_properties_json must be retained.","A blank verification_status means the source file did not map a verification field; it must not be interpreted as verified.","This file contains external reference data, not project-collected survey evidence.","is_preview_record=true means the row was extracted only from a limited public preview, not the complete dataset.","Source-specific joins, units, sampling protocols and CRS definitions must be checked before scientific analysis."]}
     (data_dir/"reports"/"normalization_report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
     print(json.dumps(report,indent=2))
     return 0

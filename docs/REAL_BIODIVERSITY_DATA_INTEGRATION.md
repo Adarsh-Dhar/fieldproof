@@ -49,7 +49,41 @@ See `reference_data/schemas/external_reference_record.schema.json`. Key fields i
 
 The normalizer keeps raw source properties in `raw_properties_json` and original data under `raw/`. It also marks partial publisher previews using `is_preview_record=true`; these must never be mistaken for complete datasets. Darwin Core `occurrence.txt` is supported as a tab-delimited source member. XLSX is supported with optional `openpyxl`, legacy XLS with optional `xlrd`; shapefiles are not parsed by this starter importer. Source-specific joins and units must be checked against the publisher's metadata before scientific analysis.
 
-## Current populated sample
+## Populated dataset (real downloads)
+
+The pack has been populated with real publisher data: **349,502 records
+across 15 datasets** (~1.0 GB SQLite). Reproduce with:
+
+```bash
+python reference_data/download_sources.py --all-open   # 14/15 open sources
+python reference_data/download_nbn_occurrences.py --lat <lat> --lon <lon> \
+    --radius-km 5 --max-records 3000 --accept-nbn-terms
+python reference_data/normalize_sources.py --max-rows-per-source 50000
+python reference_data/import_into_sqlite.py --replace
+```
+
+- Four EA "TAXA" archives contain millions of rows (macroinvertebrates alone
+  had 7.9 M). `--max-rows-per-source` keeps a uniform random sample
+  (reservoir sampling, fixed seed) so the reference DB stays usable; the
+  normalization report records `source_rows_seen`/`rows_capped` per source.
+  Raise the cap or run uncapped where disk allows.
+- `enrich_normalized.py` (run automatically by `normalize_sources.py`)
+  performs the documented source-specific joins the generic mapper cannot:
+  Biosys `TAXON_LIST_ITEM_KEY` → taxon names, INV `SITE_ID`/`SAMPLE_ID` →
+  coordinates/dates, EA `*_RANKED_EASTING/NORTHING` + `SITE_FULL_*` →
+  WGS84, UKPoMS `x1km_square` → 1 km-grid centroids. It only fills empty
+  fields and never alters `raw_properties_json`.
+- `ukbms_butterfly_occurrence_records` could not be downloaded
+  (registry.nbnatlas.org returns HTTP 403); UKBMS site locations are
+  imported instead. BTO/ARG/PTES remain controlled-access.
+- Generated artifacts (`raw/`, large `normalized/` outputs, the SQLite DB,
+  `reports/`) are git-ignored and docker-ignored. In Docker, seed the
+  `fieldproof-data` volume by running the download/normalize/import
+  pipeline inside the container or copying a populated
+  `reference_data/` into `/data/reference_data`.
+- Live NBN Atlas search (`POST /biodiversity/nbn/search`) is enabled by
+  default in docker-compose (`FIELDPROOF_NBN_ENABLED:-1`); results are
+  bounded, read-only and never persisted.
 
 `normalized/reference_records_preview.csv` contains exactly four source rows shown in the public National Data Library preview for the National Woodland Bat Survey. They are verified **activity index metrics** for a delocalised NFI square, not individual bat sightings. The normalized point coordinate is the bounding-box centroid and carries a conservative half-diagonal uncertainty; the projected source polygon and original coordinates are preserved. The preview shows a 10-day survey interval, 27 monitoring point-nights and species-level/genus-level activity rows for Myotis, Nyctalus noctula, Pipistrellus pipistrellus and Pipistrellus pygmaeus. Only four preview rows are included; the full CSV is not bundled in this repository snapshot.
 

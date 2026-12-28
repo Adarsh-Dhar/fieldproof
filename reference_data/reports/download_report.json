@@ -1,11 +1,124 @@
 {
-  "created_at": "2026-12-28T04:26:02.726373+00:00",
+  "created_at": "2026-12-28T05:21:25.024658+00:00",
+  "data_dir": "/Users/adarsh/Documents/fieldproof-zyrelix/reference_data",
   "results": [
     {
       "source_id": "national_woodland_bat_survey_2021_2024",
+      "status": "downloaded",
+      "path": "raw/national_woodland_bat_survey_2021_2024/National_Woodland_Bat_Survey_2021_24.csv",
+      "bytes": 769331,
+      "sha256": "8556647d60d288a3e98a872afd9a5623f5c6a0d09fae84388e81b2fb47b61bd7",
+      "downloaded_at": "2026-12-28T05:14:51.536563+00:00"
+    },
+    {
+      "source_id": "natural_england_gcn_dll_edna_hsi_2017_2019",
+      "status": "downloaded",
+      "path": "raw/natural_england_gcn_dll_edna_hsi_2017_2019/GCN_DLL_Pond_Surveys_2017_2019.geojson.zip",
+      "bytes": 399208,
+      "sha256": "c09607c47782e6a04c1d6ccfe7b7313568ec67aa3ef94373f81c4137c585e030",
+      "downloaded_at": "2026-12-28T05:14:55.403289+00:00"
+    },
+    {
+      "source_id": "natural_england_gcn_class_survey_licence_returns",
+      "status": "downloaded",
+      "path": "raw/natural_england_gcn_class_survey_licence_returns/GCN_Class_Survey_Licence_Returns_England.geojson.zip",
+      "bytes": 401708,
+      "sha256": "b7190620966bef5ef4afd57cc299c8f5c90c4a2265aac0cf1f383f84a974dd99",
+      "downloaded_at": "2026-12-28T05:14:59.048256+00:00"
+    },
+    {
+      "source_id": "environment_agency_freshwater_fish_counts",
+      "status": "downloaded",
+      "path": "raw/environment_agency_freshwater_fish_counts/EA_Freshwater_Fish_Counts_NFPD.zip",
+      "bytes": 8604298,
+      "sha256": "d4253349d95ad0adae2351bd18cf17220f5ca9e64777f469139604c99de34b75",
+      "downloaded_at": "2026-12-28T05:15:37.689902+00:00"
+    },
+    {
+      "source_id": "environment_agency_freshwater_fish_sites",
+      "status": "downloaded",
+      "path": "raw/environment_agency_freshwater_fish_sites/EA_Freshwater_Fish_Sites_NFPD.zip",
+      "bytes": 402594,
+      "sha256": "886061cf6534e9bee2aeeba46f92dd987bf2ac5a5e2c66ebbef01e903f9d0820",
+      "downloaded_at": "2026-12-28T05:15:40.022182+00:00"
+    },
+    {
+      "source_id": "environment_agency_freshwater_macroinvertebrates",
+      "status": "downloaded",
+      "path": "raw/environment_agency_freshwater_macroinvertebrates/EA_Freshwater_River_Macroinvertebrates_Biosys.zip",
+      "bytes": 62522582,
+      "sha256": "e5f2a642fd6cdd59b6e0442a347d39b2407b9bde53d308f59da0c38d134eb7de",
+      "downloaded_at": "2026-12-28T05:20:12.898018+00:00"
+    },
+    {
+      "source_id": "environment_agency_biosys_taxon_info",
+      "status": "downloaded",
+      "path": "raw/environment_agency_biosys_taxon_info/EA_Biosys_Taxon_Info.zip",
+      "bytes": 829875,
+      "sha256": "df5718a86fae2de2b8f2185d9678cd74ea1235674447e71f0853cd6def6f9114",
+      "downloaded_at": "2026-12-28T05:20:29.141697+00:00"
+    },
+    {
+      "source_id": "environment_agency_trac_fish_counts",
+      "status": "downloaded",
+      "path": "raw/environment_agency_trac_fish_counts/EA_Transitional_Coastal_Fish_Counts.zip",
+      "bytes": 793944,
+      "sha256": "589ca512a66ecf76209fc6abbd06675f7b49820cd8ed2d656c3ee1957269c8c1",
+      "downloaded_at": "2026-12-28T05:20:31.392601+00:00"
+    },
+    {
+      "source_id": "environment_agency_trac_benthic_invertebrates",
+      "status": "downloaded",
+      "path": "raw/environment_agency_trac_benthic_invertebrates/EA_Transitional_Coastal_Benthic_Invertebrates.zip",
+      "bytes": 2783928,
+      "sha256": "a2626ee97a9367064db2ec88d7b90ce9c3150e33b57e9b0f3069938c9fe2df21",
+      "downloaded_at": "2026-12-28T05:20:39.139006+00:00"
+    },
+    {
+      "source_id": "uk_poms_pan_trap_2017_2023",
+      "status": "downloaded",
+      "path": "raw/uk_poms_pan_trap_2017_2023/UK_PoMS_Pan_Trap_2017_2023.zip",
+      "bytes": 886640,
+      "sha256": "8c95996b5b82d7d90bb664933b7e9e9b07ecd5d70ad9ab79abb89c3a0a5e3069",
+      "downloaded_at": "2026-12-28T05:21:04.352396+00:00"
+    },
+    {
+      "source_id": "uk_poms_fit_counts_2017_2023",
+      "status": "downloaded",
+      "path": "raw/uk_poms_fit_counts_2017_2023/UK_PoMS_Flower_Insect_Timed_Counts_2017_2023.zip",
+      "bytes": 699352,
+      "sha256": "e6bdedfb22be3bbc6eca0ba6824b668169edc9e7fc8976a49a5594c4ac5bc453",
+      "downloaded_at": "2026-12-28T05:21:12.988161+00:00"
+    },
+    {
+      "source_id": "environment_agency_otter_surveys_1977_2010",
+      "status": "downloaded",
+      "path": "raw/environment_agency_otter_surveys_1977_2010/EA_Otter_Surveys_1977_2010.xls",
+      "bytes": 1286656,
+      "sha256": "8c011d4f3f5aa652689e734fd01e8456f885a52b217cdc0967ec037c799f20cc",
+      "downloaded_at": "2026-12-28T05:21:16.093200+00:00"
+    },
+    {
+      "source_id": "natural_england_wild_beaver_catchments_2025",
+      "status": "downloaded",
+      "path": "raw/natural_england_wild_beaver_catchments_2025/Natural_England_Wild_Beaver_Catchments_2025.geojson.zip",
+      "bytes": 520969,
+      "sha256": "fc9d06cb59b1138ceeb2cce572820093ece87bfabc1c6df690a2e2e08cc09f91",
+      "downloaded_at": "2026-12-28T05:21:22.168388+00:00"
+    },
+    {
+      "source_id": "ukbms_butterfly_occurrence_records",
       "status": "failed",
-      "error": "URLError: <urlopen error [Errno -3] Temporary failure in name resolution>",
-      "url": "https://environment.data.gov.uk/api/file/download?fileDataSetId=552656e0-93a7-4ad9-9d9f-f186b3b5836c&fileName=National+Woodland+Bat+Survey+Data+2021-24.csv"
+      "error": "HTTPError: HTTP Error 403: Forbidden",
+      "url": "https://registry.nbnatlas.org/archives/dr1206/dr1206.zip"
+    },
+    {
+      "source_id": "ukbms_butterfly_site_locations_2021",
+      "status": "downloaded",
+      "path": "raw/ukbms_butterfly_site_locations_2021/UKBMS_Site_Locations_2021_v2.zip",
+      "bytes": 164579,
+      "sha256": "f2d8f715fefa460338d70ac7f9e0b64e9e09bee626c082d8637e8a0e1f8a729d",
+      "downloaded_at": "2026-12-28T05:21:25.024470+00:00"
     }
   ]
 }

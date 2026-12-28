@@ -98,6 +98,8 @@ CREATE INDEX IF NOT EXISTS idx_extref_taxon ON external_reference_records(scient
 CREATE INDEX IF NOT EXISTS idx_extref_location ON external_reference_records(latitude, longitude);
 CREATE INDEX IF NOT EXISTS idx_extref_event_date ON external_reference_records(event_date, event_date_start, event_date_end);
 CREATE INDEX IF NOT EXISTS idx_extref_source ON external_reference_records(source_id);
+CREATE INDEX IF NOT EXISTS idx_extref_preview ON external_reference_records(is_preview_record);
+CREATE INDEX IF NOT EXISTS idx_extref_source_preview ON external_reference_records(source_id, is_preview_record);
 """
 
 def as_float(value):
@@ -169,13 +171,14 @@ def main():
         insert_cols = TEXT_FIELDS + NUMERIC_FIELDS + ["geometry_json", "source_row", "not_project_survey_evidence", "is_preview_record"]
         sql = "INSERT OR REPLACE INTO external_reference_records (" + ",".join(insert_cols) + ") VALUES (" + ",".join("?" for _ in insert_cols) + ")"
         batch = []
-        BATCH_SIZE = int(os.getenv("FIELDPROOF_REFERENCE_BATCH_SIZE", "1000"))
+        BATCH_SIZE = int(os.getenv("FIELDPROOF_REFERENCE_BATCH_SIZE", "500"))
 
         def flush():
             if batch:
                 conn.executemany(sql, batch)
                 batch.clear()
 
+        csv.field_size_limit(100_000_000)
         with csv_path.open("r",encoding="utf-8-sig",newline="") as f, jsonl_path.open("w",encoding="utf-8") as jf:
             reader = csv.DictReader(f)
             for row in reader:
