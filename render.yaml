@@ -11,13 +11,15 @@ services:
     name: fieldproof-api
     runtime: python
     plan: starter
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install -r requirements.txt && pip install -r reference_data/requirements-optional.txt
     startCommand: uvicorn fieldproof.api:app --host 0.0.0.0 --port $PORT --workers 1
     healthCheckPath: /healthz
     disk:
       name: fieldproof-data
       mountPath: /data
-      sizeGB: 1
+      # The populated biodiversity reference pack needs roughly 3 GB for raw
+      # downloads, normalized CSV/JSONL and the SQLite DB, plus app data.
+      sizeGB: 5
     envVars:
       - key: FIELDPROOF_ENV
         value: production
@@ -26,6 +28,12 @@ services:
         value: /data/runs
       - key: FIELDPROOF_PROJECTS
         value: /data/projects
+      # Biodiversity reference data persists on the same disk. Populate it
+      # after deploy with reference_data/bootstrap_reference_data.py.
+      - key: FIELDPROOF_REFERENCE_DATA_DIR
+        value: /data/reference_data
+      - key: FIELDPROOF_REFERENCE_DB
+        value: /data/reference_data/fieldproof_reference_data.sqlite
       - key: FIELDPROOF_MODEL
         value: gemini-3.1-flash-lite
       - key: FIELDPROOF_AGENT_MIN_INTERVAL

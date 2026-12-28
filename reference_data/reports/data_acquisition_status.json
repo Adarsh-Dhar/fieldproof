@@ -1,21 +1,48 @@
 {
-  "status": "starter_pack_created_not_full_bulk_download",
-  "created_at": "2026-12-28",
+  "status": "partial_bulk_reference_data_imported",
+  "generated_at": "2026-12-28T08:08:27.688221+00:00",
   "registered_source_count": 20,
   "direct_open_download_source_count": 15,
   "restricted_or_request_or_api_source_count": 5,
+  "download_report_created_at": "2026-12-28T05:21:25.024658+00:00",
+  "downloaded_source_count": 14,
+  "failed_downloads": [
+    {
+      "source_id": "ukbms_butterfly_occurrence_records",
+      "status": "failed",
+      "error": "HTTPError: HTTP Error 403: Forbidden",
+      "url": "https://registry.nbnatlas.org/archives/dr1206/dr1206.zip"
+    }
+  ],
+  "missing_open_downloads": [
+    "ukbms_butterfly_occurrence_records"
+  ],
+  "normalization_report_created_at": "2026-12-28T08:04:59.531675+00:00",
+  "normalized_csv_rows": 349504,
+  "normalization_report_rows": 349504,
+  "database_records": 349504,
+  "preview_records_in_database": 0,
   "bundled_real_source_rows": 4,
-  "bundled_rows_source": "National Woodland Bat Survey - Verified Bat Activity 2021-2024 public CSV preview",
+  "sampled_source_ids": [
+    "environment_agency_freshwater_fish_counts",
+    "environment_agency_freshwater_macroinvertebrates",
+    "environment_agency_trac_benthic_invertebrates",
+    "environment_agency_trac_fish_counts"
+  ],
+  "manual_or_controlled_source_ids": [
+    "arg_uk_record_pool",
+    "bto_wetland_bird_survey",
+    "ptes_dormouse_monitoring",
+    "ptes_water_vole_monitoring"
+  ],
   "complete_publisher_bulk_files_downloaded": false,
-  "reason": "The execution environment could not retrieve the publishers\u2019 binary bulk files. The pack provides verified download URLs and local download scripts; run them on a machine with internet access.",
-  "important": "Four bat rows only are from the public CSV preview. These are corrected activity-index metrics at delocalised National Forest Inventory grid-square level, not individual bat sightings. No records for other taxa are bundled as downloaded observations.",
   "external_records_are_project_survey_evidence": false,
-  "how_to_complete": "Run reference_data/download_sources.py for selected direct sources, then reference_data/normalize_sources.py, reference_data/import_into_sqlite.py --replace, and reference_data/validate_pack.py.",
-  "binary_download_attempt": {
-    "source_id": "national_woodland_bat_survey_2021_2024",
-    "attempted_at": "2026-12-28",
-    "result": "failed_in_this_execution_environment",
-    "error": "URLError: [Errno -3] Temporary failure in name resolution",
-    "meaning": "This is an execution-environment network restriction, not evidence that the publisher link is unavailable. The download script is included for a network-enabled machine."
-  }
+  "reason": "Open publisher downloads were imported with documented sampling/manual-access gaps. Controlled-access and per-record-licence sources still require provider approval.",
+  "how_to_complete": "Run reference_data/bootstrap_reference_data.py with the project latitude/longitude for the optional bounded NBN Atlas adapter, or run download_sources.py --all-open, download_nbn_occurrences.py, normalize_sources.py and import_into_sqlite.py --replace.",
+  "notes": [
+    "Several EA archives are sampled with --max-rows-per-source; see normalization_report.json rows_by_source.",
+    "UKBMS occurrence archive returned HTTP 403 in the recorded download attempt.",
+    "BTO, ARG UK and PTES datasets require account, request or controlled access.",
+    "External reference rows are not project-collected survey evidence."
+  ]
 }

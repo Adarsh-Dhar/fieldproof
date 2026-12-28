@@ -2873,17 +2873,19 @@ def biodiversity_export(request: Request = None,
 
 
 @app.post("/biodiversity/import")
-def biodiversity_import(request: Request = None):
+def biodiversity_import(request: Request = None, normalize: bool = True):
     """Re-run normalize + SQLite import from the data dir's raw/ downloads.
 
     Synchronous; intended for operator use after download_sources.py /
-    download_nbn_occurrences.py have populated raw/. Requires projects.manage
-    (operational permission — imports rewrite the reference DB).
+    download_nbn_occurrences.py have populated raw/. `normalize=false` reuses
+    the existing normalized CSV and only rebuilds the SQLite reference DB.
+    Requires projects.manage (operational permission — imports rewrite the
+    reference DB).
     """
     _require(request, "projects.manage")
     from .biodiversity import import_service
     try:
-        return import_service.run_import()
+        return import_service.run_import(normalize=normalize)
     except Exception as exc:
         raise HTTPException(500, f"reference import failed: {exc}")
 

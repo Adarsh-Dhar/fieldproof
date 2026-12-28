@@ -26,13 +26,21 @@ Option A (recommended): **Blueprint**
 
 Option B: manual web service
 
-- Runtime: Python 3.12 · Build: `pip install -r requirements.txt` ·
+- Runtime: Python 3.12 · Build: `pip install -r requirements.txt && pip install -r reference_data/requirements-optional.txt` ·
   Start: `uvicorn fieldproof.api:app --host 0.0.0.0 --port $PORT --workers 1`
 - Health check path: `/healthz`
 - Add a **persistent disk** (paid plans only) mounted at `/data`, and set
   `FIELDPROOF_OUTPUT=/data/runs`, `FIELDPROOF_PROJECTS=/data/projects`.
   Without the disk, SQLite stores and uploaded evidence are wiped on
   every redeploy — do not run production on the free tier.
+- **Biodiversity reference data:** `render.yaml` mounts the pack under
+  `/data/reference_data` and provisions a 5 GB disk because the populated
+  reference pack needs ~3 GB for raw downloads, normalized CSV/JSONL and the
+  SQLite DB. After deploy, run the bootstrap inside the service shell or a
+  one-off job: `python reference_data/bootstrap_reference_data.py
+  --nbn-lat <lat> --nbn-lon <lon> --nbn-max-records 3000 --accept-nbn-terms`.
+  The optional NBN adapter is location-specific; omit it for a national-only
+  reference DB.
 - **Image coordinate scanning:** the backend OCRs image pixels for
   burned-in coordinates and fails closed when it cannot — Render's native
   Python runtime has no `tesseract-ocr`, so on Render every raster image

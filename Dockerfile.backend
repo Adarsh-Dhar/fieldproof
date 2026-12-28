@@ -47,8 +47,11 @@ COPY evaluate.py ./evaluate.py
 # Biodiversity reference-data starter pack (manifest, schemas, scripts,
 # normalized previews). Mutable raw data, the SQLite reference DB and import
 # reports live on the /data volume via FIELDPROOF_REFERENCE_DATA_DIR; the app
-# seeds the volume from this packaged copy on first use.
+# seeds the volume from this packaged copy on first use. Optional workbook
+# readers are included so bootstrap_reference_data.py can process every
+# registered source format inside the container.
 COPY reference_data ./reference_data
+RUN pip install --no-cache-dir -r reference_data/requirements-optional.txt
 
 # Persistent state (projects, evidence, SQLite stores) lives on the volume.
 RUN mkdir -p /data/projects /data/runs /data/reference_data

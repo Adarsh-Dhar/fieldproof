@@ -13,14 +13,37 @@ The pack includes a real four-row preview extracted from the National Woodland B
 - `normalized/nwbs_bat_metrics_preview_source_rows.csv` — original source columns/values from those four preview rows.
 - `schemas/external_reference_record.schema.json` — common reference record schema.
 - `download_sources.py` — downloads open datasets into `raw/<source_id>/`, records byte counts and SHA-256 hashes.
-- `normalize_sources.py` — flattens supported CSV/GeoJSON/ZIP/Darwin Core occurrence tables into a common CSV while preserving raw properties. Darwin Core `occurrence.txt` members are tab-delimited; XLSX members are read with optional `openpyxl`; legacy XLS members are read with optional `xlrd`; shapefile members are not parsed by this starter importer.
 - `download_nbn_occurrences.py` — location-bounded NBN Atlas occurrence search adapter (requires an explicit acceptance of NBN terms); its CSV is merged into the canonical table by the normalizer.
+- `bootstrap_reference_data.py` — one-command fresh-deployment pipeline: open downloads → optional bounded NBN adapter → normalize → SQLite import → validation/report refresh.
+- `normalize_sources.py` — flattens supported CSV/GeoJSON/ZIP/Darwin Core occurrence tables into a common CSV while preserving raw properties. Darwin Core `occurrence.txt` members are tab-delimited; XLSX members are read with optional `openpyxl`; legacy XLS members are read with optional `xlrd`; shapefile members are not parsed by this starter importer.
 - `source_inventory.csv` — spreadsheet-friendly catalogue of all 20 registered sources.
 - `reports/` — acquisition status, download, normalisation and validation reports.
 
 ## Get the open source files
 
-Run from the FieldProof repository root:
+Run from the FieldProof repository root. For a fresh deployment or a full rebuild, prefer the bootstrap pipeline:
+
+```bash
+# Download all open sources, normalize with the default 50,000-row/source cap,
+# import into SQLite and refresh validation/acquisition reports.
+python reference_data/bootstrap_reference_data.py --max-rows-per-source 50000
+
+# Optional: add a bounded NBN Atlas occurrence search for one project location.
+# This is location-specific contextual data, not a national bulk download.
+python reference_data/bootstrap_reference_data.py \
+  --nbn-lat <project-lat> --nbn-lon <project-lon> \
+  --nbn-radius-km 5 --nbn-max-records 3000 --accept-nbn-terms
+```
+
+The same pipeline works inside the backend container against the persistent `/data` volume:
+
+```bash
+docker compose run --rm --build backend python reference_data/bootstrap_reference_data.py \
+  --nbn-lat <project-lat> --nbn-lon <project-lon> \
+  --nbn-max-records 3000 --accept-nbn-terms
+```
+
+For manual step-by-step operation:
 
 ```bash
 # List the registered data sources and access requirements

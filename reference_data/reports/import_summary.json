@@ -1,0 +1,13 @@
+{
+  "database": "/Users/adarsh/Documents/fieldproof-zyrelix/reference_data/fieldproof_reference_data.sqlite",
+  "jsonl": "/Users/adarsh/Documents/fieldproof-zyrelix/reference_data/normalized/reference_records.jsonl",
+  "datasets_registered": 20,
+  "normalized_rows_seen": 349504,
+  "rows_written": 349504,
+  "records_imported": 349504,
+  "skipped_oversized_rows": 0,
+  "skipped_missing_ids": 0,
+  "duplicate_record_ids": 0,
+  "preview_records": 0,
+  "project_survey_evidence_records": 0
+}

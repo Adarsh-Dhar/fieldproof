@@ -51,22 +51,35 @@ The normalizer keeps raw source properties in `raw_properties_json` and original
 
 ## Populated dataset (real downloads)
 
-The pack has been populated with real publisher data: **349,502 records
-across 15 datasets** (~1.0 GB SQLite). Reproduce with:
+The populated workspace contains **349,504 normalized reference rows across
+15 datasets**, imported into a ~1.0 GB SQLite database. The count includes
+survey measurements, monitoring sites, taxonomic lookups and aggregate
+records — it is not 349,504 individual animal sightings. Reproduce the
+pipeline with:
 
 ```bash
-python reference_data/download_sources.py --all-open   # 14/15 open sources
-python reference_data/download_nbn_occurrences.py --lat <lat> --lon <lon> \
-    --radius-km 5 --max-records 3000 --accept-nbn-terms
-python reference_data/normalize_sources.py --max-rows-per-source 50000
-python reference_data/import_into_sqlite.py --replace
+python reference_data/bootstrap_reference_data.py --max-rows-per-source 50000
+
+# Optional bounded NBN Atlas adapter for one project location:
+python reference_data/bootstrap_reference_data.py \
+    --nbn-lat <project-lat> --nbn-lon <project-lon> \
+    --nbn-radius-km 5 --nbn-max-records 3000 --accept-nbn-terms
+```
+
+For Docker, run the same script against the persistent `/data` volume:
+
+```bash
+docker compose run --rm --build backend \
+    python reference_data/bootstrap_reference_data.py \
+    --nbn-lat <project-lat> --nbn-lon <project-lon> \
+    --nbn-max-records 3000 --accept-nbn-terms
 ```
 
 - Four EA "TAXA" archives contain millions of rows (macroinvertebrates alone
   had 7.9 M). `--max-rows-per-source` keeps a uniform random sample
   (reservoir sampling, fixed seed) so the reference DB stays usable; the
   normalization report records `source_rows_seen`/`rows_capped` per source.
-  Raise the cap or run uncapped where disk allows.
+  Raise the cap or pass `--full` where disk allows.
 - `enrich_normalized.py` (run automatically by `normalize_sources.py`)
   performs the documented source-specific joins the generic mapper cannot:
   Biosys `TAXON_LIST_ITEM_KEY` → taxon names, INV `SITE_ID`/`SAMPLE_ID` →
@@ -77,10 +90,13 @@ python reference_data/import_into_sqlite.py --replace
   (registry.nbnatlas.org returns HTTP 403); UKBMS site locations are
   imported instead. BTO/ARG/PTES remain controlled-access.
 - Generated artifacts (`raw/`, large `normalized/` outputs, the SQLite DB,
-  `reports/`) are git-ignored and docker-ignored. In Docker, seed the
-  `fieldproof-data` volume by running the download/normalize/import
-  pipeline inside the container or copying a populated
-  `reference_data/` into `/data/reference_data`.
+  `reports/`) are git-ignored and docker-ignored. A fresh Docker volume
+  therefore starts with only the packaged preview until
+  `bootstrap_reference_data.py` (or the manual download/normalize/import
+  commands) populates `/data/reference_data`.
+- `POST /biodiversity/import` reruns normalize + import for an existing data
+  dir; `POST /biodiversity/import?normalize=false` rebuilds only the SQLite
+  DB from the current normalized CSV.
 - Live NBN Atlas search (`POST /biodiversity/nbn/search`) is enabled by
   default in docker-compose (`FIELDPROOF_NBN_ENABLED:-1`); results are
   bounded, read-only and never persisted.
@@ -134,7 +150,8 @@ The `fieldproof.biodiversity` package exposes the pack to the running app:
   (`FIELDPROOF_NBN_ENABLED=1`), bounded by `FIELDPROOF_NBN_TIMEOUT_SECONDS`
   and `FIELDPROOF_NBN_MAX_RECORDS_PER_QUERY`; results are never persisted.
 - `import_service.py` — runs `normalize_sources.py` +
-  `import_into_sqlite.py` against the data dir (`POST /biodiversity/import`).
+  `import_into_sqlite.py` against the data dir (`POST /biodiversity/import`;
+  `?normalize=false` rebuilds only the SQLite DB from the existing CSV).
 - `service.py` — audit-run snapshot (`meta/external_reference_context`)
   capturing dataset versions (DB sha256), filters, spatial/temporal scope and
   `external_context_ids`; rendered as a report section in Markdown and PDF.

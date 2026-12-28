@@ -1,20 +1,31 @@
 {
-  "at": "2026-12-28T05:02:17.688357+00:00",
+  "at": "2026-12-28T08:08:27.742160+00:00",
   "data_dir": "/Users/adarsh/Documents/fieldproof-zyrelix/reference_data",
   "db": "/Users/adarsh/Documents/fieldproof-zyrelix/reference_data/fieldproof_reference_data.sqlite",
-  "normalize": {
-    "returncode": 0
-  },
-  "import": {
-    "returncode": 0
-  },
+  "bootstrap": true,
+  "status": "completed",
+  "empty_import_rejected": false,
+  "download_failures": [],
+  "steps": [
+    {
+      "name": "validate_pack.py",
+      "returncode": 0,
+      "command": "/Users/adarsh/Documents/fieldproof-zyrelix/.venv/bin/python /Users/adarsh/Documents/fieldproof-zyrelix/reference_data/validate_pack.py --data-dir /Users/adarsh/Documents/fieldproof-zyrelix/reference_data --db /Users/adarsh/Documents/fieldproof-zyrelix/reference_data/fieldproof_reference_data.sqlite",
+      "stdout_tail": "{\n  \"status\": \"passed\",\n  \"generated_at\": \"2026-12-28T08:08:27.674388+00:00\",\n  \"registered_sources\": 20,\n  \"normalized_csv_rows\": 349504,\n  \"normalized_records\": 349504,\n  \"database_records\": 349504,\n  \"preview_records\": 0,\n  \"project_survey_evidence_misclassified\": 0,\n  \"note\": \"Validation compares the normalized CSV row count with the SQLite record count and checks source IDs, coordinates and evidence flags.\"\n}\n",
+      "stderr_tail": ""
+    }
+  ],
   "import_summary": {
     "database": "/Users/adarsh/Documents/fieldproof-zyrelix/reference_data/fieldproof_reference_data.sqlite",
     "jsonl": "/Users/adarsh/Documents/fieldproof-zyrelix/reference_data/normalized/reference_records.jsonl",
     "datasets_registered": 20,
-    "records_imported": 4,
+    "normalized_rows_seen": 349504,
+    "rows_written": 349504,
+    "records_imported": 349504,
     "skipped_oversized_rows": 0,
-    "preview_records": 4,
+    "skipped_missing_ids": 0,
+    "duplicate_record_ids": 0,
+    "preview_records": 0,
     "project_survey_evidence_records": 0
   }
 }

@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-12-28T06:13:59.366985+00:00",
+  "created_at": "2026-12-28T08:04:59.531675+00:00",
   "output": "normalized/reference_records.csv",
   "rows": 349504,
   "rows_by_source": {
@@ -112,6 +112,7 @@
       "status": "manual_or_controlled_access"
     }
   },
+  "enrichment": "source-specific field enrichment applied (taxon-key joins, source CRS columns, sample joins, 1km grid centroids)",
   "notes": [
     "This is a best-effort common-field mapping; original source files and raw_properties_json must be retained.",
     "A blank verification_status means the source file did not map a verification field; it must not be interpreted as verified.",

@@ -39,30 +39,36 @@ def _run_script(script: str, extra_args: list[str]) -> dict:
            *extra_args]
     proc = subprocess.run(cmd, capture_output=True, text=True, env=env,
                           timeout=int(os.getenv(
-                              "FIELDPROOF_REFERENCE_IMPORT_TIMEOUT", "1800")))
+                              "FIELDPROOF_REFERENCE_IMPORT_TIMEOUT", "7200")))
     return {"returncode": proc.returncode,
             "stdout_tail": proc.stdout[-4000:],
             "stderr_tail": proc.stderr[-4000:],
             "command": " ".join(cmd)}
 
 
-def run_import(progress=None) -> dict:
+def run_import(progress=None, normalize: bool = True) -> dict:
     """Normalize downloaded sources and import into the reference DB.
 
     `progress(stage, detail)` is an optional callback for job UIs.
+    `normalize=False` reuses the existing normalized CSV/JSONL inputs and only
+    rebuilds the SQLite DB — useful when refreshing reports or retrying an
+    import without repeating a long normalization pass.
     Fails closed: a non-zero script exit raises RuntimeError and nothing is
     reported as imported.
     """
     db.seed_if_needed()
     data_dir = db.data_dir()
 
-    if progress:
-        progress("normalize", "running normalize_sources.py")
-    norm = _run_script("normalize_sources.py", [])
-    if norm["returncode"] != 0:
-        raise RuntimeError(
-            f"normalize_sources.py failed ({norm['returncode']}): "
-            f"{norm['stderr_tail'] or norm['stdout_tail']}")
+    if normalize:
+        if progress:
+            progress("normalize", "running normalize_sources.py")
+        norm = _run_script("normalize_sources.py", [])
+        if norm["returncode"] != 0:
+            raise RuntimeError(
+                f"normalize_sources.py failed ({norm['returncode']}): "
+                f"{norm['stderr_tail'] or norm['stdout_tail']}")
+    else:
+        norm = {"returncode": None, "status": "skipped_existing_normalized_inputs"}
 
     if progress:
         progress("import", "running import_into_sqlite.py")
@@ -75,17 +81,24 @@ def run_import(progress=None) -> dict:
 
     report = {"at": datetime.now(timezone.utc).isoformat(),
               "data_dir": str(data_dir), "db": str(db.db_path()),
-              "normalize": {k: norm[k] for k in ("returncode",)},
+              "normalize": {k: norm.get(k) for k in ("returncode", "status")},
               "import": {k: imp[k] for k in ("returncode",)}}
-    try:
-        report["import_summary"] = json.loads(imp["stdout_tail"].strip().splitlines()[-1]) \
-            if imp["stdout_tail"].strip() else None
-    except (ValueError, IndexError):
-        # stdout_tail may be truncated; try parsing the whole tail as JSON
+    summary_path = data_dir / "reports" / "import_summary.json"
+    if summary_path.is_file():
         try:
-            report["import_summary"] = json.loads(imp["stdout_tail"])
+            report["import_summary"] = json.loads(summary_path.read_text(encoding="utf-8"))
         except ValueError:
             report["import_summary"] = None
+    else:
+        try:
+            report["import_summary"] = json.loads(imp["stdout_tail"].strip().splitlines()[-1]) \
+                if imp["stdout_tail"].strip() else None
+        except (ValueError, IndexError):
+            # stdout_tail may be truncated; try parsing the whole tail as JSON
+            try:
+                report["import_summary"] = json.loads(imp["stdout_tail"])
+            except ValueError:
+                report["import_summary"] = None
     reports_dir = data_dir / "reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
     (reports_dir / "last_import.json").write_text(json.dumps(report, indent=2))

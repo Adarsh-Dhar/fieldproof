@@ -140,8 +140,8 @@ def main():
                         "(default: FIELDPROOF_REFERENCE_DATA_DIR or the pack directory)")
     p.add_argument("--max-rows", type=int, default=int(os.getenv("FIELDPROOF_REFERENCE_MAX_ROWS", "500000")),
                    help="Safety cap on rows imported per run")
-    p.add_argument("--max-row-bytes", type=int, default=int(os.getenv("FIELDPROOF_REFERENCE_MAX_ROW_BYTES", "262144")),
-                   help="Skip rows whose serialized payload exceeds this many bytes")
+    p.add_argument("--max-row-bytes", type=int, default=int(os.getenv("FIELDPROOF_REFERENCE_MAX_ROW_BYTES", "1048576")),
+                   help="Skip rows whose serialized payload exceeds this many bytes (default: 1 MiB)")
     args = p.parse_args()
     data_dir = resolve_data_dir(args.data_dir)
     csv_path = args.csv or (data_dir / "normalized" / "reference_records.csv")
@@ -167,7 +167,11 @@ def main():
               (src["id"],src["title"],src["provider"],json.dumps(src.get("organism_groups",[])),src.get("data_kind"),src.get("period"),src.get("format"),src.get("access"),src.get("license"),src.get("license_url"),src.get("attribution"),src.get("landing_url"),src.get("download_url"),json.dumps(src.get("caveats",[])),json.dumps(src,ensure_ascii=False),registered_at))
         records = 0
         rows_seen = 0
+        rows_written = 0
         skipped_large = 0
+        skipped_missing = 0
+        duplicate_record_ids = 0
+        seen_record_ids = set()
         insert_cols = TEXT_FIELDS + NUMERIC_FIELDS + ["geometry_json", "source_row", "not_project_survey_evidence", "is_preview_record"]
         sql = "INSERT OR REPLACE INTO external_reference_records (" + ",".join(insert_cols) + ") VALUES (" + ",".join("?" for _ in insert_cols) + ")"
         batch = []
@@ -186,6 +190,7 @@ def main():
                 if rows_seen > args.max_rows:
                     raise SystemExit(f"Row limit reached ({args.max_rows}); refusing to import partial dataset. Raise --max-rows or split the input.")
                 if not row.get("record_id") or not row.get("source_id"):
+                    skipped_missing += 1
                     continue
                 if row.get("not_project_survey_evidence", "true").lower() not in ("true", "1", "yes"):
                     raise ValueError(f"Refusing to import a project-evidence row as external reference data: {row.get('record_id')}")
@@ -195,6 +200,11 @@ def main():
                     continue
                 typed = typed_record(row)
                 jf.write(json.dumps(typed,ensure_ascii=False,separators=(",",":")) + "\n")
+                record_id = row.get("record_id", "")
+                if record_id in seen_record_ids:
+                    duplicate_record_ids += 1
+                seen_record_ids.add(record_id)
+                rows_written += 1
                 batch.append([
                     *[row.get(k, "") for k in TEXT_FIELDS],
                     *[as_float(row.get(k)) for k in NUMERIC_FIELDS],
@@ -207,7 +217,11 @@ def main():
         # recount rows written to DB for reporting
         records = conn.execute("SELECT COUNT(*) FROM external_reference_records").fetchone()[0]
         conn.commit()
-        print(json.dumps({"database":str(db_path),"jsonl":str(jsonl_path),"datasets_registered":len(sources),"records_imported":records,"skipped_oversized_rows":skipped_large,"preview_records":conn.execute("SELECT COUNT(*) FROM external_reference_records WHERE is_preview_record=1").fetchone()[0],"project_survey_evidence_records":conn.execute("SELECT COUNT(*) FROM external_reference_records WHERE not_project_survey_evidence=0").fetchone()[0]},indent=2))
+        summary = {"database":str(db_path),"jsonl":str(jsonl_path),"datasets_registered":len(sources),"normalized_rows_seen":rows_seen,"rows_written":rows_written,"records_imported":records,"skipped_oversized_rows":skipped_large,"skipped_missing_ids":skipped_missing,"duplicate_record_ids":duplicate_record_ids,"preview_records":conn.execute("SELECT COUNT(*) FROM external_reference_records WHERE is_preview_record=1").fetchone()[0],"project_survey_evidence_records":conn.execute("SELECT COUNT(*) FROM external_reference_records WHERE not_project_survey_evidence=0").fetchone()[0]}
+        reports_dir = data_dir / "reports"
+        reports_dir.mkdir(parents=True, exist_ok=True)
+        (reports_dir / "import_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        print(json.dumps(summary,indent=2))
     finally:
         conn.close()
     return 0

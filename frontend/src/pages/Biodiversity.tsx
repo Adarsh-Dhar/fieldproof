@@ -86,14 +86,14 @@ export default function Biodiversity() {
         <Card title="Reference database">
           <EmptyState title="No reference data imported"
             message={status.message ||
-              "Download sources and run the import to populate the reference database."} />
+              "Populate the reference database with reference_data/bootstrap_reference_data.py, then use Run import to rebuild from existing raw downloads."} />
           {can("projects.manage") && (
             <p>
               <Button onClick={runImport} disabled={importing}>
                 {importing ? "Importing…" : "Run import"}
               </Button>{" "}
               <span className="hint">Runs normalize + SQLite import from the
-                data directory's raw downloads.</span>
+                data directory's raw downloads; it does not fetch new files.</span>
             </p>
           )}
           {importMsg && <p className="ok">{importMsg}</p>}

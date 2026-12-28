@@ -21,8 +21,12 @@ services:
       FIELDPROOF_OUTPUT: /data/runs
       # Biodiversity reference data: manifest/schemas ship in the image;
       # raw downloads, normalized CSVs, SQLite DB and reports persist on the
-      # fieldproof-data volume. Override FIELDPROOF_REFERENCE_DATA_DIR in .env
-      # only if you want a different mount point.
+      # fieldproof-data volume. A fresh volume starts with the four-row
+      # preview only; populate it with:
+      #   docker compose run --rm --build backend python reference_data/bootstrap_reference_data.py \
+      #     --nbn-lat <lat> --nbn-lon <lon> --nbn-max-records 3000 --accept-nbn-terms
+      # Override FIELDPROOF_REFERENCE_DATA_DIR in .env only for a different
+      # mount point.
       FIELDPROOF_REFERENCE_DATA_DIR: ${FIELDPROOF_REFERENCE_DATA_DIR:-/data/reference_data}
       FIELDPROOF_REFERENCE_DB: ${FIELDPROOF_REFERENCE_DB:-/data/reference_data/fieldproof_reference_data.sqlite}
       # Live NBN Atlas lookups: enabled by default in compose (bounded,
