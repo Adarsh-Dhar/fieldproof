@@ -2755,6 +2755,10 @@ def biodiversity_records(request: Request = None,
                         scientific_name: str = "",
                         taxon_group: str = "",
                         source_id: str = "",
+                        source_provider: str = "",
+                        record_kind: str = "",
+                        verification_status: str = "",
+                        spatial_resolution_m: float | None = None,
                         lat: float | None = None,
                         lon: float | None = None,
                         radius_km: float = 5.0,
@@ -2771,7 +2775,10 @@ def biodiversity_records(request: Request = None,
         raise HTTPException(422, "coordinates out of range")
     q = biodiversity_schemas.RecordQuery(
         scientific_name=scientific_name, taxon_group=taxon_group,
-        source_id=source_id, lat=lat, lon=lon, radius_km=radius_km,
+        source_id=source_id, source_provider=source_provider,
+        record_kind=record_kind, verification_status=verification_status,
+        spatial_resolution_m=spatial_resolution_m,
+        lat=lat, lon=lon, radius_km=radius_km,
         date_from=date_from, date_to=date_to,
         occurrence_status=occurrence_status,
         include_preview=include_preview,
@@ -2843,17 +2850,28 @@ def biodiversity_export(request: Request = None,
                        source_id: str = "", lat: float | None = None,
                        lon: float | None = None, radius_km: float = 5.0,
                        date_from: str = "", date_to: str = "",
+                       record_kind: str = "", verification_status: str = "",
+                       commercial_use: bool = False,
                        limit: int = 500):
-    """CSV export of reference records — always includes licence columns."""
+    """CSV export of reference records — always includes licence columns.
+
+    ``commercial_use=true`` asserts the export is for commercial reuse; it is
+    rejected when any matched dataset lacks confirmed commercial permission.
+    """
     _require(request, "biodiversity.export")
     if (lat is None) != (lon is None):
         raise HTTPException(422, "lat and lon must be provided together")
     q = biodiversity_schemas.RecordQuery(
         scientific_name=scientific_name, taxon_group=taxon_group,
-        source_id=source_id, lat=lat, lon=lon, radius_km=radius_km,
+        source_id=source_id, record_kind=record_kind,
+        verification_status=verification_status,
+        lat=lat, lon=lon, radius_km=radius_km,
         date_from=date_from, date_to=date_to, limit=limit)
     try:
-        cols, rows = biodiversity.export(q.model_dump())
+        cols, rows = biodiversity.export(q.model_dump(),
+                                         commercial_use=commercial_use)
+    except PermissionError as exc:
+        raise HTTPException(403, str(exc))
     except FileNotFoundError:
         raise _bio_unavailable()
     ident = _identity(request)

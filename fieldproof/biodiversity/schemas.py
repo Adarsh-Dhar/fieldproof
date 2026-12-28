@@ -10,6 +10,10 @@ class RecordQuery(BaseModel):
     scientific_name: str = ""
     taxon_group: str = ""
     source_id: str = ""
+    source_provider: str = ""
+    record_kind: str = ""
+    verification_status: str = ""
+    spatial_resolution_m: Optional[float] = None
     lat: Optional[float] = None
     lon: Optional[float] = None
     radius_km: float = Field(default=5.0, ge=0, le=500)
@@ -41,6 +45,11 @@ class RecordOut(BaseModel):
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     coordinate_uncertainty_m: Optional[float] = None
+    spatial_resolution_m: Optional[float] = None
+    grid_reference: Optional[str] = None
+    record_confidentiality: Optional[str] = None
+    access_permission_ref: Optional[str] = None
+    commercial_use_allowed: Optional[str] = None
     licence: Optional[str] = None
     licence_url: Optional[str] = None
     attribution: Optional[str] = None
@@ -69,6 +78,11 @@ class DatasetOut(BaseModel):
     caveats: list[str] = Field(default_factory=list)
     record_count: int = 0
     preview_records: int = 0
+    access_status: Optional[str] = None
+    access_permission_ref: Optional[str] = None
+    requires_permission: bool = False
+    commercial_use_allowed: Optional[bool] = None
+    sensitive_location_policy: Optional[str] = None
 
 
 class LinkIn(BaseModel):

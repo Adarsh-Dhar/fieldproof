@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fieldproof.local/schemas/source-access-manifest.schema.json",
+  "title": "FieldProof Source Access Manifest Entry",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "id": {"type": "string"},
+    "title": {"type": "string"},
+    "provider": {"type": "string"},
+    "access": {
+      "type": "string",
+      "enum": [
+        "open_download",
+        "open_download_with_attribution",
+        "authenticated_download",
+        "manual_authorized_import",
+        "data_request_required",
+        "api_search_per_record_license_review",
+        "blocked_by_license"
+      ]
+    },
+    "access_status": {"type": "string"},
+    "access_status_meaning": {
+      "type": "string",
+      "description": "open | credentials_required | awaiting_manual_export | awaiting_provider_permission | awaiting_account_export | awaiting_site_export_or_provider_permission | api_search_only | partially_open | controlled | imported"
+    },
+    "download_url": {"type": ["string", "null"]},
+    "download_via": {"type": "string"},
+    "normalizer": {"type": "string"},
+    "license": {"type": "string"},
+    "commercial_use_allowed": {"type": "boolean"},
+    "requires_permission": {"type": "boolean"},
+    "access_permission_ref": {"type": "string"},
+    "sensitive_location_policy": {"type": "string"},
+    "attribution": {"type": "string"}
+  },
+  "required": ["id", "title", "provider", "access"]
+}

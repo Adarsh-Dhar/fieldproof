@@ -58,9 +58,12 @@ def load_sources():
 
 
 def download_one(source: dict, overwrite: bool = False) -> dict:
+    if source.get("download_via"):
+        return {"source_id": source["id"], "status": "not_auto_downloadable",
+                "reason": f"Use {source['download_via']} for this source."}
     url = source.get("download_url")
     if not url or source.get("access") not in ("open_download", "open_download_with_attribution"):
-        return {"source_id": source["id"], "status": "not_auto_downloadable", "reason": "Source requires account, request, paid quote, API location query or manual licence review."}
+        return {"source_id": source["id"], "status": "not_auto_downloadable", "reason": "Source requires account, request, paid quote, API location query, scripted download or manual licence review."}
     outdir = RAW / source["id"]
     outdir.mkdir(parents=True, exist_ok=True)
     filename = source.get("filename") or "source_download.bin"

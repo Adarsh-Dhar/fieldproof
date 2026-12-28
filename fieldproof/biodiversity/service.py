@@ -58,8 +58,8 @@ def links(**filters) -> list[dict]:
     return repository.links(**filters)
 
 
-def export(q: dict) -> tuple[list[str], list[list]]:
-    return repository.export_rows(q)
+def export(q: dict, commercial_use: bool = False) -> tuple[list[str], list[list]]:
+    return repository.export_rows(q, commercial_use=commercial_use)
 
 
 def nbn_search(body: dict) -> dict:

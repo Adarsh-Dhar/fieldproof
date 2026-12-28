@@ -175,7 +175,12 @@ function DatasetsCard({ datasets }: { datasets: BioDataset[] }) {
           <dl className="meta" style={{ marginTop: "0.75rem" }}>
             <dt>Period</dt><dd>{d.period || "—"}</dd>
             <dt>Format</dt><dd>{d.format || "—"}</dd>
-            <dt>Access</dt><dd>{d.access_mode || "—"}</dd>
+            <dt>Access</dt><dd>{d.access_mode || "—"}
+              {d.access_status && <span className="hint"> ({d.access_status})</span>}
+              {d.commercial_use_allowed === false &&
+                <Badge tone="warning">non-commercial</Badge>}
+              {d.requires_permission &&
+                <Badge tone="neutral">permission required</Badge>}</dd>
             <dt>Attribution</dt><dd>{d.attribution || "—"}</dd>
             <dt>Licence URL</dt>
             <dd>{d.licence_url
@@ -262,6 +267,44 @@ function SearchCard({ datasets }: { datasets: BioDataset[] }) {
                   {d.title || d.source_id}</option>))}
             </Select>
           </label>
+          <label>Data type
+            <Select value={q.record_kind ?? ""}
+              onChange={(e) => setQ({ ...q, record_kind: e.target.value })}>
+              <option value="">All types</option>
+              <option value="occurrence">Occurrence</option>
+              <option value="survey_metric">Survey metric</option>
+              <option value="monitoring_site">Monitoring site</option>
+              <option value="distribution_summary">Distribution summary</option>
+              <option value="taxonomy_reference">Taxonomy reference</option>
+            </Select>
+          </label>
+          <label>Provider
+            <Input value={q.source_provider ?? ""}
+              onChange={(e) => setQ({ ...q, source_provider: e.target.value })}
+              placeholder="e.g. BTO, PTES, UKBMS" />
+          </label>
+          <label>Verification
+            <Select value={q.verification_status ?? ""}
+              onChange={(e) => setQ({ ...q, verification_status: e.target.value })}>
+              <option value="">Any</option>
+              <option value="verified">Verified</option>
+              <option value="unconfirmed">Unconfirmed</option>
+              <option value="not_supplied_by_adapter">Not supplied</option>
+            </Select>
+          </label>
+          <label>Spatial resolution (m)
+            <Select value={q.spatial_resolution_m ?? ""}
+              onChange={(e) => setQ({ ...q,
+                spatial_resolution_m: e.target.value === "" ? undefined : Number(e.target.value) })}>
+              <option value="">Any</option>
+              <option value={10}>10 m</option>
+              <option value={100}>100 m</option>
+              <option value={1000}>1 km</option>
+              <option value={10000}>10 km</option>
+              <option value={20000}>20 km</option>
+              <option value={50000}>50 km</option>
+            </Select>
+          </label>
         </div>
         <div className="row">
           <label>Latitude
@@ -324,6 +367,10 @@ function SearchCard({ datasets }: { datasets: BioDataset[] }) {
                       {r.common_name && <div className="hint">{r.common_name}</div>}
                       {r.is_preview_record &&
                         <Badge tone="warning">preview</Badge>}
+                      {r.record_kind === "distribution_summary" &&
+                        <Badge tone="info">distribution</Badge>}
+                      {r.record_kind === "survey_metric" &&
+                        <Badge tone="info">metric</Badge>}
                     </td>
                     <td>{r.event_date || "—"}</td>
                     <td>
@@ -332,6 +379,8 @@ function SearchCard({ datasets }: { datasets: BioDataset[] }) {
                         : "—"}
                       {r.distance_km != null &&
                         <div className="hint">{r.distance_km} km</div>}
+                      {r.spatial_resolution_m != null &&
+                        <div className="hint">±{r.spatial_resolution_m} m grid</div>}
                     </td>
                     <td>{r.dataset_title || r.source_id}</td>
                     <td><Badge tone={licenceTone(r.licence_class)}>
@@ -363,7 +412,13 @@ function SearchCard({ datasets }: { datasets: BioDataset[] }) {
             <dd>{detail.latitude != null && detail.longitude != null
               ? `${detail.latitude}, ${detail.longitude}` : "—"}
               {detail.coordinate_uncertainty_m != null &&
-                ` (±${detail.coordinate_uncertainty_m} m)`}</dd>
+                ` (±${detail.coordinate_uncertainty_m} m)`}
+              {detail.spatial_resolution_m != null &&
+                ` — ${detail.spatial_resolution_m} m grid`}
+              {detail.grid_reference &&
+                <div className="hint">grid ref: {detail.grid_reference}</div>}</dd>
+            {detail.record_confidentiality && (
+              <><dt>Confidentiality</dt><dd>{detail.record_confidentiality}</dd></>)}
             <dt>Quantity</dt><dd>{detail.quantity ?? "—"} {detail.quantity_type ?? ""}</dd>
             <dt>Basis</dt><dd>{detail.basis_of_record || "—"}</dd>
             <dt>Verification</dt><dd>{detail.verification_status || "not supplied"}</dd>

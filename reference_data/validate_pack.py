@@ -49,7 +49,7 @@ def _acquisition_status(data_dir: Path, sources: list[dict], csv_rows: int,
     capped = sorted(sid for sid, entry in rows_by_source.items()
                     if isinstance(entry, dict) and entry.get("rows_capped"))
     manual = sorted(s["id"] for s in sources
-                    if s.get("normalizer") in ("manual_request", "manual_import")
+                    if s.get("access") not in OPEN_ACCESS
                     and not rows_by_source.get(s["id"], {}).get("rows"))
     all_open_downloaded = not missing_open and not failed
     all_open_rows_complete = all(
@@ -90,7 +90,9 @@ def _acquisition_status(data_dir: Path, sources: list[dict], csv_rows: int,
         "how_to_complete": (
             "Run reference_data/bootstrap_reference_data.py with the project latitude/longitude "
             "for the optional bounded NBN Atlas adapter, or run download_sources.py --all-open, "
-            "download_nbn_occurrences.py, normalize_sources.py and import_into_sqlite.py --replace."
+            "download_nbn_occurrences.py, normalize_sources.py and import_into_sqlite.py --replace. "
+            "For account/request-gated sources see reference_data/manual_imports/README.md and "
+            "download_gbif_dataset.py / download_zenodo_record.py."
         ),
         "notes": [
             "Several EA archives are sampled with --max-rows-per-source; see normalization_report.json rows_by_source.",
@@ -170,6 +172,32 @@ def main():
     _write_json(reports_dir / "validation_report.json", result)
     _write_json(reports_dir / "data_acquisition_status.json",
                 _acquisition_status(data_dir, sources, records_seen, record_count, preview_count))
+    # Per-source access ledger: distinguishes 'download unavailable' from
+    # 'awaiting provider permission' so dashboards report states honestly.
+    norm_report = _read_json(data_dir / "reports" / "normalization_report.json", {})
+    rows_by_source = norm_report.get("rows_by_source", {})
+    ledger = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "sources": [{
+            "source_id": s["id"],
+            "access": s.get("access"),
+            "access_status": s.get("access_status"),
+            "download_status": ("imported" if rows_by_source.get(s["id"], {}).get("rows")
+                                else ("open_download_pending" if s.get("access") in OPEN_ACCESS
+                                      and not s.get("download_via")
+                                      else ("scripted_download_pending" if s.get("download_via")
+                                            else ("credentials_required" if s.get("access") == "authenticated_download"
+                                                  else "awaiting_permission_or_manual_import")))),
+            "permission_status": ("approved" if s.get("permission_status") == "approved"
+                                  or s.get("access_status") == "imported"
+                                  else ("not_required" if not s.get("requires_permission")
+                                        else "pending")),
+            "commercial_use_allowed": s.get("commercial_use_allowed"),
+            "sensitive_location_policy": s.get("sensitive_location_policy"),
+            "normalized_rows": rows_by_source.get(s["id"], {}).get("rows", 0),
+        } for s in sources],
+    }
+    _write_json(reports_dir / "access_ledger.json", ledger)
     print(json.dumps(result, indent=2))
 
 

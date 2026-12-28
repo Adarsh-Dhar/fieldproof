@@ -28,6 +28,7 @@
         "survey_metric",
         "monitoring_site",
         "catchment_status",
+        "distribution_summary",
         "taxonomy_reference",
         "unknown"
       ]
@@ -114,6 +115,29 @@
         "null"
       ],
       "minimum": 0
+    },
+    "spatial_resolution_m": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "grid_reference": {
+      "type": "string"
+    },
+    "record_confidentiality": {
+      "type": "string"
+    },
+    "access_permission_ref": {
+      "type": "string"
+    },
+    "commercial_use_allowed": {
+      "type": [
+        "boolean",
+        "string",
+        "null"
+      ]
     },
     "spatial_reference": {
       "type": "string"

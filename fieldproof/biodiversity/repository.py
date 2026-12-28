@@ -23,11 +23,23 @@ RECORD_COLUMNS = (
     "event_date_end", "occurrence_status", "basis_of_record",
     "verification_status", "quantity", "quantity_type", "activity_index",
     "sampling_effort", "latitude", "longitude", "easting", "northing",
-    "coordinate_uncertainty_m", "spatial_reference", "geometry_semantics",
+    "coordinate_uncertainty_m", "spatial_resolution_m", "grid_reference",
+    "record_confidentiality", "access_permission_ref",
+    "commercial_use_allowed", "spatial_reference", "geometry_semantics",
     "geometry_json", "licence", "licence_url", "attribution", "dataset_url",
     "record_url", "source_file", "source_row", "retrieved_at",
     "data_limitations", "is_preview_record",
 )
+
+
+def _record_columns(conn) -> list[str]:
+    """RECORD_COLUMNS intersected with the columns the DB actually has.
+
+    Databases created before the spatial-resolution/access columns existed
+    must keep working — missing columns are simply absent from results.
+    """
+    existing = {r[1] for r in conn.execute("PRAGMA table_info(external_reference_records)")}
+    return [c for c in RECORD_COLUMNS if c in existing]
 
 
 def _row_to_record(row, distance_km=None) -> dict:
@@ -94,8 +106,9 @@ def datasets() -> list[dict]:
         try:
             groups = json.loads(row["organism_groups_json"] or "[]")
             caveats = json.loads(row["caveats_json"] or "[]")
+            manifest = json.loads(row["source_manifest_json"] or "{}")
         except ValueError:
-            groups, caveats = [], []
+            groups, caveats, manifest = [], [], {}
         out.append({
             "source_id": row["source_id"], "title": row["title"],
             "provider": row["provider"], "organism_groups": groups,
@@ -107,6 +120,13 @@ def datasets() -> list[dict]:
             "record_count": n,
             "preview_records": prev or 0,
             "licence_class": licensing.classify(row["licence"]),
+            "access_status": manifest.get("access_status")
+                or (row["access_status"] if "access_status" in row.keys() else None),
+            "access_permission_ref": manifest.get("access_permission_ref")
+                or (row["access_permission_ref"] if "access_permission_ref" in row.keys() else None),
+            "requires_permission": bool(manifest.get("requires_permission")),
+            "commercial_use_allowed": licensing.allows_commercial_use(manifest) if manifest else None,
+            "sensitive_location_policy": manifest.get("sensitive_location_policy"),
         })
     return out
 
@@ -159,6 +179,21 @@ def query(q: dict) -> dict:
     if status:
         where.append("occurrence_status = ?")
         params.append(status)
+    kind = (q.get("record_kind") or "").strip()
+    if kind:
+        where.append("record_kind = ?")
+        params.append(kind)
+    provider = (q.get("source_provider") or "").strip()
+    if provider:
+        where.append("source_provider LIKE ?")
+        params.append(f"%{provider}%")
+    verification = (q.get("verification_status") or "").strip()
+    if verification:
+        where.append("verification_status = ?")
+        params.append(verification)
+    if q.get("spatial_resolution_m") not in (None, ""):
+        where.append("spatial_resolution_m = ?")
+        params.append(float(q["spatial_resolution_m"]))
     if not q.get("include_preview", True):
         where.append("is_preview_record = 0")
 
@@ -178,8 +213,8 @@ def query(q: dict) -> dict:
     date_from, date_to = (q.get("date_from") or "")[:10], (q.get("date_to") or "")[:10]
 
     sql_where = (" WHERE " + " AND ".join(where)) if where else ""
-    select_cols = ", ".join(RECORD_COLUMNS)
     with db.connect() as conn:
+        select_cols = ", ".join(_record_columns(conn))
         total = None
         if not has_spatial:
             total = conn.execute(
@@ -217,8 +252,9 @@ def query(q: dict) -> dict:
 
 def get(record_id: str) -> dict | None:
     with db.connect() as conn:
+        cols = ", ".join(_record_columns(conn))
         row = conn.execute(
-            f"SELECT {', '.join(RECORD_COLUMNS)} FROM external_reference_records "
+            f"SELECT {cols} FROM external_reference_records "
             "WHERE record_id = ?", (record_id,)).fetchone()
     return _row_to_record(row) if row else None
 
@@ -275,13 +311,30 @@ def links(project: str = "", run_id: str = "", record_id: str = "") -> list[dict
     return out[:500]
 
 
-def export_rows(q: dict) -> tuple[list[str], list[list]]:
-    """CSV-ready rows for export; includes licence/attribution columns."""
+def export_rows(q: dict, commercial_use: bool = False) -> tuple[list[str], list[list]]:
+    """CSV-ready rows for export; includes licence/attribution columns.
+
+    When ``commercial_use`` is set, every matched record's dataset must have
+    confirmed commercial reuse permission — downloading a file never grants
+    reuse rights by itself.
+    """
     result = query({**q, "limit": MAX_LIMIT})
+    if commercial_use:
+        by_id = {s.get("id"): s for s in db.manifest().get("sources", [])}
+        blocked = sorted({
+            r.get("source_id") for r in result["records"]
+            if r.get("source_id") in by_id
+            and not licensing.allows_commercial_use(by_id[r["source_id"]])})
+        if blocked:
+            raise PermissionError(
+                "Commercial export blocked: source(s) without confirmed "
+                "commercial reuse permission: " + ", ".join(blocked))
     cols = ["record_id", "source_id", "scientific_name", "common_name",
-            "taxon_group", "event_date", "latitude", "longitude",
-            "coordinate_uncertainty_m", "occurrence_status", "basis_of_record",
-            "quantity", "licence", "licence_class", "attribution",
+            "taxon_group", "record_kind", "quantity", "quantity_type",
+            "event_date", "latitude", "longitude",
+            "coordinate_uncertainty_m", "spatial_resolution_m", "grid_reference",
+            "occurrence_status", "basis_of_record", "verification_status",
+            "licence", "licence_class", "attribution",
             "dataset_url", "record_url", "is_preview_record",
             "not_project_survey_evidence"]
     rows = [[("" if r.get(c) is None else r.get(c)) for c in cols]

@@ -17,6 +17,11 @@ import argparse, csv, io, json, os, re, sys, zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+try:
+    from adapters.common import grid_reference_to_coordinates
+except Exception:  # pragma: no cover - adapters optional at runtime
+    grid_reference_to_coordinates = None
 csv.field_size_limit(100_000_000)
 
 INV = "environment_agency_freshwater_macroinvertebrates"
@@ -26,6 +31,19 @@ TRAC_FISH = "environment_agency_trac_fish_counts"
 FW_SITES = "environment_agency_freshwater_fish_sites"
 POMS = "uk_poms_pan_trap_2017_2023"
 POMS_FIT = "uk_poms_fit_counts_2017_2023"
+
+# Sources whose records may carry an OS grid reference needing centroid
+# resolution when the adapter/generic pass left coordinates empty.
+GRID_REF_SOURCES = {
+    "arg_uk_record_pool",
+    "bto_bird_atlas_2007_11", "bto_webs_public_annual_summary",
+    "bto_webs_detailed_site_data", "bto_raw_survey_data_request",
+    "ptes_dormouse_ndmp", "ptes_dormouse_ndd",
+    "ptes_water_vole_monitoring",
+    "ukbms_site_locations_2024", "ukbms_site_indices_2024",
+    "ukbms_butterfly_site_locations_2021",
+}
+BTO_ATLAS = "bto_bird_atlas_2007_11"
 
 _BNG_TRANSFORMER = None
 
@@ -266,6 +284,48 @@ def _patch_poms_fit(row, raw, ctx):
     _set_text(row, "event_date", raw.get("date", ""))
 
 
+def _patch_grid_reference(row, raw, ctx):
+    """Resolve a source grid reference to its square centre, preserving the
+    true grid resolution. Never invents coordinates for unparseable refs."""
+    if grid_reference_to_coordinates is None:
+        return False
+    if row.get("latitude") not in (None, "") and row.get("longitude") not in (None, ""):
+        return False
+    grid = (row.get("grid_reference") or "").strip()
+    if not grid:
+        grid = (_first(raw, "GRID_REF", "grid_reference", "OS_GRID_REF",
+                       "GRID", "TEN_KM_GRID", "grid_ref_10k", "grid_ref_1k") or "").strip()
+    if not grid:
+        return False
+    parsed = grid_reference_to_coordinates(grid)
+    if not parsed:
+        return False
+    row.update({
+        "latitude": str(parsed["latitude"]), "longitude": str(parsed["longitude"]),
+        "easting": str(parsed["easting"]), "northing": str(parsed["northing"]),
+        "spatial_resolution_m": str(parsed["spatial_resolution_m"]),
+        "coordinate_uncertainty_m": str(parsed["coordinate_uncertainty_m"]),
+        "grid_reference": parsed["grid_reference"],
+        "spatial_reference": parsed["spatial_reference"],
+        "geometry_semantics": "os_grid_square_centroid; not an exact observation location",
+    })
+    return True
+
+
+def _patch_bto_atlas(row, raw, ctx):
+    """Fill a missing scientific name from the BTO species-code lookup."""
+    if row.get("scientific_name") not in (None, ""):
+        return False
+    code = (_first(raw, "SPECIES_CODE", "BTO_CODE", "species_code", "code") or "").strip()
+    if not code:
+        return False
+    name = ctx["bto_species"].get(code, "")
+    if not name:
+        return False
+    row["scientific_name"] = name
+    return True
+
+
 PATCHERS = {
     INV: _patch_inv,
     BENTHIC: _patch_benthic,
@@ -277,11 +337,28 @@ PATCHERS = {
 }
 
 
+def _patch_bto_atlas_full(row, raw, ctx):
+    changed = _patch_grid_reference(row, raw, ctx)
+    return _patch_bto_atlas(row, raw, ctx) or changed
+
+
+PATCHERS[BTO_ATLAS] = _patch_bto_atlas_full
+for _sid in GRID_REF_SOURCES:
+    PATCHERS.setdefault(_sid, _patch_grid_reference)
+
+
 def enrich_csv(csv_path: Path, data_dir: Path) -> dict:
     ctx = {
         "taxon": _taxon_map(data_dir),
         "inv_sites": {}, "inv_samples": {}, "poms_samples": {},
+        "bto_species": {},
     }
+    if BTO_ATLAS in PATCHERS:
+        try:
+            from adapters import bto as _bto_adapter
+            ctx["bto_species"] = _bto_adapter._bto_species_map(data_dir)
+        except Exception:
+            ctx["bto_species"] = {}
     if INV in PATCHERS:
         ctx["inv_sites"], ctx["inv_samples"] = _inv_lookups(data_dir)
     if POMS in PATCHERS:

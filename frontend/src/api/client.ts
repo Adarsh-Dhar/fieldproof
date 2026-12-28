@@ -1286,6 +1286,11 @@ export interface BioDataset {
   record_count: number;
   preview_records: number;
   licence_class?: string;
+  access_status?: string;
+  access_permission_ref?: string;
+  requires_permission?: boolean;
+  commercial_use_allowed?: boolean;
+  sensitive_location_policy?: string;
 }
 
 export interface BioRecord {
@@ -1306,6 +1311,11 @@ export interface BioRecord {
   verification_status?: string;
   quantity?: number;
   quantity_type?: string;
+  spatial_resolution_m?: number;
+  grid_reference?: string;
+  record_confidentiality?: string;
+  access_permission_ref?: string;
+  commercial_use_allowed?: string;
   data_limitations?: string;
   latitude?: number;
   longitude?: number;
@@ -1326,6 +1336,10 @@ export interface BioQuery {
   scientific_name?: string;
   taxon_group?: string;
   source_id?: string;
+  source_provider?: string;
+  record_kind?: string;
+  verification_status?: string;
+  spatial_resolution_m?: number;
   lat?: number;
   lon?: number;
   radius_km?: number;

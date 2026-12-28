@@ -28,7 +28,11 @@
         "Presence of each species per square is confirmed by manual sonogram review; activity values are adjusted for classification error.",
         "Coordinates are supplied as delocalised EPSG:27700 bounding boxes. Do not interpret their centroid as an exact bat location.",
         "Read the source evidence pack and limitations statement before operational use."
-      ]
+      ],
+      "access_status": "open",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation"
     },
     {
       "id": "natural_england_gcn_dll_edna_hsi_2017_2019",
@@ -56,7 +60,11 @@
         "Historical 2017-2019 data; not a current site-specific survey.",
         "Includes eDNA and Habitat Suitability Index results; some pond records include pH, temperature and life-stage observations.",
         "Do not infer current presence or absence at a new project from these historical records."
-      ]
+      ],
+      "access_status": "open",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation"
     },
     {
       "id": "natural_england_gcn_class_survey_licence_returns",
@@ -84,7 +92,11 @@
         "Presence-only dataset: absence is not represented.",
         "Point geometry is the centroid of a six-figure OS grid reference and may not be the actual pond location.",
         "Survey return period is historical and limited; do not use it as a current site-survey substitute."
-      ]
+      ],
+      "access_status": "open",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation"
     },
     {
       "id": "environment_agency_freshwater_fish_counts",
@@ -109,7 +121,11 @@
         "England-wide archive can be large.",
         "Use the Environment Agency download documentation to relate counts to sites, data types and measurement tables.",
         "Survey counts and captured fish are not equivalent to all wildlife presence at the location."
-      ]
+      ],
+      "access_status": "open",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation"
     },
     {
       "id": "environment_agency_freshwater_fish_sites",
@@ -131,7 +147,11 @@
       "source_crs": "EPSG:27700",
       "caveats": [
         "Site reference table; join to NFPD count tables using the source-defined key, not inferred location matching."
-      ]
+      ],
+      "access_status": "open",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation"
     },
     {
       "id": "environment_agency_freshwater_macroinvertebrates",
@@ -155,7 +175,11 @@
       "caveats": [
         "Large archive; inspect source taxonomy and survey keys before joining tables.",
         "Survey sample records and ecological metrics require their documented interpretation."
-      ]
+      ],
+      "access_status": "open",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation"
     },
     {
       "id": "environment_agency_biosys_taxon_info",
@@ -178,7 +202,11 @@
       "filename": "EA_Biosys_Taxon_Info.zip",
       "caveats": [
         "Taxonomic reference table, not an occurrence dataset. Preserve source keys and join only according to official data documentation."
-      ]
+      ],
+      "access_status": "open",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation"
     },
     {
       "id": "environment_agency_trac_fish_counts",
@@ -201,7 +229,11 @@
       "source_crs": "EPSG:27700",
       "caveats": [
         "England-wide transitional/coastal data; do not merge with freshwater survey counts without retaining survey type and waterbody context."
-      ]
+      ],
+      "access_status": "open",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation"
     },
     {
       "id": "environment_agency_trac_benthic_invertebrates",
@@ -224,7 +256,11 @@
       "source_crs": "EPSG:27700",
       "caveats": [
         "Benthic survey data; specialist taxonomy and sample methodology must be retained."
-      ]
+      ],
+      "access_status": "open",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation"
     },
     {
       "id": "uk_poms_pan_trap_2017_2023",
@@ -253,7 +289,11 @@
         "Contains sample/trap data and bee/hoverfly occurrence records identified to species where possible.",
         "Records are collected from sampled 1 km squares, not a complete national census.",
         "Apply the mandatory UK PoMS acknowledgement when redistributing or publishing outputs."
-      ]
+      ],
+      "access_status": "open",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation"
     },
     {
       "id": "uk_poms_fit_counts_2017_2023",
@@ -280,7 +320,11 @@
         "Many records are counts by broad insect groups rather than species-level identifications.",
         "Count data are collected using a ten-minute quadrat method; retain the survey method and observation duration.",
         "Apply mandatory UK PoMS acknowledgement."
-      ]
+      ],
+      "access_status": "open",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation"
     },
     {
       "id": "environment_agency_otter_surveys_1977_2010",
@@ -305,7 +349,11 @@
       "caveats": [
         "Historical national survey only, ending in 2010.",
         "Records are signs such as spraints and footprints from defined survey designs; do not treat as current site evidence."
-      ]
+      ],
+      "access_status": "open",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation"
     },
     {
       "id": "natural_england_wild_beaver_catchments_2025",
@@ -330,7 +378,11 @@
       "caveats": [
         "Catchment-level population status categories, not individual animal sightings or site-specific survey evidence.",
         "Status reflects Natural England knowledge in July 2025 and should not be treated as a current survey."
-      ]
+      ],
+      "access_status": "open",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation"
     },
     {
       "id": "ukbms_butterfly_occurrence_records",
@@ -342,19 +394,26 @@
       ],
       "data_kind": "transect_occurrence_and_counts",
       "format": "dwca_zip",
-      "access": "open_download_with_attribution",
+      "access": "authenticated_download",
       "license": "CC BY 4.0",
       "license_url": "https://creativecommons.org/licenses/by/4.0/",
       "attribution": "Contains UK Butterfly Monitoring Scheme (UKBMS) data © copyright and database right Butterfly Conservation, UKCEH, BTO and JNCC. Cite the GBIF/UKBMS dataset record.",
-      "download_url": "https://registry.nbnatlas.org/archives/dr1206/dr1206.zip",
+      "download_url": null,
       "landing_url": "https://www.gbif.org/dataset/1e266c3d-92ef-4d5a-8e4a-c04742c772c3",
-      "normalizer": "darwin_core_archive",
+      "normalizer": "ukbms",
       "filename": "UKBMS_Occurrence_Dataset_DwCA.zip",
       "caveats": [
         "This dataset covers fixed transect monitoring, not every butterfly occurrence in England.",
         "Data are licensed CC BY 4.0; retain the complete attribution.",
+        "The NBN Atlas archive URL previously registered returns HTTP 403; use the authenticated GBIF occurrence-download API (free GBIF account) via download_gbif_dataset.py.",
         "Sensitive species/site records may be generalised or omitted."
-      ]
+      ],
+      "access_status": "credentials_required",
+      "download_via": "download_gbif_dataset.py",
+      "gbif_dataset_key": "1e266c3d-92ef-4d5a-8e4a-c04742c772c3",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation"
     },
     {
       "id": "ukbms_butterfly_site_locations_2021",
@@ -373,13 +432,17 @@
       "attribution": "Contains UKBMS data © copyright and database right Butterfly Conservation, UKCEH, BTO and JNCC.",
       "download_url": "https://data-package.ceh.ac.uk/data/1cfdcd20-afb8-4b58-9ab2-604b90f5242d.zip",
       "landing_url": "https://catalogue.ceh.ac.uk/documents/1cfdcd20-afb8-4b58-9ab2-604b90f5242d",
-      "normalizer": "generic_archive",
+      "normalizer": "ukbms",
       "filename": "UKBMS_Site_Locations_2021_v2.zip",
       "source_crs": "EPSG:27700",
       "caveats": [
         "This is site/transect metadata, not the full butterfly count dataset.",
         "Some sensitive site locations are intentionally excluded."
-      ]
+      ],
+      "access_status": "downloaded",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation"
     },
     {
       "id": "nbn_atlas_nearby_occurrence_api",
@@ -412,31 +475,11 @@
         "Bulk CSV/TSV downloads require an NBN Atlas login and acceptance of individual record licences.",
         "Exclude absent records from presence context; preserve verification and licence fields.",
         "CC BY-NC records are not suitable for commercial use."
-      ]
-    },
-    {
-      "id": "bto_wetland_bird_survey",
-      "title": "BTO Wetland Bird Survey (WeBS) data",
-      "provider": "British Trust for Ornithology",
-      "organism_groups": [
-        "birds",
-        "waterbirds"
       ],
-      "data_kind": "waterbird_counts",
-      "format": "xlsx_csv_pdf",
-      "access": "open_summaries_plus_data_request_for_detail",
-      "license": "Open Government Licence for published annual peak/site totals; detailed requests separately licensed/quoted",
-      "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
-      "attribution": "BTO Wetland Bird Survey; use the acknowledgement and source-specific terms supplied with the selected output.",
-      "download_url": null,
-      "landing_url": "https://www.bto.org/get-involved/volunteer/projects/wetland-bird-survey/data",
-      "normalizer": "manual_request",
-      "filename": null,
-      "caveats": [
-        "Detailed monthly count data by WeBS sector/site are obtained through BTO data request service and may be chargeable.",
-        "Public annual peak counts and site totals are aggregate outputs, not raw observation histories.",
-        "The current published summary is not the same as a detailed site-level survey export."
-      ]
+      "access_status": "api_search_only",
+      "requires_permission": true,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation"
     },
     {
       "id": "arg_uk_record_pool",
@@ -448,44 +491,29 @@
       ],
       "data_kind": "amphibian_reptile_occurrences_and_survey_submissions",
       "format": "csv_export",
-      "access": "free_account_required_for_download",
-      "license": "Check record-level terms before reuse",
+      "access": "authenticated_download",
+      "license": "CC BY-NC 4.0 record-level terms (verify per record/provider)",
       "license_url": "https://www.recordpool.org.uk/",
       "attribution": "ARG UK Record Pool and the underlying recorder/data providers; retain source attribution as supplied.",
       "download_url": null,
       "landing_url": "https://www.recordpool.org.uk/",
-      "normalizer": "manual_import",
+      "normalizer": "arg_record_pool",
       "filename": null,
       "caveats": [
-        "Public browsing is available at coarser resolution; registered users can access additional exports.",
-        "Sensitive reptile records may be generalised; preserve original access restrictions."
-      ]
-    },
-    {
-      "id": "ptes_dormouse_monitoring",
-      "title": "National Dormouse Monitoring Programme",
-      "provider": "People's Trust for Endangered Species",
-      "organism_groups": [
-        "dormice",
-        "mammals"
+        "Free registered users can download CSV exports at 1 km resolution; sensitive species remain at 10 km.",
+        "Record Pool FAQ identifies records as CC BY-NC; commercial reuse needs provider/recorder permission.",
+        "Many records carry OS grid references rather than coordinates; the adapter resolves square centres with true resolution preserved.",
+        "Place exported CSV files in raw/arg_uk_record_pool/ unchanged."
       ],
-      "data_kind": "site_monitoring",
-      "format": "portal_export_or_request",
-      "access": "controlled_monitor_access",
-      "license": "Permission required for third-party bulk reuse",
-      "license_url": "https://ptes.org/",
-      "attribution": "People's Trust for Endangered Species and contributing monitors.",
-      "download_url": null,
-      "landing_url": "https://ptes.org/get-involved/surveys/countryside/national-dormouse-monitoring-programme/",
-      "normalizer": "manual_import",
-      "filename": null,
-      "caveats": [
-        "Do not scrape the monitor portal or import private monitoring-site records without permission."
-      ]
+      "access_status": "awaiting_account_export",
+      "requires_permission": true,
+      "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "access_permission_ref": "ARG UK Record Pool data access (recordpool.org.uk); free registered account for 1 km CSV exports"
     },
     {
       "id": "ptes_water_vole_monitoring",
-      "title": "National Water Vole Monitoring Programme",
+      "title": "PTES National Water Vole Monitoring Programme",
       "provider": "People's Trust for Endangered Species",
       "organism_groups": [
         "water_voles",
@@ -493,16 +521,246 @@
       ],
       "data_kind": "site_monitoring",
       "format": "csv_site_export",
-      "access": "registered_site_monitor_export",
+      "access": "manual_authorized_import",
       "license": "Permission required for reuse beyond the monitor's own site export",
       "license_url": "https://ptes.org/get-involved/surveys/countryside/national-water-vole-monitoring-programme/",
       "attribution": "People's Trust for Endangered Species and contributing monitors.",
       "download_url": null,
       "landing_url": "https://ptes.org/get-involved/surveys/countryside/national-water-vole-monitoring-programme/",
-      "normalizer": "manual_import",
+      "normalizer": "ptes_water_vole",
       "filename": null,
       "caveats": [
-        "Site volunteers can export their own site's historical records; this is not an unrestricted national bulk dataset."
+        "Site volunteers can export their own site's historical records; this is not an unrestricted national bulk dataset.",
+        "Monitoring uses standardised waterway transects; negative results are requested and are evidence about that survey only, not proof of absence.",
+        "Place site CSV exports in raw/ptes_water_vole_monitoring/ unchanged."
+      ],
+      "access_status": "awaiting_site_export_or_provider_permission",
+      "requires_permission": true,
+      "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "access_permission_ref": "watervoles@ptes.org for national/regional extracts; site monitors export their own site CSV from the PTES portal"
+    },
+    {
+      "id": "ukbms_site_locations_2024",
+      "title": "UKBMS Site Locations 2024",
+      "provider": "UKBMS / UKCEH / EIDC",
+      "organism_groups": [
+        "butterflies",
+        "insects"
+      ],
+      "data_kind": "monitoring_site",
+      "format": "zip",
+      "access": "open_download",
+      "access_status": "open",
+      "license": "Open Government Licence - UKBMS",
+      "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attribution": "Contains UKBMS data © copyright and database right Butterfly Conservation, UKCEH, BTO and JNCC.",
+      "download_url": "https://data-package.ceh.ac.uk/data/d7256b49-f2e3-4ae7-907d-af729610c768.zip",
+      "landing_url": "https://catalogue.ceh.ac.uk/documents/d7256b49-f2e3-4ae7-907d-af729610c768",
+      "normalizer": "ukbms",
+      "filename": "UKBMS_Site_Locations_2024.zip",
+      "source_crs": "EPSG:27700",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "caveats": [
+        "Monitoring transect locations, lengths, sections and monitoring history; site metadata, not butterfly counts.",
+        "Some sensitive site locations are omitted by the publisher.",
+        "Contains UKBMS data © copyright and database right Butterfly Conservation, UKCEH, BTO and JNCC."
+      ]
+    },
+    {
+      "id": "ukbms_site_indices_2024",
+      "title": "UKBMS Site Indices 2024",
+      "provider": "UKBMS / UKCEH / EIDC",
+      "organism_groups": [
+        "butterflies",
+        "insects"
+      ],
+      "data_kind": "monitoring_site_indices",
+      "format": "zip",
+      "access": "open_download",
+      "access_status": "open",
+      "license": "Open Government Licence - UKBMS",
+      "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attribution": "Contains UKBMS data © copyright and database right Butterfly Conservation, UKCEH, BTO and JNCC.",
+      "download_url": "https://data-package.ceh.ac.uk/data/53a1c705-4437-48bb-9bcd-b68977f8edd9.zip",
+      "landing_url": "https://catalogue.ceh.ac.uk/documents/53a1c705-4437-48bb-9bcd-b68977f8edd9",
+      "normalizer": "ukbms",
+      "filename": "UKBMS_Site_Indices_2024.zip",
+      "source_crs": "EPSG:27700",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "caveats": [
+        "Relative abundance indices for butterfly species at monitored sites; these are indicators, not actual butterfly counts.",
+        "Some sensitive site locations are omitted by the publisher.",
+        "Contains UKBMS data © copyright and database right Butterfly Conservation, UKCEH, BTO and JNCC."
+      ]
+    },
+    {
+      "id": "bto_bird_atlas_2007_11",
+      "title": "BTO Bird Atlas distribution dataset (2007-2011 atlas periods)",
+      "provider": "British Trust for Ornithology",
+      "organism_groups": [
+        "birds"
+      ],
+      "data_kind": "distribution_summary",
+      "format": "csv_via_zenodo",
+      "access": "open_download",
+      "access_status": "open",
+      "download_via": "download_zenodo_record.py",
+      "zenodo_record_id": "10599935",
+      "license": "CC BY-NC 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "attribution": "British Trust for Ornithology Bird Atlas dataset; © BTO. Non-commercial use only.",
+      "download_url": "https://zenodo.org/api/records/10599935",
+      "landing_url": "https://zenodo.org/records/10599935",
+      "normalizer": "bto",
+      "requires_permission": true,
+      "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "access_permission_ref": "BTO licence terms; commercial reuse requires written BTO permission",
+      "caveats": [
+        "Approximately 1.4 million bird-distribution detection records across five atlas periods, 465 species, 3,880 grid cells.",
+        "Most records are 10 km resolution; rare/sensitive species may be generalised to 20 km or 50 km.",
+        "CC BY-NC 4.0: obtain alternative written permission before commercial use in FieldProof.",
+        "Distribution summaries are not individual bird sightings or new ecological surveys."
+      ]
+    },
+    {
+      "id": "bto_webs_public_annual_summary",
+      "title": "BTO Wetland Bird Survey public annual peak counts and site totals",
+      "provider": "British Trust for Ornithology",
+      "organism_groups": [
+        "birds",
+        "waterbirds"
+      ],
+      "data_kind": "annual_count_summary",
+      "format": "xlsx_csv",
+      "access": "manual_authorized_import",
+      "access_status": "awaiting_manual_export",
+      "license": "Open Government Licence (published annual outputs; supplementary counts excepted)",
+      "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attribution": "BTO Wetland Bird Survey; use the acknowledgement supplied with the selected output.",
+      "download_url": null,
+      "landing_url": "https://www.bto.org/get-involved/volunteer/projects/wetland-bird-survey/data",
+      "normalizer": "bto",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "caveats": [
+        "Annual peak site counts and site totals for thousands of WeBS sites under the OGL, subject to exceptions for some supplementary counts.",
+        "Aggregate reference statistics, not raw monthly observation histories.",
+        "Place the downloaded file in raw/bto_webs_public_annual_summary/ unchanged."
+      ]
+    },
+    {
+      "id": "bto_webs_detailed_site_data",
+      "title": "BTO Wetland Bird Survey detailed site/sector counts",
+      "provider": "British Trust for Ornithology",
+      "organism_groups": [
+        "birds",
+        "waterbirds"
+      ],
+      "data_kind": "detailed_survey_counts",
+      "format": "provider_export",
+      "access": "data_request_required",
+      "access_status": "awaiting_provider_permission",
+      "license": "BTO data-request terms (quoted per request)",
+      "license_url": "https://www.bto.org/get-involved/volunteer/projects/wetland-bird-survey/data/submit-data-request",
+      "attribution": "BTO Wetland Bird Survey; terms supplied with the data request.",
+      "download_url": null,
+      "landing_url": "https://www.bto.org/get-involved/volunteer/projects/wetland-bird-survey/data/submit-data-request",
+      "normalizer": "bto",
+      "requires_permission": true,
+      "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "access_permission_ref": "BTO WeBS data request (submit-data-request); commercial requests quoted before work begins",
+      "caveats": [
+        "Detailed monthly site/sector counts require a BTO data request; commercial requests are chargeable.",
+        "Do not treat aggregate annual summaries as detailed survey histories."
+      ]
+    },
+    {
+      "id": "bto_raw_survey_data_request",
+      "title": "BTO raw bird survey data (data request service)",
+      "provider": "British Trust for Ornithology",
+      "organism_groups": [
+        "birds"
+      ],
+      "data_kind": "raw_survey_records",
+      "format": "provider_export",
+      "access": "data_request_required",
+      "access_status": "awaiting_provider_permission",
+      "license": "BTO data-request terms",
+      "license_url": "https://app.bto.org/data-request/new-data-request.jsp",
+      "attribution": "BTO; terms supplied with the data request.",
+      "download_url": null,
+      "landing_url": "https://app.bto.org/data-request/new-data-request.jsp",
+      "normalizer": "bto",
+      "requires_permission": true,
+      "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "access_permission_ref": "BTO general data request form (app.bto.org/data-request)",
+      "caveats": [
+        "Raw survey schemes beyond WeBS are supplied through the BTO data-request service with per-scheme terms."
+      ]
+    },
+    {
+      "id": "ptes_dormouse_ndmp",
+      "title": "PTES National Dormouse Monitoring Programme (NDMP)",
+      "provider": "People's Trust for Endangered Species",
+      "organism_groups": [
+        "dormice",
+        "mammals"
+      ],
+      "data_kind": "site_monitoring",
+      "format": "provider_export_or_request",
+      "access": "data_request_required",
+      "access_status": "awaiting_provider_permission",
+      "license": "Terms to be agreed with PTES",
+      "license_url": "https://ptes.org/",
+      "attribution": "People's Trust for Endangered Species and contributing monitors.",
+      "download_url": null,
+      "landing_url": "https://ptes.org/campaigns/dormice/surveying-and-monitoring-hazel-dormice/national-dormouse-monitoring-programme-ndmp/",
+      "normalizer": "ptes_dormouse",
+      "requires_permission": true,
+      "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "access_permission_ref": "ndmp@ptes.org - request a historical, non-identifying monitoring extract",
+      "caveats": [
+        "Structured monitoring records: counts, sex, weight, age, visit season and nest-box effort.",
+        "Ask PTES for site-generalised locations, monitoring dates/effort and permission to store and display inside FieldProof.",
+        "Do not scrape the monitor portal or import private monitoring-site records without permission."
+      ]
+    },
+    {
+      "id": "ptes_dormouse_ndd",
+      "title": "PTES National Dormouse Database (NDD)",
+      "provider": "People's Trust for Endangered Species",
+      "organism_groups": [
+        "dormice",
+        "mammals"
+      ],
+      "data_kind": "occurrence_records",
+      "format": "provider_export_or_request",
+      "access": "data_request_required",
+      "access_status": "awaiting_provider_permission",
+      "license": "Terms to be agreed with PTES",
+      "license_url": "https://ptes.org/",
+      "attribution": "People's Trust for Endangered Species and contributing recorders.",
+      "download_url": null,
+      "landing_url": "https://ptes.org/dormouse-data-submission-guidance/",
+      "normalizer": "ptes_dormouse",
+      "requires_permission": true,
+      "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "access_permission_ref": "ndmp@ptes.org / PTES dormouse data submission - request NDD occurrence extract separately from NDMP",
+      "caveats": [
+        "Individual sightings, nest discoveries, anecdotal records and evidence such as chewed nuts.",
+        "Distinct from NDMP monitoring metrics; the two datasets are never merged.",
+        "Public NBN Atlas records for Muscardinus avellanarius remain available via the NBN adapter under their own licences."
       ]
     }
   ]

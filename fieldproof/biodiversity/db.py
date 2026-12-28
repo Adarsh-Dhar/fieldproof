@@ -29,7 +29,7 @@ PACKAGED_PACK = APP_ROOT / "reference_data"
 # outputs, reports/ and the mutable SQLite DB are operator-managed and can
 # be gigabytes — they are never copied.
 _SEED_FILES = ("sources.json", "fieldproof_reference_data.sqlite")
-_SEED_DIRS = ("schemas",)
+_SEED_DIRS = ("schemas", "adapters")
 _SEED_NORMALIZED = ("reference_records_preview.csv",
                     "nwbs_bat_metrics_preview_source_rows.csv")
 

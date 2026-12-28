@@ -45,3 +45,45 @@ def attribution_for(record: dict) -> str:
     if licence:
         parts.append(f"licence: {licence}")
     return " — ".join(p for p in parts if p) or "attribution not supplied"
+
+
+# ------------------------------------------------------- permission gating --
+
+def allows_commercial_use(source: dict) -> bool:
+    """Whether a manifest source entry permits commercial reuse.
+
+    Conservative: an explicit ``commercial_use_allowed`` flag wins; otherwise
+    restricted licences (e.g. CC BY-NC) and permission-gated sources deny
+    commercial use. Downloading a file never grants reuse rights by itself.
+    """
+    flag = source.get("commercial_use_allowed")
+    if flag is True or (isinstance(flag, str) and flag.lower() == "true"):
+        return True
+    if flag is False or (isinstance(flag, str) and flag.lower() == "false"):
+        return False
+    if source.get("requires_permission"):
+        return False
+    return classify(source.get("license")) != "restricted"
+
+
+def check_source_permission(source: dict, commercial_use: bool = False) -> None:
+    """Raise PermissionError when reuse terms do not cover the intended use."""
+    if commercial_use and not allows_commercial_use(source):
+        raise PermissionError(
+            f"Dataset '{source.get('id', 'unknown')}' does not have confirmed "
+            "commercial reuse permission. Restricted/non-commercial sources "
+            "require provider permission before commercial use.")
+
+
+def permission_summary(source: dict) -> dict:
+    """Access/permission state for status reporting — never implies a failed
+    download when the real state is 'awaiting provider permission'."""
+    return {
+        "source_id": source.get("id"),
+        "access": source.get("access"),
+        "access_status": source.get("access_status"),
+        "commercial_use_allowed": allows_commercial_use(source),
+        "requires_permission": bool(source.get("requires_permission")),
+        "access_permission_ref": source.get("access_permission_ref"),
+        "sensitive_location_policy": source.get("sensitive_location_policy"),
+    }
