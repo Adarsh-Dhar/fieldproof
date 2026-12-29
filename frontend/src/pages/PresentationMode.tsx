@@ -114,7 +114,7 @@ const STORY: StoryStep[] = [
     title: "State the limits honestly",
     time: "7:10–7:45",
     purpose: "Close with the scope, evidence and validation boundaries.",
-    narration: "The current rulebook scope is England night-time bat walkover surveys. Synthetic evaluation measures software invariants and fixture behaviour, not ecological accuracy. Live model results can vary. Qualified ecological review remains necessary before the rules or findings are relied upon professionally.",
+    narration: "The current rulebook scope is England night-time bat walkover surveys; other survey modules are unreviewed prototypes. Synthetic evaluation measures software invariants and fixture behaviour, not ecological accuracy. Live model results can vary. Qualified ecological review remains necessary before the rules or findings are relied upon professionally.",
     proof: "Show methodology status and the evaluation report, including failed invariants and known issues.",
   },
 ];
@@ -446,7 +446,7 @@ export default function PresentationMode() {
 
           <Card title="Evidence and limitations">
             <ul className="judge-limit-list">
-              <li>Current rulebook scope: England night-time bat walkover surveys.</li>
+              <li>Current rulebook scope: England night-time bat walkover surveys. Other modules are unreviewed prototypes.</li>
               <li>Offline mode tests workflow plumbing; it is not live model judgement.</li>
               <li>Evaluation invariants measure software behaviour on synthetic fixtures, not ecological accuracy.</li>
               <li>Human approval is required; findings are not compliance certification.</li>

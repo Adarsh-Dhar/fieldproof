@@ -36,6 +36,7 @@ from .ingest import (GEO_SUFFIX, OBS_REQUIRED, REPORT_SUFFIXES,
                      _read_table, _read_weather_csv, _sha256,
                      _validate_project, _weather_phase, _weather_sort_key,
                      project_dir, read_pages)
+from .surveys.registry import module_for_meta
 
 SEASONS = {"spring", "summer", "autumn", "winter"}
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".heic", ".heif", ".tif", ".tiff"}
@@ -200,20 +201,22 @@ def _check_project_json(d: Path, checks: list[dict]):
                          file="project.json"))
 
     try:
-        _validate_project(meta)
+        module = _validate_project(meta)
         checks.append(_check(
             "project_scope", "Project configuration",
             "Coordinates, jurisdiction and survey type", "passed",
             "Jurisdiction, survey type, timezone and coordinates are "
-            "within the supported audit scope (England NBW).",
+            "within the supported audit scope "
+            f"({'England NBW' if not module.experimental else module.display_name}).",
             file="project.json"))
     except ValueError as e:
         checks.append(_check(
             "project_scope", "Project configuration",
             "Coordinates, jurisdiction and survey type", "blocker", str(e),
             file="project.json",
-            action="Correct project.json: FieldProof audits England NBW "
-                   "projects in the Europe/London timezone only."))
+            action="Correct project.json: choose a registered survey module "
+                   "(default: England NBW), jurisdiction England and the "
+                   "Europe/London timezone."))
 
     problems = []
     if meta.get("as_of"):
@@ -719,7 +722,8 @@ def _check_weather(d: Path, files: dict, survey_rows, survey_ids: set,
                         "CSV so the timing audit can assess conditions.")
 
 
-def _check_geojson(d: Path, files: dict, checks: list[dict]):
+def _check_geojson(d: Path, files: dict, checks: list[dict],
+                   layers: tuple | None = None):
     geo_files = [rel for rel in files if rel.endswith(GEO_SUFFIX)]
     supplied, present, problems_all = {}, {}, []
     for rel in geo_files:
@@ -784,8 +788,8 @@ def _check_geojson(d: Path, files: dict, checks: list[dict]):
                              action="Correct the flagged geometry and "
                                     "re-upload the file." if problems else None))
 
-    missing = [f"{GEO_LAYERS[name]} ({name}.geojson)"
-               for name in GEO_LAYERS if name not in present]
+    missing = [f"{GEO_LAYERS.get(name, name.replace('_', ' '))} ({name}.geojson)"
+               for name in (layers or GEO_LAYERS) if name not in present]
     _merge_check(checks, "geo_layers", "Spatial evidence",
                  "Spatial layers present", missing and
                  ["Missing optional spatial layers: " + ", ".join(missing)],
@@ -880,6 +884,14 @@ def inspect_project(project: str) -> dict:
     meta = _check_project_json(d, checks)
     _check_report(d, meta, files, checks)
 
+    try:
+        module = module_for_meta(meta or {})
+    except ValueError:
+        module = module_for_meta({})  # already reported as a blocker above
+    if module.experimental:
+        return _inspect_module(project, d, module, files, skipped,
+                               manifest_sha, checks)
+
     # ---- required tabular evidence ---------------------------------
     survey_res = _check_csv(d, files, "surveys.csv", SURVEY_REQUIRED,
                             "survey", "surveys_csv", "Survey register (surveys.csv)",
@@ -904,6 +916,55 @@ def inspect_project(project: str) -> dict:
     _check_geojson(d, files, checks)
     _check_photos(d, files, checks)
 
+    return _finish(project, d, files, skipped, manifest_sha, checks,
+                   diagnostics, obs_rows)
+
+
+def _inspect_module(project, d, module, files, skipped, manifest_sha, checks):
+    """Readiness for non-NBW modules: required tables, columns and geography.
+    Record linkage is assessed by the module's audit checks."""
+    obs_rows = []
+    for spec in module.tables:
+        cid = f"{spec.kind}_csv"
+        title = f"{spec.kind.replace('_', ' ').title()} ({spec.filename})"
+        if spec.optional and spec.filename not in files:
+            continue
+        if spec.filename not in files:
+            checks.append(_check(
+                cid, "Required evidence", title, "blocker",
+                f"{spec.filename} is missing or too large.", file=spec.filename,
+                action=f"Upload {spec.filename}."))
+            continue
+        try:
+            rows, _ = _read_table(d / spec.filename, set(spec.required),
+                                  spec.kind, spec.aliases)
+        except Exception as e:
+            checks.append(_check(
+                cid, "Required evidence", title, "blocker",
+                f"{spec.filename} could not be parsed: {e}", file=spec.filename,
+                action=f"Fix {spec.filename} and re-upload it."))
+            continue
+        if spec.kind == "observation":
+            obs_rows = rows
+        checks.append(_check(
+            cid, "Required evidence", title,
+            "passed" if rows else "blocker",
+            f"{len(rows)} records parsed from {spec.filename}.",
+            file=spec.filename,
+            action=None if rows else f"Add data rows to {spec.filename}."))
+    _check_geojson(d, files, checks, module.geo_layers)
+    _check_photos(d, files, checks)
+    checks.append(_check(
+        "module_status", "Project configuration", "Survey module status",
+        "warning", f"{module.display_name} is a prototype: its rulebook has no "
+        "ecologist sign-off and protocol conditions are not assessed.",
+        action="Do not rely on this audit professionally."))
+    return _finish(project, d, files, skipped, manifest_sha, checks, [],
+                   obs_rows)
+
+
+def _finish(project, d, files, skipped, manifest_sha, checks, diagnostics,
+            obs_rows) -> dict:
     # ---- file health + inventory ------------------------------------
     _check_file_health(skipped, checks)
     _check_file_history(project, files, checks, diagnostics)

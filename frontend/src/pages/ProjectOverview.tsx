@@ -92,6 +92,7 @@ function ProjectOverviewInner({ projectId }: { projectId: string }) {
       lat: meta.lat ?? 0, lon: meta.lon ?? 0,
       jurisdiction: meta.jurisdiction ?? "England",
       survey_type: meta.survey_type ?? "NBW",
+      survey_module_id: meta.survey_module_id,
       timezone: meta.timezone ?? "Europe/London",
       as_of: meta.as_of ?? "",
       required_seasons: meta.required_seasons ?? [],
@@ -134,7 +135,7 @@ function ProjectOverviewInner({ projectId }: { projectId: string }) {
           </Link>
         } />
       {err && <ErrorState message={err} onRetry={load} />}
-      <MethodologyStatus />
+      <MethodologyStatus moduleId={meta?.survey_module_id} />
 
       <div className="overview-grid">
         <Card title="Evidence readiness">

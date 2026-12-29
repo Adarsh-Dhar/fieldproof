@@ -31,6 +31,21 @@ export default function EvidenceUpload() {
   const { project, Selectors } = useSelection();
   const { can } = useAuth();
   const canManage = can("projects.manage");
+  const [requiredFiles, setRequiredFiles] =
+    useState<string[]>(["observations.csv", "surveys.csv"]);
+  useEffect(() => {
+    let stale = false;
+    setRequiredFiles(["observations.csv", "surveys.csv"]);
+    if (!project) return;
+    (async () => {
+      const meta: any = await api.projectMeta(project);
+      if (!meta?.survey_module_id) return;   // legacy NBW project
+      const found = (await api.surveyModules())
+        .find((m) => m.id === meta.survey_module_id);
+      if (found && !stale) setRequiredFiles(found.required_files);
+    })().catch(() => { /* keep the NBW wording */ });
+    return () => { stale = true; };
+  }, [project]);
   const [files, setFiles] = useState<FileInfo[]>([]);
   const [err, setErr] = useState("");
   const [plan, setPlan] = useState<SelectionPlan | null>(null);
@@ -227,7 +242,7 @@ export default function EvidenceUpload() {
       {!project && <p>Select a project first.</p>}
       {project && (
         <Card title="Upload evidence">
-          <p>Upload the report (PDF/DOCX/MD/TXT), observations.csv, surveys.csv,
+          <p>Upload the report (PDF/DOCX/MD/TXT), {requiredFiles.join(", ")},
             GeoJSON files and photos. Existing files are never overwritten.</p>
 
           {!canManage && (

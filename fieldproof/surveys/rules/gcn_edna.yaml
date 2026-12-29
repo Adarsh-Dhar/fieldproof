@@ -1,0 +1,30 @@
+# GCN pond eDNA. Evidence-integrity rules only: no ecological thresholds.
+meta:
+  name: "FieldProof GCN pond eDNA rulebook v0.1 (prototype)"
+  module_id: england.gcn_edna
+  jurisdiction: England
+  survey_type: GCN pond eDNA
+  product_role: evidence_audit
+  verification_status: pending_ecologist_review
+  verified_by: null
+  default_source: {organization: FieldProof, document: internal evidence-integrity check, section: null}
+  guidance: {organization: FieldProof, document: internal evidence-integrity checks, edition: null, amendment_date: null}
+rules:
+  - {id: GCN-EVIDENCE-PRESENT, title: "Required evidence tables contain records", rule_type: required_documentation}
+  - {id: GCN-POND-LOCATION, title: "Ponds have usable locations within the site", rule_type: required_documentation}
+  - {id: GCN-POND-SAMPLED, title: "Each pond is sampled or explicitly excluded", rule_type: required_documentation}
+  - {id: GCN-CHRONOLOGY, title: "Visit, sample and analysis dates are consistent", rule_type: required_documentation}
+  - {id: GCN-PROTOCOL-DOC, title: "Visit records name surveyor and protocol version", rule_type: required_documentation}
+  - {id: GCN-CUSTODY, title: "Samples record sampler and chain of custody", rule_type: required_documentation}
+  - {id: GCN-LAB-DOC, title: "Results record laboratory and report reference", rule_type: required_documentation}
+  - {id: GCN-LAB-CONTROLS, title: "Laboratory control results are available", rule_type: required_documentation}
+  - {id: GCN-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - {id: GCN-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
+  - {id: GCN-ID, title: "Record identifiers are unique", rule_type: required_documentation}
+  - {id: GCN-LINK, title: "Ponds, visits, samples and results link correctly", rule_type: required_documentation}
+  - {id: GCN-RESULT-COMPLETE, title: "Every sample has a result", rule_type: required_documentation}
+  - {id: GCN-RESULT-CONFLICT, title: "Results for one sample do not conflict", rule_type: required_documentation}
+  - {id: GCN-RESULT-UNREADABLE, title: "Results are interpretable", rule_type: required_documentation}
+  - {id: GCN-POSITIVE-RESULT, title: "Positive results are reflected in wording", rule_type: required_documentation}
+  - {id: COMMON-GEO, title: "Boundary geometry is readable", rule_type: required_documentation}
+  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}

@@ -701,7 +701,7 @@ def _cover(data, info):
         ["Location", f"{project.get('lat', '?')}, {project.get('lon', '?')} "
                      f"({config.JURISDICTION})"],
         ["Assessment date", str(project.get("as_of") or "today")],
-        ["Survey type", "Night-time bat walkover (NBW)"],
+        ["Survey type", _survey_label(data)],
         ["Required seasons",
          ", ".join(project.get("required_seasons") or ["not declared"])],
         ["Audit reference", data["run_id"]],
@@ -729,7 +729,7 @@ def _cover(data, info):
         Paragraph("Ecological Evidence Audit", ST_TITLE),
         Spacer(1, 6 * mm),
         Paragraph(esc(project_name), ST_SUB),
-        Paragraph("Night-time Bat Walkover (NBW)", ST_SUB),
+        Paragraph(esc(_survey_label(data, title=True)), ST_SUB),
         Spacer(1, 10 * mm),
         status_table,
         Spacer(1, 8 * mm),
@@ -739,6 +739,13 @@ def _cover(data, info):
                   "ecological sign-off.", ST_NOTE),
         PageBreak(),
     ]
+
+
+def _survey_label(data, title=False) -> str:
+    if data["module"]["experimental"]:
+        return f"{data['module']['name']} (PROTOTYPE, not validated)"
+    return ("Night-time Bat Walkover (NBW)" if title
+            else "Night-time bat walkover (NBW)")
 
 
 def _exec_summary(data):
@@ -792,7 +799,7 @@ def _project_info(data):
     rows = [["Folder", project.get("folder", "")],
             ["Location", f"{project.get('lat', '?')}, {project.get('lon', '?')}"],
             ["Jurisdiction", config.JURISDICTION],
-            ["Survey type", "Night-time bat walkover (NBW)"],
+            ["Survey type", _survey_label(data)],
             ["Timezone", project.get("timezone", config.TIMEZONE)],
             ["Assessment date", str(project.get("as_of") or "today")],
             ["Required seasons",
@@ -919,6 +926,12 @@ def _surveys(data):
     surveys = data["surveys"]
     if not surveys:
         return [_p("No survey events on record.", ST_BODY)]
+    if data["module"]["experimental"]:
+        rows = [[s.get("id", "?"), str(s.get("survey_date", "?")),
+                 str(s.get("surveyor") or "—"), str(s.get("method") or "—")]
+                for s in surveys.values()]
+        return [_table([["Visit", "Date", "Surveyor", "Method"]] + rows,
+                       [30 * mm, 30 * mm, 50 * mm, 60 * mm], font_size=7)]
     rows = [[s.get("id", "?"), str(s.get("survey_date", "?")),
              str(s.get("timezone", config.TIMEZONE)),
              str(s.get("arrival_time") or "—"),

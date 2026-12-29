@@ -16,8 +16,10 @@ from typing import Callable
 
 from google.adk.tools import ToolContext
 
-from . import checks, config, observability, store
+from . import config, observability, store
 from .ingest import records
+from .surveys.registry import DEFAULT_ID, module_for_run
+from .surveys.rulebooks import find_rule
 
 
 def _run(ctx: ToolContext) -> str:
@@ -117,7 +119,8 @@ def query_observations(species_contains: str, tool_context: ToolContext) -> list
     """
     q = (species_contains or "").strip().lower()
     obs = records(_run(tool_context), "observation")
-    if not q or q in {"bat", "bats", "chiroptera", "all", "any", "*"}:
+    generic = module_for_run(_run(tool_context)).generic_query_terms
+    if not q or q in generic | {"all", "any", "*"}:
         return obs[:100]
     return [o for o in obs
             if q in (o.get("species") or "").lower()
@@ -129,6 +132,16 @@ def query_observations(species_contains: str, tool_context: ToolContext) -> list
 def list_survey_visits(tool_context: ToolContext) -> list[dict]:
     """Return every survey visit with its dates, activity times, method and weather."""
     return records(_run(tool_context), "survey")
+
+
+@observed_tool
+def list_module_records(kind: str, tool_context: ToolContext) -> list[dict]:
+    """Return records of one kind for this survey module (for example pond,
+    sample, lab_result, refuge or refuge_check)."""
+    run = _run(tool_context)
+    if kind not in module_for_run(run).record_kinds:
+        return []
+    return records(run, kind)[:200]
 
 
 @observed_tool
@@ -157,7 +170,8 @@ def get_findings(tool_context: ToolContext) -> list[dict]:
 @observed_tool
 def get_rule(rule_id: str, tool_context: ToolContext = None) -> dict:
     """Return the rulebook entry for a rule ID, including its source reference."""
-    return checks.get_rule(rule_id)
+    run = _run(tool_context) if tool_context is not None else ""
+    return find_rule(module_for_run(run).id if run else DEFAULT_ID, rule_id)
 
 
 def next_survey_window(today: str, tool_context: ToolContext = None) -> dict:

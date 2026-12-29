@@ -3,6 +3,7 @@ from google.adk import Agent
 
 from . import config, tools
 from .schemas import ClaimVerdict, Explanation, Extraction, Plan, Review
+from .surveys.prompts import module_prompts
 
 COMMON = """
 You are part of FieldProof, which audits ecological survey reports.
@@ -88,8 +89,12 @@ leave earliest_date empty unless the project requirements specify one."""),
 }
 
 
-def build(model=None) -> dict:
+def build(model=None, module=None) -> dict:
+    """Build the eight agents. With no module (or NBW) prompts are unchanged."""
     model = model or config.MODEL
-    return {name: Agent(name=name, model=model, instruction=COMMON + text, tools=list(tool_list),
+    common, specs = COMMON, SPECS
+    if module is not None and module.id != "england.nbw":
+        common, specs = module_prompts(module, SPECS, tools.list_module_records)
+    return {name: Agent(name=name, model=model, instruction=common + text, tools=list(tool_list),
                         output_schema=schema, mode="single_turn")
-            for name, (schema, tool_list, text) in SPECS.items()}
+            for name, (schema, tool_list, text) in specs.items()}

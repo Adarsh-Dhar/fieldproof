@@ -19,6 +19,7 @@ from pydantic import ValidationError
 
 from . import agents, checks, config, deliberation, observability, reliability, report, store
 from .ingest import ingest, records
+from .surveys.registry import DEFAULT_ID, get_module, module_for_run
 
 log = logging.getLogger("fieldproof")
 squash = lambda s: re.sub(r"\s+", " ", s).strip().lower()
@@ -69,6 +70,26 @@ ABSOLUTE_ABSENCE = re.compile(
     r"|\bno\s+bats?\s+(exist|occur|live|inhabit)\b"
     r"|\bthere\s+are\s+no\s+(bats?|chiroptera)\b",
     re.I)
+
+def absence_pattern(taxa: str) -> re.Pattern:
+    """ABSOLUTE_ABSENCE for another taxon group, named by the regex `taxa`."""
+    t = rf"(?:{taxa})"
+    return re.compile(
+        rf"\bno\s+{t}\b[^.]{{0,40}}\b(are|is|'?re|were|exists?|occurs?)"
+        r"\s+(present|on\b|using|inhabiting|found|live|absent)\b"
+        rf"|\b{t}\b[^.]{{0,30}}\b(are|is|'?re|were)\s+absent\b"
+        rf"|\babsence\s+of\s+{t}\b"
+        rf"|\bno\s+(bat|chiropteran|{taxa})\s+population\b[^.]{{0,40}}\b(exists?|occurs?|present|found)\b"
+        r"|\b(site|area|development|land|boundary|survey\s+area)\b[^.]{0,50}"
+        rf"\b(contains?|holds?|supports?|has|comprises?)\s+no\s+{t}\b"
+        rf"|\b{t}[- ]free\b|\bsupports?\s+no\s+{t}\b"
+        rf"|\bno\s+evidence\s+that\s+{t}\s+(are|is|were|occur|exist|live)"
+        rf"|\b(completely|entirely|totally|wholly)\s+devoid\s+of\s+({taxa}|bat activity)\b"
+        rf"|\bno\s+{t}\s+(exist|occur|live|inhabit)\b"
+        rf"|\bthere\s+are\s+no\s+{t}\b",
+        re.I)
+
+
 ACTION_TYPES = {"supply_evidence", "correct_wording", "provide_justification",
                 "arrange_documentation", "additional_survey", "expert_review"}
 ACTION_PRIORITIES = {"critical", "high", "medium", "low"}
@@ -211,7 +232,7 @@ def _guard_stage(fn):
     return sync_wrapper
 
 
-def _is_absolute_absence(claim: dict) -> bool:
+def _is_absolute_absence(claim: dict, module=None) -> bool:
     """True only for claims of absolute absence, not observed non-detections.
 
     "No bats were recorded during the surveys" describes what was observed;
@@ -225,7 +246,9 @@ def _is_absolute_absence(claim: dict) -> bool:
     # absolute ecological assertion (e.g. "No bats were detected; the site
     # is completely devoid of bat activity"). Never let the weaker phrase
     # short-circuit the stronger statement elsewhere in the same quotation.
-    return bool(ABSOLUTE_ABSENCE.search(quote))
+    pattern = (ABSOLUTE_ABSENCE if module is None or module.id == DEFAULT_ID
+               else absence_pattern(module.taxon_pattern))
+    return bool(pattern.search(quote))
 
 
 def _valid_ids(run: str, ids: list) -> list:
@@ -359,8 +382,9 @@ def guard(run: str, claim: dict, v: dict,
                  reasoning=f"Rejected: cited unknown evidence {bad}. " + v["reasoning"])
         record_intervention("unknown_evidence_citations", proposed)
 
+    module = module_for_run(run)
     # An absolute absence claim can never be 'supported' by survey records.
-    if _is_absolute_absence(claim) and v["verdict"] in ("supported", "partly_supported"):
+    if _is_absolute_absence(claim, module) and v["verdict"] in ("supported", "partly_supported"):
         proposed = v["verdict"]
         v.update(verdict="cannot_assess",
                  reasoning="Capped by rule: finite survey records cannot establish an "
@@ -371,6 +395,10 @@ def guard(run: str, claim: dict, v: dict,
     # that are RELEVANT to this claim — an unrelated critical finding does not
     # automatically downgrade every claim.
     scope = _claim_scope(claim)
+    if module.experimental:
+        # New modules use their own record IDs, not OBS-/SV- numbering.
+        scope |= {i for i in store.evidence_ids(run) if re.search(
+            rf"(?<![\w-]){re.escape(i)}(?![\w-])", claim.get("quote", ""))}
     gaps = [f for f in store.all_(run, "finding").values()
             if (f["severity"] == "critical" or f["status"] in ("unknown", "not_run"))
             and _finding_relevant(f, claim, scope)]
@@ -382,6 +410,16 @@ def guard(run: str, claim: dict, v: dict,
                            "critical or unassessed survey gaps relevant to this "
                            "claim. " + v["reasoning"])
         record_intervention("non_detection_over_gaps", proposed)
+
+    # Without encoded protocol rules, survey adequacy is unassessed, so a
+    # non-detection can be at most partly supported.
+    if not module.protocol_rules_encoded and v["verdict"] == "supported" \
+            and claim.get("type") in ("absence", "species_absence"):
+        proposed = v["verdict"]
+        v.update(verdict="partly_supported",
+                 reasoning="Capped by rule: this module does not assess survey "
+                           "effort or protocol. " + v["reasoning"])
+        record_intervention("protocol_not_assessed", proposed)
 
     # 'supported' requires at least one valid supporting evidence reference.
     if v["verdict"] == "supported" and not _valid_ids(run, v.get("evidence_for", [])):
@@ -395,7 +433,16 @@ def guard(run: str, claim: dict, v: dict,
 
 def build_workflow(model=None, offline: bool = False, on_run_created=None,
                    fault_injector=None) -> Workflow:
-    team = agents.build(model)
+    nbw_team = agents.build(model)
+    # One team per module, so module context sits in the trusted system
+    # instruction, never in the payload that agents are told to treat as data.
+    teams = {DEFAULT_ID: nbw_team}
+
+    def _team(run: str) -> dict:
+        module = module_for_run(run) if run else get_module(DEFAULT_ID)
+        if module.id not in teams:
+            teams[module.id] = agents.build(model, module)
+        return teams[module.id]
     # Pace LLM calls so bursts of agent nodes stay under per-minute API rate
     # limits. Shared across all ask() calls in this workflow. asyncio.Lock is
     # bound to the event loop that first contends on it, and this workflow can
@@ -451,6 +498,7 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None,
         and safe workflow fallbacks continue.
         """
         run = ctx.state.get("run_id", "")
+        team = _team(run)
         circuit = _provider_circuit(run) if run else None
         operation_id = uuid.uuid4().hex
         started = time.monotonic()
@@ -834,7 +882,10 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None,
             check_started = time.monotonic()
             check_error = None
             try:
-                found = checks.CHECKS[name](run)
+                check_fn = module_for_run(run).check_functions.get(name)
+                if check_fn is None:
+                    raise LookupError("this survey module has no such check")
+                found = check_fn(run)
                 _status(run, f"{name}_check", "ran")
             except Exception as e:
                 check_error = e
@@ -1138,7 +1189,8 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None,
             if v["verdict"] != "supported" or v.get("disputed"):
                 f = checks.finding(
                     "claim", "CLAIM-ABSENCE-LIMIT" if _is_absolute_absence(
-                        store.get(run, "claim", cid) or {}) else "CLAIM",
+                        store.get(run, "claim", cid) or {},
+                        module_for_run(run)) else "CLAIM",
                     squash((store.get(run, "claim", cid) or {}).get("quote", cid)),
                     "critical" if v["verdict"] in ("contradicted", "not_supported") else "high",
                     f"Claim {cid} is {v['verdict'].replace('_', ' ')}",

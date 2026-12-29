@@ -181,7 +181,8 @@ def _norm_col(name) -> str:
     return re.sub(r"[\s\-]+", "_", str(name).strip().lower())
 
 
-def _read_table(path: Path, required: set, kind: str | None = None):
+def _read_table(path: Path, required: set, kind: str | None = None,
+                aliases_by_field=None):
     """Read a CSV and return (records, canonical->source column names)."""
     df = pd.read_csv(path, dtype=str, keep_default_na=False)
     norm = {}
@@ -189,7 +190,9 @@ def _read_table(path: Path, required: set, kind: str | None = None):
         norm.setdefault(_norm_col(c), c)
     rename = {}
     sources = {}
-    for canon, aliases in (COLUMN_ALIASES.get(kind) or {}).items():
+    if aliases_by_field is None:
+        aliases_by_field = COLUMN_ALIASES.get(kind) or {}
+    for canon, aliases in aliases_by_field.items():
         for alias in aliases:
             if alias in norm:
                 rename[norm[alias]] = canon
@@ -615,7 +618,8 @@ def _snapshot_evidence(run: str, d: Path, files: dict,
 
 
 def _store_rows(run: str, kind: str, file: str, sha: str, rows: list[dict],
-                column_sources: dict | None = None) -> list[str]:
+                column_sources: dict | None = None,
+                avoid_collisions: bool = False) -> list[str]:
     """Store each CSV row under its own namespace; preserve and flag duplicate IDs.
 
     `source_id` always holds the ORIGINAL identifier from the file (empty when
@@ -628,6 +632,11 @@ def _store_rows(run: str, kind: str, file: str, sha: str, rows: list[dict],
         source_id = (row.get("id") or "").strip()
         internal = source_id or f"{kind}-{n}"
         duplicate = internal in used
+        # Non-NBW packs have several record kinds that may reuse an ID (pond
+        # "1", sample "1"). Prefix so every citation resolves to one record.
+        if avoid_collisions and store.lookup(run, internal) is not None \
+                and not duplicate:
+            internal = f"{kind}:{internal}"
         if duplicate:
             internal = f"{internal}~{n}"
             warnings.append(f"{file} row {n}: duplicate id {source_id!r} kept as {internal}")
@@ -644,13 +653,12 @@ def _store_rows(run: str, kind: str, file: str, sha: str, rows: list[dict],
     return warnings
 
 
-SUPPORTED_SCOPE = {"jurisdiction": "England", "survey_type": "NBW",
-                   "timezone": "Europe/London"}
-
-
-def _validate_project(meta: dict) -> None:
-    """Reject projects outside the supported audit scope before processing."""
-    for key, want in SUPPORTED_SCOPE.items():
+def _validate_project(meta: dict):
+    """Reject unsupported projects before processing; return the module."""
+    from .surveys.registry import module_for_meta
+    module = module_for_meta(meta)
+    for key, want in (("jurisdiction", module.jurisdiction),
+                      ("timezone", module.timezone)):
         got = str(meta.get(key, want)).strip()
         if got != want:
             raise ValueError(f"Unsupported {key} {got!r}: FieldProof audits "
@@ -661,6 +669,7 @@ def _validate_project(meta: dict) -> None:
         raise ValueError("project.json needs numeric 'lat' and 'lon'")
     if not (-90 <= lat <= 90) or not (-180 <= lon <= 180):
         raise ValueError(f"project.json coordinates out of range: {lat}, {lon}")
+    return module
 
 
 def ingest(run: str, name: str) -> dict:
@@ -668,8 +677,11 @@ def ingest(run: str, name: str) -> dict:
     if not (d / "project.json").is_file():
         raise ValueError(f"{d.name}: missing required file project.json")
     meta = json.loads((d / "project.json").read_text())
-    _validate_project(meta)
-    for required in ("observations.csv", "surveys.csv"):
+    module = _validate_project(meta)
+    # Freeze the method and rulebook identity into this run.
+    meta["survey_module_id"] = module.id
+    meta["survey_type"] = module.survey_type
+    for required in (t.filename for t in module.tables if not t.optional):
         if not (d / required).is_file():
             raise ValueError(f"{d.name}: missing required file {required}")
 
@@ -708,19 +720,26 @@ def ingest(run: str, name: str) -> dict:
     meta["report_readable"] = not textless
 
     # Tabular evidence, one namespace per record kind
-    for kind, file, cols in (("observation", "observations.csv", OBS_REQUIRED),
-                             ("survey", "surveys.csv", SURVEY_REQUIRED)):
+    for spec in module.tables:
+        kind, file = spec.kind, spec.filename
+        if file not in files:
+            if not spec.optional:
+                raise ValueError(f"{d.name}: {file} was skipped or unreadable")
+            continue
         sha = files[file]["sha256"]
-        rows, column_sources = _read_table(d / file, cols, kind)
+        rows, column_sources = _read_table(d / file, set(spec.required), kind,
+                                           spec.aliases)
         warnings += _store_rows(run, kind, file, sha, rows,
-                                column_sources=column_sources)
+                                column_sources=column_sources,
+                                avoid_collisions=module.experimental)
 
     # Optional weather evidence (weather.csv, survey_weather.csv, ...). Rows
     # are stored as citable WX records, then joined onto the survey visits.
     weather_count = 0
+    table_files = {t.filename for t in module.tables}
     for p in sorted(d.rglob("*.csv")):
         rel = p.relative_to(d).as_posix()
-        if rel in ("observations.csv", "surveys.csv") or \
+        if rel in table_files or \
                 "weather" not in _col_tokens(p.stem):
             continue
         if rel.split("/", 1)[0] == "photos" or rel not in files:

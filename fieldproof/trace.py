@@ -104,8 +104,10 @@ def build_trace(run: str, precise_locations: bool = True) -> dict:
             link(pid, fid, "stored_in")
 
     # ---- tabular records ----------------------------------------------
+    module_docs = tuple((k, store.all_(run, k)) for k in (
+        "pond", "sample", "lab_result", "refuge", "refuge_check"))
     for kind, docs in (("observation", observations), ("survey", surveys),
-                       ("weather", weather)):
+                       ("weather", weather)) + module_docs:
         for rid, rec in docs.items():
             label_bits = [rec.get("id") or rid]
             if kind == "observation":
@@ -359,7 +361,8 @@ def build_trace(run: str, precise_locations: bool = True) -> dict:
             seen.add(key)
             dedup.append(d)
 
-    kind_order = ["file", "page", "observation", "survey", "weather", "geo",
+    kind_order = ["file", "page", "observation", "survey", "weather", "pond",
+                  "sample", "lab_result", "refuge", "refuge_check", "geo",
                   "geo_feature", "claim", "finding", "challenge", "review",
                   "action", "human_review_event", "evidence_request",
                   "evidence_request_event", "external_evidence_reference"]

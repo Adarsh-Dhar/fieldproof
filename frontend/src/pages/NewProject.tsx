@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, type ProjectIn } from "../api/client";
+import { api, type ProjectIn, type SurveyModuleInfo } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import Card from "../components/ui/Card";
 
@@ -15,6 +15,21 @@ export default function NewProject() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (k: keyof ProjectIn, v: any) => setF({ ...f, [k]: v });
+  const [modules, setModules] = useState<SurveyModuleInfo[]>([]);
+  useEffect(() => {
+    // If the catalogue cannot load, the form still creates NBW projects.
+    Promise.resolve(api.surveyModules?.())
+      .then((m) => setModules((m ?? []).filter((x) => x.enabled_for_new_projects)))
+      .catch(() => setModules([]));
+  }, []);
+  const selected = modules.find(
+    (m) => m.id === (f.survey_module_id ?? "england.nbw"));
+
+  function choose(id: string) {
+    const m = modules.find((x) => x.id === id);
+    if (m) setF({ ...f, survey_module_id: m.id, survey_type: m.survey_type,
+                  jurisdiction: m.jurisdiction, timezone: m.timezone });
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
@@ -54,9 +69,29 @@ export default function NewProject() {
         </div>
         <div className="row">
           <label>Jurisdiction <input value={f.jurisdiction ?? "England"} disabled /></label>
-          <label>Survey type <input value={f.survey_type ?? "NBW"} disabled /></label>
+          {modules.length > 1 ? (
+            <label>Survey method
+              <select value={f.survey_module_id ?? "england.nbw"}
+                onChange={(e) => choose(e.target.value)}>
+                {modules.map((m) => (
+                  <option key={m.id} value={m.id}>{m.display_name}</option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <label>Survey type <input value={f.survey_type ?? "NBW"} disabled /></label>
+          )}
           <label>Timezone <input value={f.timezone ?? "Europe/London"} disabled /></label>
         </div>
+        {selected && (
+          <p className="hint">
+            Evidence needed: a report, {selected.required_files.join(", ")}
+            {selected.geo_layers.length > 0 && ` and ${selected.geo_layers.join(", ")}`}.
+            {" "}Review status: {selected.validation_status.replace(/_/g, " ")}.
+            {selected.id !== "england.nbw" &&
+              " Prototype only: not for professional reliance."}
+          </p>
+        )}
         <label>Assessment date (optional) <input type="date" value={f.as_of}
           onChange={(e) => set("as_of", e.target.value)} /></label>
         <fieldset>

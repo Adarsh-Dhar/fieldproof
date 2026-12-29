@@ -223,7 +223,10 @@ export const api = {
       body: JSON.stringify({ decision, note }) }),
   glossary: () => req<{ terms: { id: string; term: string;
                                 definition: string }[] }>("/glossary"),
-  methodology: () => req<MethodologyStatus>("/methodology"),
+  methodology: (moduleId?: string) => req<MethodologyStatus>(
+    moduleId ? `/methodology?module_id=${encodeURIComponent(moduleId)}`
+             : "/methodology"),
+  surveyModules: () => req<SurveyModuleInfo[]>("/survey-modules"),
   listProjects: () => req<string[]>("/projects"),
   createProject: (p: ProjectIn) =>
     req("/projects", { method: "POST", body: JSON.stringify(p) }),
@@ -407,10 +410,25 @@ export interface ProjectIn {
   lon: number;
   jurisdiction?: string;
   survey_type?: string;
+  survey_module_id?: string;
   timezone?: string;
   as_of?: string;
   required_seasons?: string[];
   data_classification?: string;
+}
+
+export interface SurveyModuleInfo {
+  id: string;
+  display_name: string;
+  survey_type: string;
+  jurisdiction: string;
+  timezone: string;
+  validation_status: string;
+  enabled_for_new_projects: boolean;
+  required_files: string[];
+  optional_files: string[];
+  required_columns: Record<string, string[]>;
+  geo_layers: string[];
 }
 
 export interface FileInfo {

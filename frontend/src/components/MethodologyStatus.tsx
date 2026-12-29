@@ -4,11 +4,11 @@ import { api, type MethodologyStatus } from "../api/client";
 /** Persistent assessment-methodology status: scope, rulebook verification
  *  state and the professional limitation. Rendered on the overview and
  *  project pages so the product is never read as a certified assessment. */
-export default function MethodologyStatus() {
+export default function MethodologyStatus({ moduleId }: { moduleId?: string }) {
   const [m, setM] = useState<MethodologyStatus | null>(null);
   useEffect(() => {
-    api.methodology().then(setM).catch(() => setM(null));
-  }, []);
+    api.methodology(moduleId).then(setM).catch(() => setM(null));
+  }, [moduleId]);
   if (!m) return null;
   const guidanceBits = [
     m.guidance.document && `${m.guidance.document}, ${m.guidance.edition} edition`,

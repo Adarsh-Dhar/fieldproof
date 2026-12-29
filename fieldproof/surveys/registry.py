@@ -1,0 +1,64 @@
+"""Explicit registry. Modules are never imported from project metadata."""
+from .. import store
+from .modules.breeding_birds import MODULE as BIRDS
+from .modules.gcn_edna import MODULE as GCN_EDNA
+from .modules.nbw import MODULE as NBW
+from .modules.reptiles import MODULE as REPTILES
+
+MODULES = {m.id: m for m in (NBW, GCN_EDNA, REPTILES, BIRDS)}
+DEFAULT_ID = NBW.id
+BY_SURVEY_TYPE = {m.survey_type: m.id for m in MODULES.values()}
+
+
+def get_module(module_id: str):
+    try:
+        return MODULES[module_id]
+    except KeyError:
+        raise ValueError(f"Unsupported survey module: {module_id!r}")
+
+
+def module_for_meta(meta: dict):
+    """Resolve a project.json. Legacy files (no module id) map by survey_type."""
+    meta = meta or {}
+    survey_type = str(meta.get("survey_type") or "").strip()
+    module_id = str(meta.get("survey_module_id") or "").strip()
+    if not module_id:
+        if survey_type and survey_type not in BY_SURVEY_TYPE:
+            raise ValueError(
+                f"Unsupported survey_type {survey_type!r}: FieldProof audits "
+                f"{', '.join(sorted(BY_SURVEY_TYPE))} projects only")
+        return get_module(BY_SURVEY_TYPE.get(survey_type, DEFAULT_ID))
+    module = get_module(module_id)
+    if survey_type and survey_type != module.survey_type:
+        raise ValueError(f"survey_type {survey_type!r} does not match "
+                         f"survey module {module.id}")
+    return module
+
+
+def module_for_run(run: str):
+    """The module frozen into this run's snapshot at ingestion."""
+    return module_for_meta(store.get(run, "meta", "project") or {})
+
+
+def list_modules():
+    return list(MODULES.values())
+
+
+def serialize(m) -> dict:
+    """Public description. Never includes server file paths."""
+    from .rulebooks import load_rulebook
+    meta = load_rulebook(m.id).get("meta", {})
+    return {
+        "id": m.id, "display_name": m.display_name,
+        "survey_type": m.survey_type, "jurisdiction": m.jurisdiction,
+        "timezone": m.timezone, "method": m.method, "taxa": list(m.taxa),
+        "validation_status": m.validation_status,
+        "enabled_for_new_projects": m.enabled_for_new_projects,
+        "protocol_rules_encoded": m.protocol_rules_encoded,
+        "required_files": [t.filename for t in m.tables if not t.optional],
+        "optional_files": [t.filename for t in m.tables if t.optional],
+        "required_columns": {t.filename: sorted(t.required) for t in m.tables},
+        "geo_layers": [f"{n}.geojson" for n in m.geo_layers],
+        "rulebook": meta.get("name", ""),
+        "guidance_sources": list(m.guidance_sources),
+    }

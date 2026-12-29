@@ -7,6 +7,7 @@ export interface ProjectMeta {
   lon?: number;
   jurisdiction?: string;
   survey_type?: string;
+  survey_module_id?: string;
   timezone?: string;
   as_of?: string;
   required_seasons?: string[];

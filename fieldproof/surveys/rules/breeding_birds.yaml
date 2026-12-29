@@ -1,0 +1,29 @@
+# Breeding bird site survey. Evidence-integrity rules only: no ecological thresholds.
+meta:
+  name: "FieldProof Breeding bird site survey rulebook v0.1 (prototype)"
+  module_id: england.breeding_bird_site_survey
+  jurisdiction: England
+  survey_type: Breeding bird site survey
+  product_role: evidence_audit
+  verification_status: pending_ecologist_review
+  verified_by: null
+  default_source: {organization: FieldProof, document: internal evidence-integrity check, section: null}
+  guidance: {organization: FieldProof, document: internal evidence-integrity checks, edition: null, amendment_date: null}
+rules:
+  - {id: BRD-EVIDENCE-PRESENT, title: "Required evidence tables contain records", rule_type: required_documentation}
+  - {id: BRD-LOCATION, title: "Observations have usable locations within the site", rule_type: required_documentation}
+  - {id: BRD-ROUTE-MAP, title: "Transects or survey points are supplied", rule_type: required_documentation}
+  - {id: BRD-CHRONOLOGY, title: "Visit and observation dates are consistent", rule_type: required_documentation}
+  - {id: BRD-VISIT-DOC, title: "Visits record observer and method", rule_type: required_documentation}
+  - {id: BRD-COUNT-TYPE, title: "Count type is explicit", rule_type: required_documentation}
+  - {id: BRD-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - {id: BRD-REPORT-CODES, title: "Report states the source of behaviour codes", rule_type: required_documentation}
+  - {id: BRD-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
+  - {id: BRD-ID, title: "Record identifiers are unique", rule_type: required_documentation}
+  - {id: BRD-LINK, title: "Observations link to visits", rule_type: required_documentation}
+  - {id: BRD-COUNT, title: "Counts are whole numbers", rule_type: required_documentation}
+  - {id: BRD-TAXON, title: "Taxon names are plausible", rule_type: required_documentation}
+  - {id: BRD-DUPLICATE, title: "Possible duplicate observations", rule_type: required_documentation}
+  - {id: BRD-BREEDING-EVIDENCE, title: "Breeding codes are reflected in wording", rule_type: required_documentation}
+  - {id: COMMON-GEO, title: "Boundary geometry is readable", rule_type: required_documentation}
+  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}

@@ -2,6 +2,8 @@
 from datetime import datetime, timezone
 
 from . import checks, config, store
+from .surveys.registry import module_for_meta, module_for_run
+from .surveys.rulebooks import load_rulebook
 
 
 def _describe(run: str, evid: str) -> str:
@@ -16,7 +18,8 @@ def _describe(run: str, evid: str) -> str:
             if text else ""
         return (f"{doc.get('source_file', 'report')} — "
                 f"{doc.get('locator', 'page ' + str(doc.get('page')))}{excerpt}")
-    if kind in ("observation", "survey", "weather"):
+    if kind in ("observation", "survey", "weather", "pond", "sample",
+                "lab_result", "refuge", "refuge_check"):
         return (f"{doc.get('source_file', kind + 's.csv')} — row {doc.get('source_row', '?')} "
                 f"({doc.get('source_id') or doc.get('id')})")
     if kind == "geojson":
@@ -126,12 +129,13 @@ def _closing_test_result(run: str, finding: dict, action: dict,
     elif status != "ran":
         rec["result"] = "not_run" if status in (
             None, "not_run", "incomplete", "partial") else "failed"
-    elif node in checks.CHECKS:
+    elif node in module_for_run(run).check_functions:
         # Execute the closing test: re-run the deterministic check and
         # confirm it does not reproduce this finding.
         if node not in check_cache:
             try:
-                check_cache[node] = checks.CHECKS[node](run)
+                # Re-run the check belonging to THIS run's survey module.
+                check_cache[node] = module_for_run(run).check_functions[node](run)
             except Exception as e:
                 check_cache[node] = e
         emitted = check_cache[node]
@@ -247,6 +251,10 @@ def compare(run: str, project: str) -> dict:
     """
     prev = store.previous_run(project, run)
     if not prev:
+        return {}
+    # Findings from different survey methods are not comparable: without
+    # this, switching method would make every old finding look resolved.
+    if module_for_run(prev).id != module_for_run(run).id:
         return {}
     old, new = store.all_(prev, "finding"), store.all_(run, "finding")
     new_status = store.all_(run, "check_status")
@@ -435,7 +443,8 @@ def collect_report_data(run: str) -> dict:
     runtime = store.get(run, "meta", "runtime") or {}
     backend = runtime.get("backend") or {}
     reliability_data = store.get(run, "meta", "reliability") or {}
-    rb = checks.rulebook()
+    module = module_for_meta(project)
+    rb = load_rulebook(module.id)
     incomplete = sorted(k for k, v in statuses.items()
                         if v in ("not_run", "incomplete", "partial"))
     status = {"approve": "Approved by reviewer",
@@ -449,6 +458,9 @@ def collect_report_data(run: str) -> dict:
             "challenges": challenges, "statuses": statuses,
             "surveys": surveys, "actions": actions,
             "agent_errors": agent_errors, "rulebook": rb,
+            "module": {"id": module.id, "name": module.display_name,
+                       "experimental": module.experimental,
+                       "jurisdiction": module.jurisdiction},
             "reliability": reliability_data,
             "incomplete": incomplete, "status_text": status,
             "offline": offline, "runtime": runtime, "backend": backend,
@@ -502,7 +514,10 @@ def render_markdown(data: dict) -> str:
               ""]
     lines += ["## 2. Audit scope", "",
               f"- Jurisdiction: {config.JURISDICTION}",
-              f"- Survey type: night-time bat walkover (NBW)",
+              "- Survey type: night-time bat walkover (NBW)"
+              if not data["module"]["experimental"] else
+              f"- Survey type: {data['module']['name']} — PROTOTYPE MODULE, not "
+              "professionally validated",
               "- Product role: evidence audit — not a regulatory certification or "
               "ecological sign-off.", ""]
     g = rb.get("meta", {})
@@ -561,6 +576,11 @@ def render_markdown(data: dict) -> str:
     if not surveys:
         lines.append("- No survey events on record.")
     for s in surveys.values():
+        if data["module"]["experimental"]:
+            lines.append(f"- `{s['id']}` {s.get('survey_date', '?')}: "
+                         f"{s.get('surveyor') or 'surveyor not recorded'}, "
+                         f"{s.get('method') or 'method not recorded'}")
+            continue
         lines.append(f"- `{s['id']}` {s.get('survey_date', '?')} ({s.get('timezone', 'Europe/London')}): "
                      f"arrival {s.get('arrival_time') or '—'}, stationary "
                      f"{s.get('stationary_observation_start') or '—'}, walk "

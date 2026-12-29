@@ -31,12 +31,12 @@ class OfflineModel(BaseLlm):
                     s = s.strip()
                     if s.startswith("#") or not s:
                         continue
-                    kind = self._claim_type(s)
+                    kind = self._claim_type(s, system)
                     if kind:
                         claims.append({"quote": s, "page": p["page"],
                                        "source_locator": p.get("locator", ""),
                                        "type": kind,
-                                       "species_group": "bats", "claim_id": "",
+                                       "species_group": self._group(system), "claim_id": "",
                                        "source_file_id": "", "start_offset": -1,
                                        "end_offset": -1})
             return {"claims": claims, "limitations": [], "deviations": []}
@@ -73,8 +73,23 @@ class OfflineModel(BaseLlm):
                 "affected_claim_ids": []}
 
     @staticmethod
-    def _claim_type(s: str) -> str | None:
+    def _group(system: str) -> str:
+        found = re.search(r"Survey module id: ([\w.]+)", system)
+        return found.group(1).rstrip(".") if found else "bats"
+
+    @staticmethod
+    def _claim_type(s: str, system: str = "") -> str | None:
         low = s.lower()
+        found = re.search(r"Survey module id: ([\w.]+)", system)
+        if found:
+            from .surveys.registry import get_module
+            from .workflow import absence_pattern
+            pattern = get_module(found.group(1).rstrip(".")).taxon_pattern
+            if absence_pattern(pattern).search(low):
+                return "species_absence"
+            if re.match(r"no\b", low) and re.search(
+                    rf"{pattern}|recorded|observed|detected", low):
+                return "absence"
         if re.search(r"no bats? (are|is|'?re) (present|on (the|this|a) site|using|"
                      r"inhabiting|occur)|absence of bats?|bats? (are|is) absent|"
                      r"no chiroptera|bat[- ]free", low):

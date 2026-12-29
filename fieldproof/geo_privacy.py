@@ -28,6 +28,8 @@ PRECISE_KEYS = {
     "easting", "northing", "utm_easting", "utm_northing",
     "osgb_easting", "osgb_northing", "x_coord", "y_coord",
 }
+# Text locations (pond and refuge grid references) cannot be rounded.
+MASKED_KEYS = {"grid_reference", "grid_ref", "osgb_grid_ref"}
 
 # ~1.1 km grid — enough to show a general area, not a roost or transect point.
 REDACT_DECIMALS = 2
@@ -84,6 +86,8 @@ def redact(obj, _depth: int = 0):
             if k.lower() in PRECISE_KEYS and v is not None \
                     and not isinstance(v, bool):
                 out[k] = _round(v)
+            elif k.lower() in MASKED_KEYS and v:
+                out[k] = "[redacted]"
             else:
                 out[k] = redact(v, _depth + 1)
         return out

@@ -61,7 +61,14 @@ def rule_title(rule_id: str) -> str:
     """Human-readable title for a rule id ('' when unknown)."""
     global _RULE_TITLES
     if _RULE_TITLES is None:
-        _RULE_TITLES = {r.get("id"): r.get("title", "") for r in rules()}
+        from .surveys.registry import MODULES
+        from .surveys.rulebooks import load_rulebook
+        titles = {}
+        # NBW is first, so its wording wins for shared ids.
+        for module_id in MODULES:
+            for r in load_rulebook(module_id)["rules"]:
+                titles.setdefault(r.get("id"), r.get("title", ""))
+        _RULE_TITLES = titles
     return _RULE_TITLES.get(rule_id, "")
 
 

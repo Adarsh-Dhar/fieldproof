@@ -54,7 +54,7 @@ from fastapi import (Depends, FastAPI, File, Form, Header, HTTPException,
                      Request, UploadFile)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.background import BackgroundTask
 from starlette.responses import JSONResponse
 
@@ -66,6 +66,9 @@ from .auth import credentials as auth_credentials
 from .auth import sessions as auth_sessions
 from .auth import users as auth_users
 from .ingest import project_dir
+from .surveys.registry import (DEFAULT_ID, get_module, list_modules,
+                               module_for_meta, serialize)
+from .surveys.rulebooks import load_rulebook
 from .readiness import inspect_project
 from .schemas import (ActionStatusIn, EvidenceRequestFulfilIn,
                       EvidenceRequestIn, FindingReviewIn)
@@ -577,7 +580,9 @@ class ProjectIn(BaseModel):
     lat: float
     lon: float
     jurisdiction: str = "England"
-    survey_type: str = "NBW"
+    # Blank means "NBW" on create and "keep the current one" on update.
+    survey_type: str = ""
+    survey_module_id: str = ""
     timezone: str = "Europe/London"
     as_of: str = ""
     required_seasons: list[str] = Field(default_factory=list)
@@ -604,13 +609,15 @@ class ProjectIn(BaseModel):
             raise ValueError("FieldProof audits England projects only")
         return v
 
-    @field_validator("survey_type")
-    @classmethod
-    def _survey_type(cls, v):
-        if v != "NBW":
-            raise ValueError("FieldProof audits NBW (night-time bat walkover) "
-                             "surveys only")
-        return v
+    @model_validator(mode="after")
+    def _survey_module(self):
+        if self.survey_type or self.survey_module_id:
+            module = module_for_meta({
+                "survey_type": self.survey_type,
+                "survey_module_id": self.survey_module_id})
+            self.survey_type = module.survey_type
+            self.survey_module_id = module.id
+        return self
 
     @field_validator("timezone")
     @classmethod
@@ -714,9 +721,15 @@ def create_project(p: ProjectIn, request: Request = None):
     d = config.PROJECTS / name
     if d.exists():
         raise HTTPException(409, f"project {name!r} already exists")
+    module = (get_module(p.survey_module_id) if p.survey_module_id
+              else get_module(DEFAULT_ID))
+    if not module.enabled_for_new_projects:
+        raise HTTPException(422, f"survey module {module.id} is a prototype "
+                                 "and is not enabled on this server")
     d.mkdir(parents=True)
     meta = {"name": p.name, "lat": p.lat, "lon": p.lon,
-            "jurisdiction": p.jurisdiction, "survey_type": p.survey_type,
+            "jurisdiction": p.jurisdiction, "survey_type": module.survey_type,
+            "survey_module_id": module.id,
             "timezone": p.timezone, "as_of": p.as_of or "",
             "required_seasons": p.required_seasons,
             "data_classification": p.data_classification}
@@ -1032,6 +1045,14 @@ def update_project(project: str, p: ProjectIn, request: Request = None):
     before = json.loads(meta_path.read_text())
     if not isinstance(before, dict):
         before = {}
+    # The survey method is fixed at creation: audit history depends on it.
+    try:
+        module = module_for_meta(before)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    if p.survey_module_id and p.survey_module_id != module.id:
+        raise HTTPException(409, "a project's survey module cannot change; "
+                                 "create a new project for another method")
     # Start with existing metadata so server-managed fields survive edits.
     meta = dict(before)
     # Update only fields the project editor is permitted to change.
@@ -1040,7 +1061,8 @@ def update_project(project: str, p: ProjectIn, request: Request = None):
         "lat": p.lat,
         "lon": p.lon,
         "jurisdiction": p.jurisdiction,
-        "survey_type": p.survey_type,
+        "survey_type": module.survey_type,
+        "survey_module_id": module.id,
         "timezone": p.timezone,
         "as_of": p.as_of or "",
         "required_seasons": p.required_seasons,
@@ -1608,6 +1630,21 @@ def _enrich_finding(f: dict) -> dict:
     return {**f, "rule_title": title} if title else f
 
 
+@app.get("/survey-modules")
+def survey_modules(request: Request = None):
+    _require(request, "projects.read")
+    return [serialize(m) for m in list_modules()]
+
+
+@app.get("/survey-modules/{module_id}")
+def survey_module(module_id: str, request: Request = None):
+    _require(request, "projects.read")
+    try:
+        return serialize(get_module(module_id))
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+
 @app.get("/glossary")
 def glossary():
     """Professional terminology used across findings, reviews and reports."""
@@ -1616,15 +1653,17 @@ def glossary():
 
 
 @app.get("/methodology")
-def methodology(request: Request = None):
+def methodology(request: Request = None, module_id: str = DEFAULT_ID):
     """Assessment scope, rulebook verification status and limitations.
 
     Shown persistently in the UI and mirrored in exported reports so the
     product is never positioned as a certified ecological assessment.
     """
     _require(request, "audits.read")
-    from . import checks
-    rb = checks.rulebook()
+    try:
+        rb = load_rulebook(module_id)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
     meta = rb.get("meta", {}) if isinstance(rb, dict) else {}
     guidance = meta.get("guidance", {}) or {}
     return {
