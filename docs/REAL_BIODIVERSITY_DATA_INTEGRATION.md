@@ -97,8 +97,14 @@ docker compose run --rm --build backend \
   indices and trends) are fetched by `download_webs_annual_peaks.py`;
   the BTO Bird Atlas (CC BY-NC 4.0, permission pending) and a registered
   ARG UK Record Pool CSV export (CC BY-NC record-level, permission pending)
-  are imported; detailed WeBS, BTO raw schemes and PTES dormouse/water vole
-  programmes remain account/request-gated.
+  are imported; detailed WeBS and BTO raw schemes remain account/request-gated.
+  Dormice and water voles are covered by the PTES datasets' public GBIF
+  occurrence copies (`gbif_ptes_ndd_public`, `gbif_ptes_nwvmp_public`,
+  CC BY-NC 4.0) plus the NRW NPAP redacted surveys (CC BY 4.0, Wales only)
+  and the Natural England East Anglia water vole risk-zone layer
+  (non-commercial licence, modelled zones — not observations). The full
+  PTES NDMP monitoring database and authorised site-level water vole
+  exports remain provider-gated; detailed BTO records are optional.
 - Generated artifacts (`raw/`, large `normalized/` outputs, the SQLite DB,
   `reports/`) are git-ignored and docker-ignored. A fresh Docker volume
   therefore starts with only the packaged preview until
@@ -133,7 +139,8 @@ See `reference_data/README.md` for exact download and normalisation commands. Th
 - UKBMS butterfly occurrence dataset: CC BY 4.0 with specific attribution; sensitive site data may be excluded/generalised.
 - NBN Atlas: broad multi-taxon occurrence search; record-level licences vary and some downloads require account/terms acceptance.
 - BTO WeBS: open aggregate annual site peaks/site totals; detailed monthly/site records require a data request and may be chargeable.
-- ARG UK and PTES programmes: login, monitoring-site access or provider permission is required for relevant exports.
+- ARG UK Record Pool: registered-account CSV export under CC BY-NC record-level terms; commercial reuse needs provider permission.
+- PTES dormice/water voles: public GBIF occurrence copies imported (CC BY-NC 4.0, non-commercial only); full NDMP monitoring data and authorised site exports still require PTES permission.
 
 ## Important safety and scientific limits
 

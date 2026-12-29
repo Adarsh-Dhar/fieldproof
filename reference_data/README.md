@@ -13,7 +13,8 @@ The pack includes a real four-row preview extracted from the National Woodland B
 - `normalized/nwbs_bat_metrics_preview_source_rows.csv` — original source columns/values from those four preview rows.
 - `schemas/external_reference_record.schema.json` — common reference record schema.
 - `download_sources.py` — downloads open datasets into `raw/<source_id>/`, records byte counts and SHA-256 hashes.
-- `download_nbn_occurrences.py` — location-bounded NBN Atlas occurrence search adapter (requires an explicit acceptance of NBN terms); its CSV is merged into the canonical table by the normalizer.
+- `download_nbn_occurrences.py` — location-bounded NBN Atlas occurrence search adapter (requires an explicit acceptance of NBN terms); its CSV is merged into the canonical table by the normalizer. `--scientific-name` (repeatable) and `--source-id` allow taxon-filtered pulls for dedicated sources such as `nbn_bird_occurrence_search`.
+- `download_gbif_occurrences.py` — unauthenticated, paginated GBIF occurrence-search downloader for openly published dataset copies (e.g. the PTES National Dormouse Database and National Water Vole Monitoring Programme on GBIF, and the NRW NPAP water vole/otter surveys). Writes `normalized/<source_id>_occurrences.csv` plus raw JSONL and dataset metadata under `raw/<source_id>/`.
 - `bootstrap_reference_data.py` — one-command fresh-deployment pipeline: open downloads → optional bounded NBN adapter → normalize → SQLite import → validation/report refresh.
 - `normalize_sources.py` — flattens supported CSV/GeoJSON/ZIP/Darwin Core occurrence tables into a common CSV while preserving raw properties. Darwin Core `occurrence.txt` members are tab-delimited; XLSX members are read with optional `openpyxl`; legacy XLS members are read with optional `xlrd`; shapefile members are not parsed by this starter importer.
 - `source_inventory.csv` — spreadsheet-friendly catalogue of all 20 registered sources.

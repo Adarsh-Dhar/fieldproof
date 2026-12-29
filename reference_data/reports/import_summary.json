@@ -1,10 +1,10 @@
 {
   "database": "/Users/adarsh/Documents/fieldproof-zyrelix/reference_data/fieldproof_reference_data.sqlite",
   "jsonl": "/Users/adarsh/Documents/fieldproof-zyrelix/reference_data/normalized/reference_records.jsonl",
-  "datasets_registered": 26,
-  "normalized_rows_seen": 613035,
-  "rows_written": 613035,
-  "records_imported": 613035,
+  "datasets_registered": 31,
+  "normalized_rows_seen": 719458,
+  "rows_written": 719458,
+  "records_imported": 719458,
   "skipped_oversized_rows": 0,
   "skipped_missing_ids": 0,
   "duplicate_record_ids": 0,
@@ -230,7 +230,7 @@
     {
       "source_id": "ptes_dormouse_ndmp",
       "access": "data_request_required",
-      "access_status": "awaiting_provider_permission",
+      "access_status": "not_available_as_public_bulk_data",
       "permission_status": "pending",
       "commercial_use_allowed": false,
       "source_rows": 0,
@@ -239,9 +239,54 @@
     {
       "source_id": "ptes_dormouse_ndd",
       "access": "data_request_required",
-      "access_status": "awaiting_provider_permission",
+      "access_status": "not_available_as_public_bulk_data",
       "permission_status": "pending",
       "commercial_use_allowed": false,
+      "source_rows": 0,
+      "database_rows": 0
+    },
+    {
+      "source_id": "gbif_ptes_ndd_public",
+      "access": "open_api",
+      "access_status": "open",
+      "permission_status": "not_required",
+      "commercial_use_allowed": false,
+      "source_rows": 43249,
+      "database_rows": 43249
+    },
+    {
+      "source_id": "gbif_ptes_nwvmp_public",
+      "access": "open_api",
+      "access_status": "open",
+      "permission_status": "not_required",
+      "commercial_use_allowed": false,
+      "source_rows": 695,
+      "database_rows": 695
+    },
+    {
+      "source_id": "gbif_nrw_npap_water_vole_otter_public",
+      "access": "open_api",
+      "access_status": "open",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "source_rows": 232,
+      "database_rows": 232
+    },
+    {
+      "source_id": "natural_england_water_vole_risk_zones_east_anglia",
+      "access": "open_download",
+      "access_status": "open",
+      "permission_status": "not_required",
+      "commercial_use_allowed": false,
+      "source_rows": 62247,
+      "database_rows": 62247
+    },
+    {
+      "source_id": "nbn_bird_occurrence_search",
+      "access": "api_search_per_record_license_review",
+      "access_status": "api_search_only",
+      "permission_status": "pending",
+      "commercial_use_allowed": true,
       "source_rows": 0,
       "database_rows": 0
     }

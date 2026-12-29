@@ -38,6 +38,7 @@ reference_data/raw/
 reference_data/normalized/reference_records.csv
 reference_data/normalized/reference_records.jsonl
 reference_data/normalized/nbn_atlas_occurrences.csv
+reference_data/normalized/*_occurrences.csv
 reference_data/fieldproof_reference_data.sqlite
 reference_data/fieldproof_reference_data.sqlite-*
 

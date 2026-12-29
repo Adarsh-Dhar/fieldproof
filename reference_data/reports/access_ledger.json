@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T13:32:56.597645+00:00",
+  "generated_at": "2026-12-29T16:48:12.221737+00:00",
   "sources": [
     {
       "source_id": "national_woodland_bat_survey_2021_2024",
@@ -244,7 +244,7 @@
     {
       "source_id": "ptes_dormouse_ndmp",
       "access": "data_request_required",
-      "access_status": "awaiting_provider_permission",
+      "access_status": "not_available_as_public_bulk_data",
       "download_status": "awaiting_permission_or_manual_import",
       "permission_status": "pending",
       "commercial_use_allowed": false,
@@ -254,10 +254,60 @@
     {
       "source_id": "ptes_dormouse_ndd",
       "access": "data_request_required",
-      "access_status": "awaiting_provider_permission",
+      "access_status": "not_available_as_public_bulk_data",
       "download_status": "awaiting_permission_or_manual_import",
       "permission_status": "pending",
       "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 0
+    },
+    {
+      "source_id": "gbif_ptes_ndd_public",
+      "access": "open_api",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 43249
+    },
+    {
+      "source_id": "gbif_ptes_nwvmp_public",
+      "access": "open_api",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 695
+    },
+    {
+      "source_id": "gbif_nrw_npap_water_vole_otter_public",
+      "access": "open_api",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 232
+    },
+    {
+      "source_id": "natural_england_water_vole_risk_zones_east_anglia",
+      "access": "open_download",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 62247
+    },
+    {
+      "source_id": "nbn_bird_occurrence_search",
+      "access": "api_search_per_record_license_review",
+      "access_status": "api_search_only",
+      "download_status": "awaiting_permission_or_manual_import",
+      "permission_status": "pending",
+      "commercial_use_allowed": true,
       "sensitive_location_policy": "provider_generalisation",
       "normalized_rows": 0
     }

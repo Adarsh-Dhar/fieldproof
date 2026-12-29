@@ -325,3 +325,35 @@ Still blocked pending external providers (do not fabricate):
   (adapter `adapters/ptes_water_vole.py` already exists).
 - Detailed BTO survey data — only if monthly site/sector or individual
   records are needed; requires BTO data request + licence terms first.
+
+## 7. Public-dataset replacement for PTES/BTO gaps (2026-12-29, third pass)
+
+PTES/BTO email requests are no longer prerequisites — public GBIF/NBN/NE
+datasets now cover dormice, water voles and bird occurrences:
+
+- `gbif_ptes_ndd_public` — PTES National Dormouse Database via GBIF:
+  **43,249** occurrence records (CC BY-NC 4.0, non-commercial only).
+  Retrieved with new `download_gbif_occurrences.py` (synchronous paginated
+  search API, no account). Raw JSONL + dataset DOI/licence metadata kept
+  under `raw/gbif_ptes_ndd_public/`.
+- `gbif_ptes_nwvmp_public` — PTES National Water Vole Monitoring Programme
+  via GBIF: **695** records (CC BY-NC 4.0).
+- `gbif_nrw_npap_water_vole_otter_public` — NRW NPAP redacted water
+  vole/otter surveys via GBIF: **232** records (CC BY 4.0, Wales only).
+- `natural_england_water_vole_risk_zones_east_anglia` — Natural England
+  modelled risk zones: **62,247** polygons (Non-Commercial Government
+  Licence; `reference_zone` records, not observations).
+- `nbn_bird_occurrence_search` — new connector source; run
+  `download_nbn_occurrences.py --scientific-name "<sp>" --source-id
+  nbn_bird_occurrence_search` for taxon-filtered bird pulls (per-record
+  licence review still required).
+- `ptes_dormouse_ndmp`, `ptes_dormouse_ndd` → `not_available_as_public_bulk_data`;
+  `ptes_water_vole_monitoring` and detailed BTO remain optional
+  provider-gated enrichments.
+
+Verified: `validate_pack.py` **passed** — 719,458 records reconcile across
+normalization report, CSV and SQLite. `tests/reference_data` 39/39.
+Docker volume `/data/reference_data` updated (DB 719,458 records); stale
+normalized intermediates removed (disk at 99% — regenerate via pipeline if
+needed). One ~47 MB zone polygon required `--max-row-bytes 67108864` on
+import; all 62,247 zones imported.

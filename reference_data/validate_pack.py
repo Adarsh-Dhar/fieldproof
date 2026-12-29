@@ -11,6 +11,7 @@ OPEN_ACCESS = {"open_download", "open_download_with_attribution"}
 # documented provider-API provenance, distinct from a plain HTTP download.
 KNOWN_SIDECARS = {
     "gbif_download_metadata.json": "gbif_occurrence_download_api",
+    "gbif_dataset_metadata.json": "gbif_occurrence_search_api",
     "zenodo_record_metadata.json": "zenodo_record_download_api",
     "webs_annual_summary_provenance.json": "webs_report_online_extract",
 }

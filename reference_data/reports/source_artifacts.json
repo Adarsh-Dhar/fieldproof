@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T13:32:22.857551+00:00",
+  "generated_at": "2026-12-29T16:46:56.994309+00:00",
   "data_dir": "/Users/adarsh/Documents/fieldproof-zyrelix/reference_data",
   "artifacts": {
     "national_woodland_bat_survey_2021_2024": {
@@ -476,6 +476,101 @@
       "permission_status": "not_required",
       "commercial_use_allowed": true,
       "provenance_note": null
+    },
+    "gbif_ptes_ndd_public": {
+      "source_id": "gbif_ptes_ndd_public",
+      "title": "National Dormouse Database (NDD) \u2014 public GBIF occurrence copy",
+      "provider": "People's Trust for Endangered Species (published via GBIF)",
+      "license": "CC BY-NC 4.0",
+      "original_filename": "raw/gbif_ptes_ndd_public/occurrences.jsonl",
+      "files": [
+        {
+          "path": "raw/gbif_ptes_ndd_public/gbif_dataset_metadata.json",
+          "bytes": 444,
+          "sha256": "9817486e3cdebf38a924a018ca22fb395ae88678f965a964e529f85dda1c13f9"
+        },
+        {
+          "path": "raw/gbif_ptes_ndd_public/occurrences.jsonl",
+          "bytes": 240863412,
+          "sha256": "c39a1c88d10e38f41db7ca79b14fd4111f1707a7e3e1cccc70f65538355f7674"
+        }
+      ],
+      "file_count": 2,
+      "acquired_at": "2026-12-29",
+      "access_method": "gbif_occurrence_download_api",
+      "permission_status": "not_required",
+      "commercial_use_allowed": false,
+      "provenance_note": "Retrieved via synchronous GBIF occurrence search API (no account required); raw JSONL and dataset metadata retained under raw/gbif_ptes_ndd_public/."
+    },
+    "gbif_ptes_nwvmp_public": {
+      "source_id": "gbif_ptes_nwvmp_public",
+      "title": "National Water Vole Monitoring Programme (NWVMP) \u2014 public GBIF occurrence copy",
+      "provider": "People's Trust for Endangered Species (published via GBIF)",
+      "license": "CC BY-NC 4.0",
+      "original_filename": "raw/gbif_ptes_nwvmp_public/occurrences.jsonl",
+      "files": [
+        {
+          "path": "raw/gbif_ptes_nwvmp_public/gbif_dataset_metadata.json",
+          "bytes": 476,
+          "sha256": "40d54abfeee880b89d59e44631a119cdc7a66b4682183741e7a9517086402547"
+        },
+        {
+          "path": "raw/gbif_ptes_nwvmp_public/occurrences.jsonl",
+          "bytes": 3668433,
+          "sha256": "19a09731df6b592288dbfab767234700634ba347b03419596dbbccd332ff5cff"
+        }
+      ],
+      "file_count": 2,
+      "acquired_at": "2026-12-29",
+      "access_method": "gbif_occurrence_download_api",
+      "permission_status": "not_required",
+      "commercial_use_allowed": false,
+      "provenance_note": "Retrieved via synchronous GBIF occurrence search API (no account required); raw JSONL and dataset metadata retained under raw/gbif_ptes_nwvmp_public/."
+    },
+    "gbif_nrw_npap_water_vole_otter_public": {
+      "source_id": "gbif_nrw_npap_water_vole_otter_public",
+      "title": "NRW NPAP Water Vole and Otter Surveys \u2014 public GBIF copy (Wales)",
+      "provider": "Natural Resources Wales (published via GBIF)",
+      "license": "CC BY 4.0",
+      "original_filename": "raw/gbif_nrw_npap_water_vole_otter_public/occurrences.jsonl",
+      "files": [
+        {
+          "path": "raw/gbif_nrw_npap_water_vole_otter_public/gbif_dataset_metadata.json",
+          "bytes": 489,
+          "sha256": "8cb60be7af45d8751eb0b1bc20988219805fcb82c4bb00e6907c8ba19da223fa"
+        },
+        {
+          "path": "raw/gbif_nrw_npap_water_vole_otter_public/occurrences.jsonl",
+          "bytes": 1236643,
+          "sha256": "7d7ffa2a54ac6dfb6fa56d1678b0a41c7224427383c81e6a9f46842f0d902b66"
+        }
+      ],
+      "file_count": 2,
+      "acquired_at": "2026-12-29",
+      "access_method": "gbif_occurrence_download_api",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": "Retrieved via synchronous GBIF occurrence search API; raw JSONL and dataset metadata retained under raw/gbif_nrw_npap_water_vole_otter_public/."
+    },
+    "natural_england_water_vole_risk_zones_east_anglia": {
+      "source_id": "natural_england_water_vole_risk_zones_east_anglia",
+      "title": "Water Vole Risk Zones \u2014 East Anglia (Natural England)",
+      "provider": "Natural England",
+      "license": "Non-Commercial Government Licence v2.0",
+      "original_filename": "raw/natural_england_water_vole_risk_zones_east_anglia/Water_Vole_Risk_Zones_East_Anglia.geojson.zip",
+      "files": [
+        {
+          "path": "raw/natural_england_water_vole_risk_zones_east_anglia/Water_Vole_Risk_Zones_East_Anglia.geojson.zip",
+          "bytes": 315917379,
+          "sha256": "d400438953204b0d5df91f394e079aa1f4cfffa265f94b5e1f3e85ee877c6e16"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-29T14:34:43.757975+00:00",
+      "access_method": "open_http_download",
+      "permission_status": "not_required",
+      "commercial_use_allowed": false,
+      "provenance_note": "GeoJSON zip downloaded from environment.data.gov.uk on 2026-12-29; original archive retained under raw/natural_england_water_vole_risk_zones_east_anglia/."
     }
   }
 }

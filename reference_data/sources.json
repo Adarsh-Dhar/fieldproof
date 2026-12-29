@@ -535,8 +535,9 @@
       "filename": null,
       "caveats": [
         "Site volunteers can export their own site's historical records; this is not an unrestricted national bulk dataset.",
-        "Monitoring uses standardised waterway transects; negative results are requested and are evidence about that survey only, not proof of absence.",
-        "Place site CSV exports in raw/ptes_water_vole_monitoring/ unchanged."
+        "Occurrence-level monitoring evidence is covered by gbif_ptes_nwvmp_public (PTES National Water Vole Monitoring Programme published via GBIF, CC BY-NC 4.0).",
+        "Monitoring uses standardised waterway transects; negative results are evidence about that survey only, not proof of absence.",
+        "Place authorised site CSV exports in raw/ptes_water_vole_monitoring/ unchanged."
       ],
       "access_status": "awaiting_site_export_or_provider_permission",
       "requires_permission": true,
@@ -685,7 +686,8 @@
       "access_permission_ref": "BTO WeBS data request (submit-data-request); commercial requests quoted before work begins",
       "caveats": [
         "Detailed monthly site/sector counts require a BTO data request; commercial requests are chargeable.",
-        "Do not treat aggregate annual summaries as detailed survey histories."
+        "Do not treat aggregate annual summaries as detailed survey histories.",
+        "Optional enrichment only: general bird occurrence coverage is provided by the public NBN Atlas occurrence-search connector and the BTO Bird Atlas already imported."
       ],
       "permission_status": "pending"
     },
@@ -711,7 +713,8 @@
       "sensitive_location_policy": "provider_generalisation",
       "access_permission_ref": "BTO general data request form (app.bto.org/data-request)",
       "caveats": [
-        "Raw survey schemes beyond WeBS are supplied through the BTO data-request service with per-scheme terms."
+        "Raw survey schemes beyond WeBS are supplied through the BTO data-request service with per-scheme terms.",
+        "Optional enrichment only: general bird occurrence coverage is provided by the public NBN Atlas occurrence-search connector and the BTO Bird Atlas already imported."
       ],
       "permission_status": "pending"
     },
@@ -726,7 +729,7 @@
       "data_kind": "site_monitoring",
       "format": "provider_export_or_request",
       "access": "data_request_required",
-      "access_status": "awaiting_provider_permission",
+      "access_status": "not_available_as_public_bulk_data",
       "license": "Terms to be agreed with PTES",
       "license_url": "https://ptes.org/",
       "attribution": "People's Trust for Endangered Species and contributing monitors.",
@@ -738,8 +741,8 @@
       "sensitive_location_policy": "provider_generalisation",
       "access_permission_ref": "ndmp@ptes.org - request a historical, non-identifying monitoring extract",
       "caveats": [
-        "Structured monitoring records: counts, sex, weight, age, visit season and nest-box effort.",
-        "Ask PTES for site-generalised locations, monitoring dates/effort and permission to store and display inside FieldProof.",
+        "Structured nest-box monitoring records (counts, sex, weight, age, effort) are not published as a bulk dataset; PTES supplies them only via data request.",
+        "Occurrence-level dormouse evidence is covered by gbif_ptes_ndd_public (PTES National Dormouse Database published via GBIF, CC BY-NC 4.0).",
         "Do not scrape the monitor portal or import private monitoring-site records without permission."
       ],
       "permission_status": "pending"
@@ -755,7 +758,7 @@
       "data_kind": "occurrence_records",
       "format": "provider_export_or_request",
       "access": "data_request_required",
-      "access_status": "awaiting_provider_permission",
+      "access_status": "not_available_as_public_bulk_data",
       "license": "Terms to be agreed with PTES",
       "license_url": "https://ptes.org/",
       "attribution": "People's Trust for Endangered Species and contributing recorders.",
@@ -767,11 +770,174 @@
       "sensitive_location_policy": "provider_generalisation",
       "access_permission_ref": "ndmp@ptes.org / PTES dormouse data submission - request NDD occurrence extract separately from NDMP",
       "caveats": [
-        "Individual sightings, nest discoveries, anecdotal records and evidence such as chewed nuts.",
-        "Distinct from NDMP monitoring metrics; the two datasets are never merged.",
+        "Occurrence-level records are covered by gbif_ptes_ndd_public (PTES National Dormouse Database published via GBIF, CC BY-NC 4.0, ~43k records).",
+        "A direct PTES extract could add fields not exposed via GBIF (e.g. fuller reliability detail); request from ndmp@ptes.org only if those fields are required.",
         "Public NBN Atlas records for Muscardinus avellanarius remain available via the NBN adapter under their own licences."
       ],
       "permission_status": "pending"
+    },
+    {
+      "id": "gbif_ptes_ndd_public",
+      "title": "National Dormouse Database (NDD) — public GBIF occurrence copy",
+      "provider": "People's Trust for Endangered Species (published via GBIF)",
+      "organism_groups": [
+        "dormice",
+        "mammals"
+      ],
+      "data_kind": "historical_occurrence_records",
+      "format": "json_api",
+      "access": "open_api",
+      "license": "CC BY-NC 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "attribution": "People's Trust for Endangered Species (2026). National Dormouse Database (NDD). Occurrence dataset https://doi.org/10.15468/kcty0c accessed via GBIF.org",
+      "download_url": null,
+      "api_url": "https://api.gbif.org/v1/occurrence/search?datasetKey=e21033eb-b5b1-4043-a035-abf57e65efe7",
+      "landing_url": "https://www.gbif.org/dataset/e21033eb-b5b1-4043-a035-abf57e65efe7",
+      "normalizer": "gbif_occurrence_search",
+      "filename": null,
+      "gbif_dataset_key": "e21033eb-b5b1-4043-a035-abf57e65efe7",
+      "download_via": "download_gbif_occurrences.py",
+      "caveats": [
+        "Public GBIF mirror of the PTES National Dormouse Database (~43k records, mostly 1988-2022); NOT the complete NDMP nest-box monitoring database.",
+        "RecordType and RecordTypeReliability (Good/Fair/Poor) are preserved in raw_properties_json; reliability is not verification.",
+        "Sensitive records are generalised by the provider (e.g. to 1 km); do not attempt to reverse generalisation.",
+        "CC BY-NC 4.0: non-commercial use only; commercial release requires additional PTES/recorder permission."
+      ],
+      "access_status": "open",
+      "requires_permission": false,
+      "commercial_use_allowed": false,
+      "permission_status": "not_required",
+      "sensitive_location_policy": "provider_generalisation",
+      "provenance_note": "Retrieved via synchronous GBIF occurrence search API (no account required); raw JSONL and dataset metadata retained under raw/gbif_ptes_ndd_public/."
+    },
+    {
+      "id": "gbif_ptes_nwvmp_public",
+      "title": "National Water Vole Monitoring Programme (NWVMP) — public GBIF occurrence copy",
+      "provider": "People's Trust for Endangered Species (published via GBIF)",
+      "organism_groups": [
+        "water_voles",
+        "mammals"
+      ],
+      "data_kind": "monitoring_occurrence_records",
+      "format": "json_api",
+      "access": "open_api",
+      "license": "CC BY-NC 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "attribution": "People's Trust for Endangered Species. National Water Vole Monitoring Programme (NWVMP). Occurrence dataset https://doi.org/10.15468/l5l7yp accessed via GBIF.org",
+      "download_url": null,
+      "api_url": "https://api.gbif.org/v1/occurrence/search?datasetKey=95f5b4eb-e696-48a9-8f00-7d1b0b4ed516",
+      "landing_url": "https://www.gbif.org/dataset/95f5b4eb-e696-48a9-8f00-7d1b0b4ed516",
+      "normalizer": "gbif_occurrence_search",
+      "filename": null,
+      "gbif_dataset_key": "95f5b4eb-e696-48a9-8f00-7d1b0b4ed516",
+      "download_via": "download_gbif_occurrences.py",
+      "caveats": [
+        "Public GBIF copy of PTES water vole monitoring records (field signs, sightings, standardised waterway surveys); not a complete population census and not every record independently verified.",
+        "Survey effort and negative results are only partially exposed via GBIF; richer site-monitoring exports remain under ptes_water_vole_monitoring.",
+        "CC BY-NC 4.0: non-commercial use only; commercial release requires additional permission."
+      ],
+      "access_status": "open",
+      "requires_permission": false,
+      "commercial_use_allowed": false,
+      "permission_status": "not_required",
+      "sensitive_location_policy": "provider_generalisation",
+      "provenance_note": "Retrieved via synchronous GBIF occurrence search API (no account required); raw JSONL and dataset metadata retained under raw/gbif_ptes_nwvmp_public/."
+    },
+    {
+      "id": "gbif_nrw_npap_water_vole_otter_public",
+      "title": "NRW NPAP Water Vole and Otter Surveys — public GBIF copy (Wales)",
+      "provider": "Natural Resources Wales (published via GBIF)",
+      "organism_groups": [
+        "water_voles",
+        "otters",
+        "mammals"
+      ],
+      "data_kind": "survey_occurrence_records",
+      "format": "json_api",
+      "access": "open_api",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "Natural Resources Wales (2025). National Peatland Action Programme Water Vole and Otter Surveys. Occurrence dataset https://doi.org/10.15468/adnwtk accessed via GBIF.org",
+      "download_url": null,
+      "api_url": "https://api.gbif.org/v1/occurrence/search?datasetKey=5e99f431-5259-4b5e-8f1c-87c54010619d",
+      "landing_url": "https://www.gbif.org/dataset/5e99f431-5259-4b5e-8f1c-87c54010619d",
+      "normalizer": "gbif_occurrence_search",
+      "filename": null,
+      "gbif_dataset_key": "5e99f431-5259-4b5e-8f1c-87c54010619d",
+      "download_via": "download_gbif_occurrences.py",
+      "caveats": [
+        "Redacted public version of NRW peatland survey records; covers Wales only — do not present as England/UK-wide coverage.",
+        "Small dataset (~232 records); point evidence of water vole and otter activity, not a systematic survey.",
+        "CC BY 4.0 permits commercial reuse with attribution."
+      ],
+      "access_status": "open",
+      "requires_permission": false,
+      "commercial_use_allowed": true,
+      "permission_status": "not_required",
+      "sensitive_location_policy": "provider_generalisation",
+      "provenance_note": "Retrieved via synchronous GBIF occurrence search API; raw JSONL and dataset metadata retained under raw/gbif_nrw_npap_water_vole_otter_public/."
+    },
+    {
+      "id": "natural_england_water_vole_risk_zones_east_anglia",
+      "title": "Water Vole Risk Zones — East Anglia (Natural England)",
+      "provider": "Natural England",
+      "organism_groups": [
+        "water_voles",
+        "mammals"
+      ],
+      "data_kind": "geographical_reference_layer",
+      "format": "geojson_zip",
+      "access": "open_download",
+      "license": "Non-Commercial Government Licence v2.0",
+      "license_url": "https://environment.data.gov.uk/dataset/15bb1c30-6203-4ee6-80c6-e4215542ab2c",
+      "attribution": "Natural England, Water Vole Risk Zones - East Anglia",
+      "download_url": "https://environment.data.gov.uk/api/datasets/d1cfc430-cdb4-4a6a-80fd-727d3bed3287/files/Water_Vole_Risk_Zones_East_Anglia.geojson.zip/download",
+      "landing_url": "https://environment.data.gov.uk/dataset/15bb1c30-6203-4ee6-80c6-e4215542ab2c",
+      "normalizer": "natural_england_water_vole_risk_zones",
+      "filename": null,
+      "caveats": [
+        "Modelled habitat-risk zones (red/amber/green/white categories), NOT animal observation records.",
+        "Covers East Anglia only; a risk model, not surveyed presence/absence.",
+        "Non-Commercial Government Licence: excluded from commercial use.",
+        "62,247 zone polygons; imported in full (max_rows_per_source raised) so the risk layer is not randomly sampled."
+      ],
+      "access_status": "open",
+      "requires_permission": false,
+      "commercial_use_allowed": false,
+      "permission_status": "not_required",
+      "sensitive_location_policy": "provider_generalisation",
+      "provenance_note": "GeoJSON zip downloaded from environment.data.gov.uk on 2026-12-29; original archive retained under raw/natural_england_water_vole_risk_zones_east_anglia/.",
+      "max_rows_per_source": 100000
+    },
+    {
+      "id": "nbn_bird_occurrence_search",
+      "title": "NBN Atlas bird occurrence search (taxon-filtered connector)",
+      "provider": "National Biodiversity Network Atlas",
+      "organism_groups": [
+        "birds"
+      ],
+      "data_kind": "opportunistic_and_monitoring_occurrences",
+      "format": "json_api",
+      "access": "api_search_per_record_license_review",
+      "license": "Per-record licences vary (CC0, CC BY, OGL, CC BY-NC)",
+      "license_url": "https://docs.nbnatlas.org/nbn-atlas-downloading-data/",
+      "attribution": "NBN Atlas and the relevant record data provider(s); retain per-record attribution and licence fields.",
+      "download_url": null,
+      "api_url": "https://records-ws.nbnatlas.org/occurrences/search",
+      "landing_url": "https://records.nbnatlas.org/",
+      "normalizer": "nbn_occurrence_api",
+      "filename": null,
+      "caveats": [
+        "Connector for additional public bird occurrences; run download_nbn_occurrences.py with --scientific-name and a project-bounded lat/lon/radius plus --source-id nbn_bird_occurrence_search.",
+        "Per-record licences vary: CC BY-NC records are excluded from commercial use; filter by licence before commercial release.",
+        "Not a substitute for detailed BTO survey records, which still require a BTO data request."
+      ],
+      "access_status": "api_search_only",
+      "requires_permission": true,
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "permission_status": "pending",
+      "provenance_note": "On-demand connector; no bulk import performed. Per-record licence review required before reuse."
     }
   ]
 }

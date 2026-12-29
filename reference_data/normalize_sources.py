@@ -39,14 +39,17 @@ OUT = HERE / "normalized"
 def _adapter_registry():
     reg = {}
     try:
-        from adapters import (arg_record_pool, bto, ptes_dormouse,
-                              ptes_water_vole, ukbms)
+        from adapters import (arg_record_pool, bto,
+                              natural_england_water_vole_risk_zones,
+                              ptes_dormouse, ptes_water_vole, ukbms)
         reg.update({
             "ukbms": ukbms.map_row,
             "bto": bto.map_row,
             "arg_record_pool": arg_record_pool.map_row,
             "ptes_dormouse": ptes_dormouse.map_row,
             "ptes_water_vole": ptes_water_vole.map_row,
+            "natural_england_water_vole_risk_zones":
+                natural_england_water_vole_risk_zones.map_row,
         })
     except Exception as exc:  # pragma: no cover - defensive
         print(f"WARN: source adapters unavailable: {exc}", file=sys.stderr)
@@ -170,8 +173,18 @@ def reservoir_sample(items, k):
 
 
 def iter_nbn_adapter_rows(src):
-    """Read the optional location-bounded NBN adapter CSV into the common schema."""
-    path = OUT / "nbn_atlas_occurrences.csv"
+    """Read API-downloaded occurrence CSVs into the common schema.
+
+    ``nbn_occurrence_api`` sources read ``nbn_atlas_occurrences.csv``;
+    ``gbif_occurrence_search`` sources read ``<source_id>_occurrences.csv``
+    produced by ``download_gbif_occurrences.py``.
+    """
+    if src.get("normalizer") == "nbn_occurrence_api":
+        path = OUT / f"{src['id']}_occurrences.csv"
+        if not path.exists() and src["id"] == "nbn_atlas_nearby_occurrence_api":
+            path = OUT / "nbn_atlas_occurrences.csv"
+    else:
+        path = OUT / f"{src['id']}_occurrences.csv"
     if not path.exists():
         return
     meta = source_meta(src)
@@ -183,7 +196,7 @@ def iter_nbn_adapter_rows(src):
                 if row.get(key) not in (None, ""):
                     out[key] = row[key]
             out["is_preview_record"] = False
-            out["source_file"] = "normalized/nbn_atlas_occurrences.csv"
+            out["source_file"] = f"normalized/{path.name}"
             out["source_row"] = i
             out["data_limitations"] = "Location-bounded NBN Atlas API search; review individual record and dataset licences, source verification, precision and provider caveats. Not project survey evidence."
             yield out
@@ -240,7 +253,7 @@ def main():
                 continue
             adapter = adapters.get(normalizer)
             count = 0; seen = None
-            if normalizer == "nbn_occurrence_api":
+            if normalizer in ("nbn_occurrence_api", "gbif_occurrence_search"):
                 for normalized_row in iter_nbn_adapter_rows(src) or []:
                     writer.writerow(normalized_row)
                     count += 1; total += 1

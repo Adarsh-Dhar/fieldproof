@@ -1,10 +1,10 @@
 {
   "status": "passed",
-  "generated_at": "2026-12-29T13:32:56.592812+00:00",
-  "registered_sources": 26,
-  "normalized_csv_rows": 613035,
-  "normalized_records": 613035,
-  "database_records": 613035,
+  "generated_at": "2026-12-29T16:48:12.218392+00:00",
+  "registered_sources": 31,
+  "normalized_csv_rows": 719458,
+  "normalized_records": 719458,
+  "database_records": 719458,
   "preview_records": 0,
   "project_survey_evidence_misclassified": 0,
   "per_source_reconciliation": {
@@ -134,6 +134,31 @@
       "normalization_report": 0
     },
     "ptes_dormouse_ndd": {
+      "normalized_csv": 0,
+      "sqlite": 0,
+      "normalization_report": 0
+    },
+    "gbif_ptes_ndd_public": {
+      "normalized_csv": 43249,
+      "sqlite": 43249,
+      "normalization_report": 43249
+    },
+    "gbif_ptes_nwvmp_public": {
+      "normalized_csv": 695,
+      "sqlite": 695,
+      "normalization_report": 695
+    },
+    "gbif_nrw_npap_water_vole_otter_public": {
+      "normalized_csv": 232,
+      "sqlite": 232,
+      "normalization_report": 232
+    },
+    "natural_england_water_vole_risk_zones_east_anglia": {
+      "normalized_csv": 62247,
+      "sqlite": 62247,
+      "normalization_report": 62247
+    },
+    "nbn_bird_occurrence_search": {
       "normalized_csv": 0,
       "sqlite": 0,
       "normalization_report": 0
