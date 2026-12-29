@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-28T08:08:27.742160+00:00",
+  "at": "2026-12-29T11:05:44.779860+00:00",
   "data_dir": "/Users/adarsh/Documents/fieldproof-zyrelix/reference_data",
   "db": "/Users/adarsh/Documents/fieldproof-zyrelix/reference_data/fieldproof_reference_data.sqlite",
   "bootstrap": true,
@@ -11,21 +11,257 @@
       "name": "validate_pack.py",
       "returncode": 0,
       "command": "/Users/adarsh/Documents/fieldproof-zyrelix/.venv/bin/python /Users/adarsh/Documents/fieldproof-zyrelix/reference_data/validate_pack.py --data-dir /Users/adarsh/Documents/fieldproof-zyrelix/reference_data --db /Users/adarsh/Documents/fieldproof-zyrelix/reference_data/fieldproof_reference_data.sqlite",
-      "stdout_tail": "{\n  \"status\": \"passed\",\n  \"generated_at\": \"2026-12-28T08:08:27.674388+00:00\",\n  \"registered_sources\": 20,\n  \"normalized_csv_rows\": 349504,\n  \"normalized_records\": 349504,\n  \"database_records\": 349504,\n  \"preview_records\": 0,\n  \"project_survey_evidence_misclassified\": 0,\n  \"note\": \"Validation compares the normalized CSV row count with the SQLite record count and checks source IDs, coordinates and evidence flags.\"\n}\n",
+      "stdout_tail": ": 26,\n  \"normalized_csv_rows\": 581022,\n  \"normalized_records\": 581022,\n  \"database_records\": 581022,\n  \"preview_records\": 0,\n  \"project_survey_evidence_misclassified\": 0,\n  \"per_source_reconciliation\": {\n    \"national_woodland_bat_survey_2021_2024\": {\n      \"normalized_csv\": 1813,\n      \"sqlite\": 1813,\n      \"normalization_report\": 1813\n    },\n    \"natural_england_gcn_dll_edna_hsi_2017_2019\": {\n      \"normalized_csv\": 5865,\n      \"sqlite\": 5865,\n      \"normalization_report\": 5865\n    },\n    \"natural_england_gcn_class_survey_licence_returns\": {\n      \"normalized_csv\": 23710,\n      \"sqlite\": 23710,\n      \"normalization_report\": 23710\n    },\n    \"environment_agency_freshwater_fish_counts\": {\n      \"normalized_csv\": 50000,\n      \"sqlite\": 50000,\n      \"normalization_report\": 50000\n    },\n    \"environment_agency_freshwater_fish_sites\": {\n      \"normalized_csv\": 16885,\n      \"sqlite\": 16885,\n      \"normalization_report\": 16885\n    },\n    \"environment_agency_freshwater_macroinvertebrates\": {\n      \"normalized_csv\": 50000,\n      \"sqlite\": 50000,\n      \"normalization_report\": 50000\n    },\n    \"environment_agency_biosys_taxon_info\": {\n      \"normalized_csv\": 28665,\n      \"sqlite\": 28665,\n      \"normalization_report\": 28665\n    },\n    \"environment_agency_trac_fish_counts\": {\n      \"normalized_csv\": 50000,\n      \"sqlite\": 50000,\n      \"normalization_report\": 50000\n    },\n    \"environment_agency_trac_benthic_invertebrates\": {\n      \"normalized_csv\": 50000,\n      \"sqlite\": 50000,\n      \"normalization_report\": 50000\n    },\n    \"uk_poms_pan_trap_2017_2023\": {\n      \"normalized_csv\": 44083,\n      \"sqlite\": 44083,\n      \"normalization_report\": 44083\n    },\n    \"uk_poms_fit_counts_2017_2023\": {\n      \"normalized_csv\": 16510,\n      \"sqlite\": 16510,\n      \"normalization_report\": 16510\n    },\n    \"environment_agency_otter_surveys_1977_2010\": {\n      \"normalized_csv\": 3337,\n      \"sqlite\": 3337,\n      \"normalization_report\": 3337\n    },\n    \"natural_england_wild_beaver_catchments_2025\": {\n      \"normalized_csv\": 107,\n      \"sqlite\": 107,\n      \"normalization_report\": 107\n    },\n    \"ukbms_butterfly_occurrence_records\": {\n      \"normalized_csv\": 50000,\n      \"sqlite\": 50000,\n      \"normalization_report\": 50000\n    },\n    \"ukbms_butterfly_site_locations_2021\": {\n      \"normalized_csv\": 5529,\n      \"sqlite\": 5529,\n      \"normalization_report\": 5529\n    },\n    \"nbn_atlas_nearby_occurrence_api\": {\n      \"normalized_csv\": 3000,\n      \"sqlite\": 3000,\n      \"normalization_report\": 3000\n    },\n    \"arg_uk_record_pool\": {\n      \"normalized_csv\": 50000,\n      \"sqlite\": 50000,\n      \"normalization_report\": 50000\n    },\n    \"ptes_water_vole_monitoring\": {\n      \"normalized_csv\": 0,\n      \"sqlite\": 0,\n      \"normalization_report\": 0\n    },\n    \"ukbms_site_locations_2024\": {\n      \"normalized_csv\": 6082,\n      \"sqlite\": 6082,\n      \"normalization_report\": 6082\n    },\n    \"ukbms_site_indices_2024\": {\n      \"normalized_csv\": 50000,\n      \"sqlite\": 50000,\n      \"normalization_report\": 50000\n    },\n    \"bto_bird_atlas_2007_11\": {\n      \"normalized_csv\": 25438,\n      \"sqlite\": 25438,\n      \"normalization_report\": 25438\n    },\n    \"bto_webs_public_annual_summary\": {\n      \"normalized_csv\": 49998,\n      \"sqlite\": 49998,\n      \"normalization_report\": 49998\n    },\n    \"bto_webs_detailed_site_data\": {\n      \"normalized_csv\": 0,\n      \"sqlite\": 0,\n      \"normalization_report\": 0\n    },\n    \"bto_raw_survey_data_request\": {\n      \"normalized_csv\": 0,\n      \"sqlite\": 0,\n      \"normalization_report\": 0\n    },\n    \"ptes_dormouse_ndmp\": {\n      \"normalized_csv\": 0,\n      \"sqlite\": 0,\n      \"normalization_report\": 0\n    },\n    \"ptes_dormouse_ndd\": {\n      \"normalized_csv\": 0,\n      \"sqlite\": 0,\n      \"normalization_report\": 0\n    }\n  },\n  \"source_artifacts\": \"reports/source_artifacts.json\",\n  \"note\": \"Validation compares per-source counts across the normalization report, normalized CSV and SQLite, checks source IDs, coordinates, evidence flags and raw-file provenance (SHA-256).\"\n}\n",
       "stderr_tail": ""
     }
   ],
   "import_summary": {
     "database": "/Users/adarsh/Documents/fieldproof-zyrelix/reference_data/fieldproof_reference_data.sqlite",
     "jsonl": "/Users/adarsh/Documents/fieldproof-zyrelix/reference_data/normalized/reference_records.jsonl",
-    "datasets_registered": 20,
-    "normalized_rows_seen": 349504,
-    "rows_written": 349504,
-    "records_imported": 349504,
+    "datasets_registered": 26,
+    "normalized_rows_seen": 581022,
+    "rows_written": 581022,
+    "records_imported": 581022,
     "skipped_oversized_rows": 0,
     "skipped_missing_ids": 0,
     "duplicate_record_ids": 0,
     "preview_records": 0,
-    "project_survey_evidence_records": 0
+    "project_survey_evidence_records": 0,
+    "per_source": [
+      {
+        "source_id": "national_woodland_bat_survey_2021_2024",
+        "access": "open_download",
+        "access_status": "open",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 1813,
+        "database_rows": 1813
+      },
+      {
+        "source_id": "natural_england_gcn_dll_edna_hsi_2017_2019",
+        "access": "open_download",
+        "access_status": "open",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 5865,
+        "database_rows": 5865
+      },
+      {
+        "source_id": "natural_england_gcn_class_survey_licence_returns",
+        "access": "open_download",
+        "access_status": "open",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 23710,
+        "database_rows": 23710
+      },
+      {
+        "source_id": "environment_agency_freshwater_fish_counts",
+        "access": "open_download",
+        "access_status": "open",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 50000,
+        "database_rows": 50000
+      },
+      {
+        "source_id": "environment_agency_freshwater_fish_sites",
+        "access": "open_download",
+        "access_status": "open",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 16885,
+        "database_rows": 16885
+      },
+      {
+        "source_id": "environment_agency_freshwater_macroinvertebrates",
+        "access": "open_download",
+        "access_status": "open",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 50000,
+        "database_rows": 50000
+      },
+      {
+        "source_id": "environment_agency_biosys_taxon_info",
+        "access": "open_download",
+        "access_status": "open",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 28665,
+        "database_rows": 28665
+      },
+      {
+        "source_id": "environment_agency_trac_fish_counts",
+        "access": "open_download",
+        "access_status": "open",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 50000,
+        "database_rows": 50000
+      },
+      {
+        "source_id": "environment_agency_trac_benthic_invertebrates",
+        "access": "open_download",
+        "access_status": "open",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 50000,
+        "database_rows": 50000
+      },
+      {
+        "source_id": "uk_poms_pan_trap_2017_2023",
+        "access": "open_download",
+        "access_status": "open",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 44083,
+        "database_rows": 44083
+      },
+      {
+        "source_id": "uk_poms_fit_counts_2017_2023",
+        "access": "open_download",
+        "access_status": "open",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 16510,
+        "database_rows": 16510
+      },
+      {
+        "source_id": "environment_agency_otter_surveys_1977_2010",
+        "access": "open_download",
+        "access_status": "open",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 3337,
+        "database_rows": 3337
+      },
+      {
+        "source_id": "natural_england_wild_beaver_catchments_2025",
+        "access": "open_download",
+        "access_status": "open",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 107,
+        "database_rows": 107
+      },
+      {
+        "source_id": "ukbms_butterfly_occurrence_records",
+        "access": "authenticated_download",
+        "access_status": "credentials_required",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 50000,
+        "database_rows": 50000
+      },
+      {
+        "source_id": "ukbms_butterfly_site_locations_2021",
+        "access": "open_download",
+        "access_status": "downloaded",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 5529,
+        "database_rows": 5529
+      },
+      {
+        "source_id": "nbn_atlas_nearby_occurrence_api",
+        "access": "api_search_per_record_license_review",
+        "access_status": "api_search_only",
+        "permission_status": "pending",
+        "commercial_use_allowed": true,
+        "source_rows": 3000,
+        "database_rows": 3000
+      },
+      {
+        "source_id": "arg_uk_record_pool",
+        "access": "authenticated_download",
+        "access_status": "account_export_received",
+        "permission_status": "pending",
+        "commercial_use_allowed": false,
+        "source_rows": 50000,
+        "database_rows": 50000
+      },
+      {
+        "source_id": "ptes_water_vole_monitoring",
+        "access": "manual_authorized_import",
+        "access_status": "awaiting_site_export_or_provider_permission",
+        "permission_status": "pending",
+        "commercial_use_allowed": false,
+        "source_rows": 0,
+        "database_rows": 0
+      },
+      {
+        "source_id": "ukbms_site_locations_2024",
+        "access": "open_download",
+        "access_status": "open",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 6082,
+        "database_rows": 6082
+      },
+      {
+        "source_id": "ukbms_site_indices_2024",
+        "access": "open_download",
+        "access_status": "open",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 50000,
+        "database_rows": 50000
+      },
+      {
+        "source_id": "bto_bird_atlas_2007_11",
+        "access": "open_download",
+        "access_status": "open",
+        "permission_status": "pending",
+        "commercial_use_allowed": false,
+        "source_rows": 25438,
+        "database_rows": 25438
+      },
+      {
+        "source_id": "bto_webs_public_annual_summary",
+        "access": "open_download_with_attribution",
+        "access_status": "open_download_via_report_online",
+        "permission_status": "not_required",
+        "commercial_use_allowed": true,
+        "source_rows": 49998,
+        "database_rows": 49998
+      },
+      {
+        "source_id": "bto_webs_detailed_site_data",
+        "access": "data_request_required",
+        "access_status": "awaiting_provider_permission",
+        "permission_status": "pending",
+        "commercial_use_allowed": false,
+        "source_rows": 0,
+        "database_rows": 0
+      },
+      {
+        "source_id": "bto_raw_survey_data_request",
+        "access": "data_request_required",
+        "access_status": "awaiting_provider_permission",
+        "permission_status": "pending",
+        "commercial_use_allowed": false,
+        "source_rows": 0,
+        "database_rows": 0
+      },
+      {
+        "source_id": "ptes_dormouse_ndmp",
+        "access": "data_request_required",
+        "access_status": "awaiting_provider_permission",
+        "permission_status": "pending",
+        "commercial_use_allowed": false,
+        "source_rows": 0,
+        "database_rows": 0
+      },
+      {
+        "source_id": "ptes_dormouse_ndd",
+        "access": "data_request_required",
+        "access_status": "awaiting_provider_permission",
+        "permission_status": "pending",
+        "commercial_use_allowed": false,
+        "source_rows": 0,
+        "database_rows": 0
+      }
+    ]
   }
 }

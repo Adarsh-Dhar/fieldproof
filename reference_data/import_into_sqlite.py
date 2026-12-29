@@ -282,8 +282,9 @@ def main():
                 "source_id": sid,
                 "access": src.get("access"),
                 "access_status": src.get("access_status"),
+                # Permission is never inferred from a successful import; only an
+                # explicit manifest permission_status of "approved" approves it.
                 "permission_status": ("approved" if src.get("permission_status") == "approved"
-                                      or src.get("access_status") == "imported"
                                       else ("not_required" if not src.get("requires_permission")
                                             else "pending")),
                 "commercial_use_allowed": src.get("commercial_use_allowed"),

@@ -1,31 +1,27 @@
 {
   "status": "partial_bulk_reference_data_imported",
-  "generated_at": "2026-12-29T09:16:26.619800+00:00",
+  "generated_at": "2026-12-29T11:14:25.548404+00:00",
   "registered_source_count": 26,
   "direct_open_download_source_count": 18,
   "restricted_or_request_or_api_source_count": 8,
   "download_report_created_at": "2026-12-28T09:04:24.147728+00:00",
-  "downloaded_source_count": 2,
+  "downloaded_source_count": 21,
+  "download_report_source_count": 2,
+  "provenance_artifact_source_count": 21,
   "failed_downloads": [],
-  "missing_open_downloads": [
+  "missing_open_downloads": [],
+  "pending_permission_source_ids": [
+    "arg_uk_record_pool",
     "bto_bird_atlas_2007_11",
-    "bto_webs_public_annual_summary",
-    "environment_agency_biosys_taxon_info",
-    "environment_agency_freshwater_fish_counts",
-    "environment_agency_freshwater_fish_sites",
-    "environment_agency_freshwater_macroinvertebrates",
-    "environment_agency_otter_surveys_1977_2010",
-    "environment_agency_trac_benthic_invertebrates",
-    "environment_agency_trac_fish_counts",
-    "national_woodland_bat_survey_2021_2024",
-    "natural_england_gcn_class_survey_licence_returns",
-    "natural_england_gcn_dll_edna_hsi_2017_2019",
-    "natural_england_wild_beaver_catchments_2025",
-    "uk_poms_fit_counts_2017_2023",
-    "uk_poms_pan_trap_2017_2023",
-    "ukbms_butterfly_site_locations_2021"
+    "nbn_atlas_nearby_occurrence_api"
   ],
-  "normalization_report_created_at": "2026-12-29T09:12:53.543645+00:00",
+  "commercial_restriction_source_ids": [
+    "arg_uk_record_pool",
+    "bto_bird_atlas_2007_11",
+    "nbn_atlas_nearby_occurrence_api"
+  ],
+  "source_artifacts_report": "reports/source_artifacts.json",
+  "normalization_report_created_at": "2026-12-29T10:57:33.158422+00:00",
   "normalized_csv_rows": 581022,
   "normalization_report_rows": 581022,
   "database_records": 581022,
@@ -51,12 +47,13 @@
   ],
   "complete_publisher_bulk_files_downloaded": false,
   "external_records_are_project_survey_evidence": false,
-  "reason": "Open publisher downloads were imported with documented sampling/manual-access gaps. Controlled-access and per-record-licence sources still require provider approval.",
+  "reason": "Open publisher downloads were imported with documented sampling/manual-access gaps. Controlled-access and per-record-licence sources still require provider approval; imported rows never imply permission.",
   "how_to_complete": "Run reference_data/bootstrap_reference_data.py with the project latitude/longitude for the optional bounded NBN Atlas adapter, or run download_sources.py --all-open, download_nbn_occurrences.py, normalize_sources.py and import_into_sqlite.py --replace. For account/request-gated sources see reference_data/manual_imports/README.md and download_gbif_dataset.py / download_zenodo_record.py.",
   "notes": [
-    "Several EA archives are sampled with --max-rows-per-source; see normalization_report.json rows_by_source.",
-    "UKBMS occurrence archive returned HTTP 403 in the recorded download attempt.",
-    "BTO, ARG UK and PTES datasets require account, request or controlled access.",
+    "Several EA archives, the GBIF butterfly occurrence archive and WeBS extracts are sampled with --max-rows-per-source; see normalization_report.json rows_by_source.",
+    "BTO Bird Atlas is CC BY-NC 4.0: imported for non-commercial reference only; commercial reuse requires BTO permission.",
+    "ARG UK Record Pool records are CC BY-NC record-level; commercial reuse requires provider/recorder permission.",
+    "PTES dormouse and water vole sources await authorised provider exports (ndmp@ptes.org / watervoles@ptes.org).",
     "External reference rows are not project-collected survey evidence."
   ]
 }

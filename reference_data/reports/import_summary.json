@@ -158,7 +158,7 @@
     {
       "source_id": "arg_uk_record_pool",
       "access": "authenticated_download",
-      "access_status": "awaiting_account_export",
+      "access_status": "account_export_received",
       "permission_status": "pending",
       "commercial_use_allowed": false,
       "source_rows": 50000,

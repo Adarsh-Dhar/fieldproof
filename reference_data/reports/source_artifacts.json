@@ -1,0 +1,476 @@
+{
+  "generated_at": "2026-12-29T11:12:30.512292+00:00",
+  "data_dir": "/Users/adarsh/Documents/fieldproof-zyrelix/reference_data",
+  "artifacts": {
+    "national_woodland_bat_survey_2021_2024": {
+      "source_id": "national_woodland_bat_survey_2021_2024",
+      "title": "National Woodland Bat Survey - Verified Bat Activity (2021-2024)",
+      "provider": "Forestry Commission / Forest Research / Bat Conservation Trust",
+      "license": "Open Government Licence v3.0",
+      "original_filename": "raw/national_woodland_bat_survey_2021_2024/National_Woodland_Bat_Survey_2021_24.csv",
+      "files": [
+        {
+          "path": "raw/national_woodland_bat_survey_2021_2024/National_Woodland_Bat_Survey_2021_24.csv",
+          "bytes": 769331,
+          "sha256": "8556647d60d288a3e98a872afd9a5623f5c6a0d09fae84388e81b2fb47b61bd7"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-28T05:14:51.532914+00:00",
+      "access_method": "open_http_download",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "natural_england_gcn_dll_edna_hsi_2017_2019": {
+      "source_id": "natural_england_gcn_dll_edna_hsi_2017_2019",
+      "title": "Great Crested Newt eDNA and Habitat Suitability Index Pond Surveys for District Level Licensing (2017-2019)",
+      "provider": "Natural England",
+      "license": "Open Government Licence",
+      "original_filename": "raw/natural_england_gcn_dll_edna_hsi_2017_2019/GCN_DLL_Pond_Surveys_2017_2019.geojson.zip",
+      "files": [
+        {
+          "path": "raw/natural_england_gcn_dll_edna_hsi_2017_2019/GCN_DLL_Pond_Surveys_2017_2019.geojson.zip",
+          "bytes": 399208,
+          "sha256": "c09607c47782e6a04c1d6ccfe7b7313568ec67aa3ef94373f81c4137c585e030"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-28T05:14:55.401994+00:00",
+      "access_method": "open_http_download",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "natural_england_gcn_class_survey_licence_returns": {
+      "source_id": "natural_england_gcn_class_survey_licence_returns",
+      "title": "Great Crested Newt Class Survey Licence Returns (England)",
+      "provider": "Natural England",
+      "license": "Open Government Licence",
+      "original_filename": "raw/natural_england_gcn_class_survey_licence_returns/GCN_Class_Survey_Licence_Returns_England.geojson.zip",
+      "files": [
+        {
+          "path": "raw/natural_england_gcn_class_survey_licence_returns/GCN_Class_Survey_Licence_Returns_England.geojson.zip",
+          "bytes": 401708,
+          "sha256": "b7190620966bef5ef4afd57cc299c8f5c90c4a2265aac0cf1f383f84a974dd99"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-28T05:14:59.046193+00:00",
+      "access_method": "open_http_download",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "environment_agency_freshwater_fish_counts": {
+      "source_id": "environment_agency_freshwater_fish_counts",
+      "title": "Environment Agency Freshwater Fish Counts (NFPD)",
+      "provider": "Environment Agency",
+      "license": "Open Government Licence",
+      "original_filename": "raw/environment_agency_freshwater_fish_counts/EA_Freshwater_Fish_Counts_NFPD.zip",
+      "files": [
+        {
+          "path": "raw/environment_agency_freshwater_fish_counts/EA_Freshwater_Fish_Counts_NFPD.zip",
+          "bytes": 8604298,
+          "sha256": "d4253349d95ad0adae2351bd18cf17220f5ca9e64777f469139604c99de34b75"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-28T05:15:37.676520+00:00",
+      "access_method": "open_http_download",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "environment_agency_freshwater_fish_sites": {
+      "source_id": "environment_agency_freshwater_fish_sites",
+      "title": "Environment Agency Freshwater Fish Survey Sites (NFPD)",
+      "provider": "Environment Agency",
+      "license": "Open Government Licence",
+      "original_filename": "raw/environment_agency_freshwater_fish_sites/EA_Freshwater_Fish_Sites_NFPD.zip",
+      "files": [
+        {
+          "path": "raw/environment_agency_freshwater_fish_sites/EA_Freshwater_Fish_Sites_NFPD.zip",
+          "bytes": 402594,
+          "sha256": "886061cf6534e9bee2aeeba46f92dd987bf2ac5a5e2c66ebbef01e903f9d0820"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-28T05:15:40.020402+00:00",
+      "access_method": "open_http_download",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "environment_agency_freshwater_macroinvertebrates": {
+      "source_id": "environment_agency_freshwater_macroinvertebrates",
+      "title": "Environment Agency Freshwater River Macroinvertebrate Surveys (Biosys)",
+      "provider": "Environment Agency",
+      "license": "Open Government Licence",
+      "original_filename": "raw/environment_agency_freshwater_macroinvertebrates/EA_Freshwater_River_Macroinvertebrates_Biosys.zip",
+      "files": [
+        {
+          "path": "raw/environment_agency_freshwater_macroinvertebrates/EA_Freshwater_River_Macroinvertebrates_Biosys.zip",
+          "bytes": 62522582,
+          "sha256": "e5f2a642fd6cdd59b6e0442a347d39b2407b9bde53d308f59da0c38d134eb7de"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-28T05:20:12.820379+00:00",
+      "access_method": "open_http_download",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "environment_agency_biosys_taxon_info": {
+      "source_id": "environment_agency_biosys_taxon_info",
+      "title": "Environment Agency Biosys Taxon Information",
+      "provider": "Environment Agency",
+      "license": "Open Government Licence",
+      "original_filename": "raw/environment_agency_biosys_taxon_info/EA_Biosys_Taxon_Info.zip",
+      "files": [
+        {
+          "path": "raw/environment_agency_biosys_taxon_info/EA_Biosys_Taxon_Info.zip",
+          "bytes": 829875,
+          "sha256": "df5718a86fae2de2b8f2185d9678cd74ea1235674447e71f0853cd6def6f9114"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-28T05:20:29.130481+00:00",
+      "access_method": "open_http_download",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "environment_agency_trac_fish_counts": {
+      "source_id": "environment_agency_trac_fish_counts",
+      "title": "Environment Agency Transitional and Coastal Fish Counts (NFPD)",
+      "provider": "Environment Agency",
+      "license": "Open Government Licence",
+      "original_filename": "raw/environment_agency_trac_fish_counts/EA_Transitional_Coastal_Fish_Counts.zip",
+      "files": [
+        {
+          "path": "raw/environment_agency_trac_fish_counts/EA_Transitional_Coastal_Fish_Counts.zip",
+          "bytes": 793944,
+          "sha256": "589ca512a66ecf76209fc6abbd06675f7b49820cd8ed2d656c3ee1957269c8c1"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-28T05:20:31.389252+00:00",
+      "access_method": "open_http_download",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "environment_agency_trac_benthic_invertebrates": {
+      "source_id": "environment_agency_trac_benthic_invertebrates",
+      "title": "Environment Agency Transitional and Coastal Benthic Invertebrate Surveys (Biosys)",
+      "provider": "Environment Agency",
+      "license": "Open Government Licence",
+      "original_filename": "raw/environment_agency_trac_benthic_invertebrates/EA_Transitional_Coastal_Benthic_Invertebrates.zip",
+      "files": [
+        {
+          "path": "raw/environment_agency_trac_benthic_invertebrates/EA_Transitional_Coastal_Benthic_Invertebrates.zip",
+          "bytes": 2783928,
+          "sha256": "a2626ee97a9367064db2ec88d7b90ce9c3150e33b57e9b0f3069938c9fe2df21"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-28T05:20:39.133748+00:00",
+      "access_method": "open_http_download",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "uk_poms_pan_trap_2017_2023": {
+      "source_id": "uk_poms_pan_trap_2017_2023",
+      "title": "UK Pollinator Monitoring Scheme Pan-Trap Survey Data (2017-2023)",
+      "provider": "UKCEH / UK PoMS / JNCC",
+      "license": "Open Government Licence",
+      "original_filename": "raw/uk_poms_pan_trap_2017_2023/UK_PoMS_Pan_Trap_2017_2023.zip",
+      "files": [
+        {
+          "path": "raw/uk_poms_pan_trap_2017_2023/UK_PoMS_Pan_Trap_2017_2023.zip",
+          "bytes": 886640,
+          "sha256": "8c95996b5b82d7d90bb664933b7e9e9b07ecd5d70ad9ab79abb89c3a0a5e3069"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-28T05:21:04.348068+00:00",
+      "access_method": "open_http_download",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "uk_poms_fit_counts_2017_2023": {
+      "source_id": "uk_poms_fit_counts_2017_2023",
+      "title": "UK Pollinator Monitoring Scheme Flower-Insect Timed Count Data (2017-2023)",
+      "provider": "UKCEH / UK PoMS / JNCC",
+      "license": "Open Government Licence",
+      "original_filename": "raw/uk_poms_fit_counts_2017_2023/UK_PoMS_Flower_Insect_Timed_Counts_2017_2023.zip",
+      "files": [
+        {
+          "path": "raw/uk_poms_fit_counts_2017_2023/UK_PoMS_Flower_Insect_Timed_Counts_2017_2023.zip",
+          "bytes": 699352,
+          "sha256": "e6bdedfb22be3bbc6eca0ba6824b668169edc9e7fc8976a49a5594c4ac5bc453"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-28T05:21:12.985104+00:00",
+      "access_method": "open_http_download",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "environment_agency_otter_surveys_1977_2010": {
+      "source_id": "environment_agency_otter_surveys_1977_2010",
+      "title": "Environment Agency Otter Surveys (1977-2010)",
+      "provider": "Environment Agency",
+      "license": "Open Government Licence",
+      "original_filename": "raw/environment_agency_otter_surveys_1977_2010/EA_Otter_Surveys_1977_2010.xls",
+      "files": [
+        {
+          "path": "raw/environment_agency_otter_surveys_1977_2010/EA_Otter_Surveys_1977_2010.xls",
+          "bytes": 1286656,
+          "sha256": "8c011d4f3f5aa652689e734fd01e8456f885a52b217cdc0967ec037c799f20cc"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-28T05:21:16.089702+00:00",
+      "access_method": "open_http_download",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "natural_england_wild_beaver_catchments_2025": {
+      "source_id": "natural_england_wild_beaver_catchments_2025",
+      "title": "Wild Beavers in Catchment Based Approach Partnerships 2025 (England)",
+      "provider": "Natural England",
+      "license": "Open Government Licence",
+      "original_filename": "raw/natural_england_wild_beaver_catchments_2025/Natural_England_Wild_Beaver_Catchments_2025.geojson.zip",
+      "files": [
+        {
+          "path": "raw/natural_england_wild_beaver_catchments_2025/Natural_England_Wild_Beaver_Catchments_2025.geojson.zip",
+          "bytes": 520969,
+          "sha256": "fc9d06cb59b1138ceeb2cce572820093ece87bfabc1c6df690a2e2e08cc09f91"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-28T05:21:22.165176+00:00",
+      "access_method": "open_http_download",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "ukbms_butterfly_occurrence_records": {
+      "source_id": "ukbms_butterfly_occurrence_records",
+      "title": "UK Butterfly Monitoring Scheme (UKBMS) Occurrence Dataset",
+      "provider": "UKBMS / Butterfly Conservation / UKCEH / BTO / JNCC via NBN Atlas",
+      "license": "CC BY 4.0",
+      "original_filename": "raw/ukbms_butterfly_occurrence_records/gbif_1e266c3d-92ef-4d5a-8e4a-c04742c772c3_0019850-261214114630708.zip",
+      "files": [
+        {
+          "path": "raw/ukbms_butterfly_occurrence_records/gbif_1e266c3d-92ef-4d5a-8e4a-c04742c772c3_0019850-261214114630708.zip",
+          "bytes": 1753592473,
+          "sha256": "23f6058f3a14d4031911cc5727dd9f437a00300cf147675243b1dbf1fa4eb62f"
+        },
+        {
+          "path": "raw/ukbms_butterfly_occurrence_records/gbif_download_metadata.json",
+          "bytes": 1361,
+          "sha256": "df9d3f4b3b74554663da67f02daa538166119199726fa4e9eb4eeb1d4b48a797"
+        }
+      ],
+      "file_count": 2,
+      "acquired_at": "2026-12-28T21:53:29.649971+00:00",
+      "access_method": "gbif_occurrence_download_api",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "ukbms_butterfly_site_locations_2021": {
+      "source_id": "ukbms_butterfly_site_locations_2021",
+      "title": "United Kingdom Butterfly Monitoring Scheme Site Location Data 2021 v2",
+      "provider": "UKBMS / UKCEH / EIDC",
+      "license": "Open Government Licence with UKBMS-specific attribution",
+      "original_filename": "raw/ukbms_butterfly_site_locations_2021/UKBMS_Site_Locations_2021_v2.zip",
+      "files": [
+        {
+          "path": "raw/ukbms_butterfly_site_locations_2021/UKBMS_Site_Locations_2021_v2.zip",
+          "bytes": 164579,
+          "sha256": "f2d8f715fefa460338d70ac7f9e0b64e9e09bee626c082d8637e8a0e1f8a729d"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-28T05:21:25.021688+00:00",
+      "access_method": "open_http_download",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "nbn_atlas_nearby_occurrence_api": {
+      "source_id": "nbn_atlas_nearby_occurrence_api",
+      "title": "NBN Atlas Occurrence Search API (multi-taxon; query by project location)",
+      "provider": "National Biodiversity Network Atlas",
+      "license": "Per-record licences vary",
+      "original_filename": "raw/nbn_atlas_nearby_occurrence_api/response_records.json",
+      "files": [
+        {
+          "path": "raw/nbn_atlas_nearby_occurrence_api/response_records.json",
+          "bytes": 9550590,
+          "sha256": "9e33b16c69bc351e2cfbffca1f7c5469e1c8479f413fd6913bf7d233b0bfb619"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-28T05:22:57.002363+00:00",
+      "access_method": "api_search_export",
+      "permission_status": "pending",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "arg_uk_record_pool": {
+      "source_id": "arg_uk_record_pool",
+      "title": "ARG UK Record Pool",
+      "provider": "Amphibian and Reptile Groups of the UK",
+      "license": "CC BY-NC 4.0 record-level terms (verify per record/provider)",
+      "original_filename": "raw/arg_uk_record_pool/arg_uk_record_pool.csv",
+      "files": [
+        {
+          "path": "raw/arg_uk_record_pool/arg_uk_record_pool.csv",
+          "bytes": 7965247,
+          "sha256": "489af38a710251a44d73b8d337b216ad3d0fba4f3fbfab1cbaae7ef4c2f80d52"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-29T08:39:33.623178+00:00",
+      "access_method": "registered_account_csv_export",
+      "permission_status": "pending",
+      "commercial_use_allowed": false,
+      "provenance_note": "Operator-confirmed registered-account CSV export from recordpool.org.uk placed 2026-12-29; original Record Pool terms apply (CC BY-NC record-level, copyright retained by recorders). SHA-256 recorded in reports/source_artifacts.json."
+    },
+    "ukbms_site_locations_2024": {
+      "source_id": "ukbms_site_locations_2024",
+      "title": "UKBMS Site Locations 2024",
+      "provider": "UKBMS / UKCEH / EIDC",
+      "license": "Open Government Licence - UKBMS",
+      "original_filename": "raw/ukbms_site_locations_2024/UKBMS_Site_Locations_2024.zip",
+      "files": [
+        {
+          "path": "raw/ukbms_site_locations_2024/UKBMS_Site_Locations_2024.zip",
+          "bytes": 171579,
+          "sha256": "801f1bbbd629c50e012c1975867a4f6361571f37d77ba999517fcf9590aee0c8"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-28T09:02:54.122767+00:00",
+      "access_method": "open_http_download",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "ukbms_site_indices_2024": {
+      "source_id": "ukbms_site_indices_2024",
+      "title": "UKBMS Site Indices 2024",
+      "provider": "UKBMS / UKCEH / EIDC",
+      "license": "Open Government Licence - UKBMS",
+      "original_filename": "raw/ukbms_site_indices_2024/UKBMS_Site_Indices_2024.zip",
+      "files": [
+        {
+          "path": "raw/ukbms_site_indices_2024/UKBMS_Site_Indices_2024.zip",
+          "bytes": 4130640,
+          "sha256": "94abb2bca712a65ebbbc56611d976ab09693185837846437e04be682b846046b"
+        }
+      ],
+      "file_count": 1,
+      "acquired_at": "2026-12-28T09:04:24.127836+00:00",
+      "access_method": "open_http_download",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    },
+    "bto_bird_atlas_2007_11": {
+      "source_id": "bto_bird_atlas_2007_11",
+      "title": "BTO Bird Atlas distribution dataset (2007-2011 atlas periods)",
+      "provider": "British Trust for Ornithology",
+      "license": "CC BY-NC 4.0",
+      "original_filename": "raw/bto_bird_atlas_2007_11/atlas_open_data_files.zip",
+      "files": [
+        {
+          "path": "raw/bto_bird_atlas_2007_11/0_metadata.pdf",
+          "bytes": 198169,
+          "sha256": "9ad30103e5e937267255139e3362185894977082c9d1220336fba1503ce2fecf"
+        },
+        {
+          "path": "raw/bto_bird_atlas_2007_11/atlas_open_data_files.zip",
+          "bytes": 12292523,
+          "sha256": "4081d5d4bdcc5b86770d53aec3284b894ab1ed2600b2bf1c26f8245988255960"
+        },
+        {
+          "path": "raw/bto_bird_atlas_2007_11/zenodo_record_metadata.json",
+          "bytes": 616,
+          "sha256": "a71ab4e9a7e3b976944306b1d474f41489c94b9dcefc93ce0fc2f3333d119a47"
+        }
+      ],
+      "file_count": 3,
+      "acquired_at": "2026-12-28T09:52:21.762311+00:00",
+      "access_method": "zenodo_record_download_api",
+      "permission_status": "pending",
+      "commercial_use_allowed": false,
+      "provenance_note": null
+    },
+    "bto_webs_public_annual_summary": {
+      "source_id": "bto_webs_public_annual_summary",
+      "title": "BTO Wetland Bird Survey public annual peak counts and site totals",
+      "provider": "British Trust for Ornithology",
+      "license": "Open Government Licence (published annual outputs; supplementary counts excepted)",
+      "original_filename": "raw/bto_webs_public_annual_summary/waterbirds_change_data_2024_25_csv.csv",
+      "files": [
+        {
+          "path": "raw/bto_webs_public_annual_summary/source_extracts_2024.zip",
+          "bytes": 6566446,
+          "sha256": "63eae7d8dbf0b088d8661dc7072348eb30eaa130aad57e4b80fe94beba989d86"
+        },
+        {
+          "path": "raw/bto_webs_public_annual_summary/waterbirds_change_data_2024_25_csv.csv",
+          "bytes": 181539,
+          "sha256": "e2b4ef984bbe6ae0e8c0f96066148dc81e6daedbe4d1248cb17dadc7bd0c8079"
+        },
+        {
+          "path": "raw/bto_webs_public_annual_summary/waterbirds_in_the_uk_2024_25_summary_report.pdf",
+          "bytes": 4170637,
+          "sha256": "c2ef690a8b2646b5fd2dc738278af854b5e04c60961827a0d7d63a5967807f99"
+        },
+        {
+          "path": "raw/bto_webs_public_annual_summary/waterbirds_index_data_2024_25_csv.csv",
+          "bytes": 3827279,
+          "sha256": "a3ae05caaaafd381db734bf56c1f083ffb6fc75e573f0c2beea7d02a7c00d887"
+        },
+        {
+          "path": "raw/bto_webs_public_annual_summary/waterbirds_indices_trends_metadata_2024_25_csv.csv",
+          "bytes": 2195,
+          "sha256": "c5242390a4b3561016264f13732b8394063e2faddedf09060204710fa029bce0"
+        },
+        {
+          "path": "raw/bto_webs_public_annual_summary/webs_annual_peak_counts.csv",
+          "bytes": 390211598,
+          "sha256": "277ae1744f57f8900fb09d45b5ab18a8484cd0d697ebe1b700a675ea9ada8a5c"
+        },
+        {
+          "path": "raw/bto_webs_public_annual_summary/webs_annual_summary_provenance.json",
+          "bytes": 2852,
+          "sha256": "d3ca5973ac38d93db713e1555b8ad555a2e1a9e6c71cd42074895b37c04509ad"
+        },
+        {
+          "path": "raw/bto_webs_public_annual_summary/webs_methods.pdf",
+          "bytes": 3061228,
+          "sha256": "eef1da86a473ffea3ad51b3eace1bb82ddf203b6b637e168c6da2011102c4864"
+        }
+      ],
+      "file_count": 8,
+      "acquired_at": "2026-12-29T07:36:56.824355+00:00",
+      "access_method": "webs_report_online_extract",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "provenance_note": null
+    }
+  }
+}

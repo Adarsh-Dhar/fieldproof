@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T09:16:26.621345+00:00",
+  "generated_at": "2026-12-29T11:14:25.573774+00:00",
   "sources": [
     {
       "source_id": "national_woodland_bat_survey_2021_2024",
@@ -164,7 +164,7 @@
     {
       "source_id": "arg_uk_record_pool",
       "access": "authenticated_download",
-      "access_status": "awaiting_account_export",
+      "access_status": "account_export_received",
       "download_status": "imported",
       "permission_status": "pending",
       "commercial_use_allowed": false,

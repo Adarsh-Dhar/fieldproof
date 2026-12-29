@@ -1,11 +1,144 @@
 {
   "status": "passed",
-  "generated_at": "2026-12-29T09:16:26.605806+00:00",
+  "generated_at": "2026-12-29T11:14:25.521105+00:00",
   "registered_sources": 26,
   "normalized_csv_rows": 581022,
   "normalized_records": 581022,
   "database_records": 581022,
   "preview_records": 0,
   "project_survey_evidence_misclassified": 0,
-  "note": "Validation compares the normalized CSV row count with the SQLite record count and checks source IDs, coordinates and evidence flags."
+  "per_source_reconciliation": {
+    "national_woodland_bat_survey_2021_2024": {
+      "normalized_csv": 1813,
+      "sqlite": 1813,
+      "normalization_report": 1813
+    },
+    "natural_england_gcn_dll_edna_hsi_2017_2019": {
+      "normalized_csv": 5865,
+      "sqlite": 5865,
+      "normalization_report": 5865
+    },
+    "natural_england_gcn_class_survey_licence_returns": {
+      "normalized_csv": 23710,
+      "sqlite": 23710,
+      "normalization_report": 23710
+    },
+    "environment_agency_freshwater_fish_counts": {
+      "normalized_csv": 50000,
+      "sqlite": 50000,
+      "normalization_report": 50000
+    },
+    "environment_agency_freshwater_fish_sites": {
+      "normalized_csv": 16885,
+      "sqlite": 16885,
+      "normalization_report": 16885
+    },
+    "environment_agency_freshwater_macroinvertebrates": {
+      "normalized_csv": 50000,
+      "sqlite": 50000,
+      "normalization_report": 50000
+    },
+    "environment_agency_biosys_taxon_info": {
+      "normalized_csv": 28665,
+      "sqlite": 28665,
+      "normalization_report": 28665
+    },
+    "environment_agency_trac_fish_counts": {
+      "normalized_csv": 50000,
+      "sqlite": 50000,
+      "normalization_report": 50000
+    },
+    "environment_agency_trac_benthic_invertebrates": {
+      "normalized_csv": 50000,
+      "sqlite": 50000,
+      "normalization_report": 50000
+    },
+    "uk_poms_pan_trap_2017_2023": {
+      "normalized_csv": 44083,
+      "sqlite": 44083,
+      "normalization_report": 44083
+    },
+    "uk_poms_fit_counts_2017_2023": {
+      "normalized_csv": 16510,
+      "sqlite": 16510,
+      "normalization_report": 16510
+    },
+    "environment_agency_otter_surveys_1977_2010": {
+      "normalized_csv": 3337,
+      "sqlite": 3337,
+      "normalization_report": 3337
+    },
+    "natural_england_wild_beaver_catchments_2025": {
+      "normalized_csv": 107,
+      "sqlite": 107,
+      "normalization_report": 107
+    },
+    "ukbms_butterfly_occurrence_records": {
+      "normalized_csv": 50000,
+      "sqlite": 50000,
+      "normalization_report": 50000
+    },
+    "ukbms_butterfly_site_locations_2021": {
+      "normalized_csv": 5529,
+      "sqlite": 5529,
+      "normalization_report": 5529
+    },
+    "nbn_atlas_nearby_occurrence_api": {
+      "normalized_csv": 3000,
+      "sqlite": 3000,
+      "normalization_report": 3000
+    },
+    "arg_uk_record_pool": {
+      "normalized_csv": 50000,
+      "sqlite": 50000,
+      "normalization_report": 50000
+    },
+    "ptes_water_vole_monitoring": {
+      "normalized_csv": 0,
+      "sqlite": 0,
+      "normalization_report": 0
+    },
+    "ukbms_site_locations_2024": {
+      "normalized_csv": 6082,
+      "sqlite": 6082,
+      "normalization_report": 6082
+    },
+    "ukbms_site_indices_2024": {
+      "normalized_csv": 50000,
+      "sqlite": 50000,
+      "normalization_report": 50000
+    },
+    "bto_bird_atlas_2007_11": {
+      "normalized_csv": 25438,
+      "sqlite": 25438,
+      "normalization_report": 25438
+    },
+    "bto_webs_public_annual_summary": {
+      "normalized_csv": 49998,
+      "sqlite": 49998,
+      "normalization_report": 49998
+    },
+    "bto_webs_detailed_site_data": {
+      "normalized_csv": 0,
+      "sqlite": 0,
+      "normalization_report": 0
+    },
+    "bto_raw_survey_data_request": {
+      "normalized_csv": 0,
+      "sqlite": 0,
+      "normalization_report": 0
+    },
+    "ptes_dormouse_ndmp": {
+      "normalized_csv": 0,
+      "sqlite": 0,
+      "normalization_report": 0
+    },
+    "ptes_dormouse_ndd": {
+      "normalized_csv": 0,
+      "sqlite": 0,
+      "normalization_report": 0
+    }
+  },
+  "source_artifacts": "reports/source_artifacts.json",
+  "note": "Validation compares per-source counts across the normalization report, normalized CSV and SQLite, checks source IDs, coordinates, evidence flags and raw-file provenance (SHA-256)."
 }

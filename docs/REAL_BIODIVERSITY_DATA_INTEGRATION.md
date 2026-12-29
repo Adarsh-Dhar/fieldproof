@@ -51,10 +51,14 @@ The normalizer keeps raw source properties in `raw_properties_json` and original
 
 ## Populated dataset (real downloads)
 
-The populated workspace contains **349,504 normalized reference rows across
-15 datasets**, imported into a ~1.0 GB SQLite database. The count includes
-survey measurements, monitoring sites, taxonomic lookups and aggregate
-records — it is not 349,504 individual animal sightings. Reproduce the
+The populated workspace contains **581,022 normalized reference rows across
+21 datasets with imported records** (26 registered sources), imported into a
+~1.8 GB SQLite database. The count includes survey measurements, monitoring
+sites, taxonomic lookups and aggregate records — it is not 581,022
+individual animal sightings. `validate_pack.py` reconciles per-source counts
+across the normalization report, normalized CSV and SQLite, and writes
+`reports/source_artifacts.json` with SHA-256 hashes, acquisition method and
+permission status for every raw publisher file. Reproduce the
 pipeline with:
 
 ```bash
@@ -86,11 +90,14 @@ docker compose run --rm --build backend \
   coordinates/dates, EA `*_RANKED_EASTING/NORTHING` + `SITE_FULL_*` →
   WGS84, UKPoMS `x1km_square` → 1 km-grid centroids. It only fills empty
   fields and never alters `raw_properties_json`.
-- `ukbms_butterfly_occurrence_records` could not be downloaded
-  (registry.nbnatlas.org returns HTTP 403); UKBMS site locations are
-  imported instead. BTO WeBS public annual summaries (OGL peak counts,
+- `ukbms_butterfly_occurrence_records` is the GBIF-mediated UKBMS
+  occurrence archive (~10.2 M source rows, sampled to 50,000) fetched with
+  `download_gbif_dataset.py`; UKBMS 2024 site locations and site indices are
+  imported as well. BTO WeBS public annual summaries (OGL peak counts,
   indices and trends) are fetched by `download_webs_annual_peaks.py`;
-  detailed WeBS, BTO raw schemes, ARG UK full-resolution and PTES
+  the BTO Bird Atlas (CC BY-NC 4.0, permission pending) and a registered
+  ARG UK Record Pool CSV export (CC BY-NC record-level, permission pending)
+  are imported; detailed WeBS, BTO raw schemes and PTES dormouse/water vole
   programmes remain account/request-gated.
 - Generated artifacts (`raw/`, large `normalized/` outputs, the SQLite DB,
   `reports/`) are git-ignored and docker-ignored. A fresh Docker volume

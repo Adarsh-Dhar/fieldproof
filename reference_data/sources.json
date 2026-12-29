@@ -479,7 +479,8 @@
       "access_status": "api_search_only",
       "requires_permission": true,
       "commercial_use_allowed": true,
-      "sensitive_location_policy": "provider_generalisation"
+      "sensitive_location_policy": "provider_generalisation",
+      "permission_status": "pending"
     },
     {
       "id": "arg_uk_record_pool",
@@ -505,11 +506,13 @@
         "Many records carry OS grid references rather than coordinates; the adapter resolves square centres with true resolution preserved.",
         "Place exported CSV files in raw/arg_uk_record_pool/ unchanged."
       ],
-      "access_status": "awaiting_account_export",
+      "access_status": "account_export_received",
       "requires_permission": true,
       "commercial_use_allowed": false,
       "sensitive_location_policy": "provider_generalisation",
-      "access_permission_ref": "ARG UK Record Pool data access (recordpool.org.uk); free registered account for 1 km CSV exports"
+      "access_permission_ref": "ARG UK Record Pool data access (recordpool.org.uk); free registered account for 1 km CSV exports",
+      "permission_status": "pending",
+      "provenance_note": "Operator-confirmed registered-account CSV export from recordpool.org.uk placed 2026-12-29; original Record Pool terms apply (CC BY-NC record-level, copyright retained by recorders). SHA-256 recorded in reports/source_artifacts.json."
     },
     {
       "id": "ptes_water_vole_monitoring",
@@ -538,7 +541,8 @@
       "requires_permission": true,
       "commercial_use_allowed": false,
       "sensitive_location_policy": "provider_generalisation",
-      "access_permission_ref": "watervoles@ptes.org for national/regional extracts; site monitors export their own site CSV from the PTES portal"
+      "access_permission_ref": "watervoles@ptes.org for national/regional extracts; site monitors export their own site CSV from the PTES portal",
+      "permission_status": "pending"
     },
     {
       "id": "ukbms_site_locations_2024",
@@ -626,7 +630,8 @@
         "Most records are 10 km resolution; rare/sensitive species may be generalised to 20 km or 50 km.",
         "CC BY-NC 4.0: obtain alternative written permission before commercial use in FieldProof.",
         "Distribution summaries are not individual bird sightings or new ecological surveys."
-      ]
+      ],
+      "permission_status": "pending"
     },
     {
       "id": "bto_webs_public_annual_summary",
@@ -680,7 +685,8 @@
       "caveats": [
         "Detailed monthly site/sector counts require a BTO data request; commercial requests are chargeable.",
         "Do not treat aggregate annual summaries as detailed survey histories."
-      ]
+      ],
+      "permission_status": "pending"
     },
     {
       "id": "bto_raw_survey_data_request",
@@ -705,7 +711,8 @@
       "access_permission_ref": "BTO general data request form (app.bto.org/data-request)",
       "caveats": [
         "Raw survey schemes beyond WeBS are supplied through the BTO data-request service with per-scheme terms."
-      ]
+      ],
+      "permission_status": "pending"
     },
     {
       "id": "ptes_dormouse_ndmp",
@@ -733,7 +740,8 @@
         "Structured monitoring records: counts, sex, weight, age, visit season and nest-box effort.",
         "Ask PTES for site-generalised locations, monitoring dates/effort and permission to store and display inside FieldProof.",
         "Do not scrape the monitor portal or import private monitoring-site records without permission."
-      ]
+      ],
+      "permission_status": "pending"
     },
     {
       "id": "ptes_dormouse_ndd",
@@ -761,7 +769,8 @@
         "Individual sightings, nest discoveries, anecdotal records and evidence such as chewed nuts.",
         "Distinct from NDMP monitoring metrics; the two datasets are never merged.",
         "Public NBN Atlas records for Muscardinus avellanarius remain available via the NBN adapter under their own licences."
-      ]
+      ],
+      "permission_status": "pending"
     }
   ]
 }
