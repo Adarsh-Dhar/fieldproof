@@ -638,8 +638,8 @@
       ],
       "data_kind": "annual_count_summary",
       "format": "xlsx_csv",
-      "access": "manual_authorized_import",
-      "access_status": "awaiting_manual_export",
+      "access": "open_download_with_attribution",
+      "access_status": "open_download_via_report_online",
       "license": "Open Government Licence (published annual outputs; supplementary counts excepted)",
       "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
       "attribution": "BTO Wetland Bird Survey; use the acknowledgement supplied with the selected output.",
@@ -650,9 +650,9 @@
       "commercial_use_allowed": true,
       "sensitive_location_policy": "provider_generalisation",
       "caveats": [
-        "Annual peak site counts and site totals for thousands of WeBS sites under the OGL, subject to exceptions for some supplementary counts.",
-        "Aggregate reference statistics, not raw monthly observation histories.",
-        "Place the downloaded file in raw/bto_webs_public_annual_summary/ unchanged."
+        "Annual peak site counts for every WeBS species and season (1966/67-2024/25) downloaded from the WeBS Report Online v2/NumbersExtract endpoint; see download_webs_annual_peaks.py and webs_annual_summary_provenance.json.",
+        "WeBS/GSMP national population indices, 10/25-year trends, metadata CSV and the 2024/25 summary report + methods PDF are included; site totals (principal.jsp) are view-only and not bulk-exported.",
+        "Supplementary peak counts are excluded from interface downloads by the publisher; aggregate reference statistics, not raw monthly observation histories."
       ]
     },
     {

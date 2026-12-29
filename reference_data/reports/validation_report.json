@@ -1,10 +1,10 @@
 {
   "status": "passed",
-  "generated_at": "2026-12-28T08:08:27.674388+00:00",
-  "registered_sources": 20,
-  "normalized_csv_rows": 349504,
-  "normalized_records": 349504,
-  "database_records": 349504,
+  "generated_at": "2026-12-29T08:14:30.062234+00:00",
+  "registered_sources": 26,
+  "normalized_csv_rows": 581022,
+  "normalized_records": 581022,
+  "database_records": 581022,
   "preview_records": 0,
   "project_survey_evidence_misclassified": 0,
   "note": "Validation compares the normalized CSV row count with the SQLite record count and checks source IDs, coordinates and evidence flags."

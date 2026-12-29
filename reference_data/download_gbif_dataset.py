@@ -71,13 +71,21 @@ def _request_json(method, url, payload=None, headers=None):
                   headers=headers or {"Content-Type": "application/json"})
     with _open(req) as resp:
         body = resp.read()
-        return resp.status, json.loads(body.decode()) if body else {}
+        text = body.decode()
+        try:
+            return resp.status, json.loads(text) if text else {}
+        except json.JSONDecodeError:
+            # GBIF returns the bare download key as plain text on 201.
+            return resp.status, {"_raw": text.strip()}
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dataset-key", required=True,
                    help="GBIF dataset key to download occurrences for")
+    p.add_argument("--download-key", default=None,
+                   help="Reuse an existing GBIF download key instead of "
+                        "submitting a new request")
     p.add_argument("--source-id", default="ukbms_butterfly_occurrence_records",
                    help="FieldProof source id; output goes to raw/<source-id>/")
     p.add_argument("--format", default="DWCA",
@@ -104,7 +112,7 @@ def main():
 
     payload = {
         "creator": user,
-        "notification_address": email,
+        "notification_address": [email] if email else [],
         "sendNotification": bool(email),
         "format": args.format,
         "predicate": {
@@ -113,12 +121,16 @@ def main():
             "value": args.dataset_key,
         },
     }
-    status, body = _request_json(
-        "POST", f"{API}/occurrence/download/request", payload, headers)
-    if status not in (200, 201, 202) or "key" not in body:
-        raise SystemExit(f"GBIF download request failed ({status}): {body}")
-    key = body["key"]
-    print(f"GBIF download requested: key={key}")
+    if args.download_key:
+        key = args.download_key
+        print(f"GBIF download resumed: key={key}")
+    else:
+        status, body = _request_json(
+            "POST", f"{API}/occurrence/download/request", payload, headers)
+        key = body.get("key") or body.get("_raw", "")
+        if status not in (200, 201, 202) or not key:
+            raise SystemExit(f"GBIF download request failed ({status}): {body}")
+        print(f"GBIF download requested: key={key}")
 
     deadline = time.time() + args.timeout
     download_url = None
@@ -129,6 +141,9 @@ def main():
                 "GET", f"{API}/occurrence/download/{key}", headers=headers)
         except HTTPError as exc:
             print(f"status poll HTTP {exc.code}; retrying", file=sys.stderr)
+            continue
+        except (URLError, TimeoutError, OSError) as exc:
+            print(f"status poll error {exc}; retrying", file=sys.stderr)
             continue
         state = info.get("status", "")
         print(f"  status: {state}")
@@ -142,13 +157,22 @@ def main():
         raise SystemExit("Timed out waiting for the GBIF download.")
 
     dest = outdir / f"gbif_{args.dataset_key}_{key}.zip"
-    req = Request(download_url, headers={"User-Agent": "FieldProof-ReferenceData-Importer/1.0"})
-    with _open(req, timeout=600) as resp, dest.open("wb") as f:
-        while True:
-            block = resp.read(1024 * 1024)
-            if not block:
-                break
-            f.write(block)
+    existing = dest.stat().st_size if dest.exists() else 0
+    dl_headers = {"User-Agent": "FieldProof-ReferenceData-Importer/1.0"}
+    if existing:
+        dl_headers["Range"] = f"bytes={existing}-"
+    req = Request(download_url, headers=dl_headers)
+    with _open(req, timeout=600) as resp:
+        # Only append when the server honoured the Range request (206);
+        # a 200 means it ignored it and we must restart from scratch.
+        append = existing and getattr(resp, "status", 200) == 206
+        mode = "ab" if append else "wb"
+        with dest.open(mode) as f:
+            while True:
+                block = resp.read(1024 * 1024)
+                if not block:
+                    break
+                f.write(block)
     if dest.stat().st_size < 100:
         dest.unlink(missing_ok=True)
         raise SystemExit("Downloaded file is unexpectedly small; check the GBIF status page.")

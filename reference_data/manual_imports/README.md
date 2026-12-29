@@ -7,8 +7,8 @@ under `../raw/`:
 
 | Folder (`raw/…`)                 | Source                              | How to obtain |
 |----------------------------------|-------------------------------------|---------------|
-| `arg_uk_record_pool/`            | ARG UK Record Pool                  | Free registered account at recordpool.org.uk → CSV export (1 km; sensitive species stay at 10 km). Records are CC BY-NC — commercial reuse needs provider permission. |
-| `bto_webs_public_annual_summary/`| BTO WeBS annual summaries           | Public annual peak/site totals from bto.org (OGL). |
+| `arg_uk_record_pool/`            | ARG UK Record Pool                  | Free registered account at recordpool.org.uk → CSV export (1 km; sensitive species stay at 10 km). Records are CC BY-NC — commercial reuse needs provider permission. Full-resolution access is limited to Local Recorders for their own areas. |
+| `bto_webs_public_annual_summary/`| BTO WeBS annual summaries           | ~~Manual~~ Now automated: `python reference_data/download_webs_annual_peaks.py` pulls every species' annual peak counts from the WeBS Report Online (OGL); index/trend CSVs, metadata, summary report and methods PDF are in `raw/bto_webs_public_annual_summary/`. Site totals remain view-only. |
 | `bto_webs_detailed_site_data/`   | BTO WeBS detailed counts            | BTO data request (chargeable for commercial use). |
 | `bto_raw_survey_data_request/`   | BTO raw survey schemes              | BTO data request form. |
 | `ptes_dormouse_ndmp/`            | PTES National Dormouse Monitoring   | Email ndmp@ptes.org for a licensed, non-identifying extract. |

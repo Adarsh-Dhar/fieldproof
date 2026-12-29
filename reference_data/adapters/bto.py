@@ -11,22 +11,80 @@ Three distinct record meanings are kept separate:
 from __future__ import annotations
 
 import csv
+import io
+import zipfile
 from pathlib import Path
 
 from . import common
+from .common import norm_key
 
 _SPECIES_MAP_CACHE = {}
 
 # BTO bird-atlas species codes -> scientific names, from the lookup file the
-# Zenodo record ships alongside the detection data.
+# Zenodo record ships alongside the detection data (inside the zip).
 _SPECIES_LOOKUP_NAMES = (
     "species_lookup", "species_codes", "bto_species", "species",
     "atlas_species", "lookup",
 )
 
+# Normalised (lowercase, alphanumeric-only) column names for the code->name
+# lookup. Covers both the Zenodo export (``speccode``/``scientific_name``/
+# ``english_name``) and uppercase variants.
+_LOOKUP_CODE_KEYS = ("speccode", "btocode", "speciescode", "code",
+                     "btospeciescode")
+_LOOKUP_NAME_KEYS = ("scientificname", "scientific", "latinname", "name",
+                     "taxonname")
+_LOOKUP_COMMON_KEYS = ("englishname", "commonname", "vernacularname")
+
+
+def _lookup_row_maps(row):
+    """Case/separator-insensitive view of a delimited row."""
+    return {norm_key(k): v for k, v in row.items()}
+
+
+def _first_present(low, keys):
+    for k in keys:
+        v = low.get(k)
+        if v not in (None, ""):
+            return str(v).strip()
+    return ""
+
+
+def _iter_lookup_rows(root):
+    """Yield (reader-row-dicts) from lookup CSVs, loose or inside zips."""
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+        low_name = path.name.lower()
+        if path.suffix.lower() == ".csv" and any(
+                t in low_name for t in _SPECIES_LOOKUP_NAMES):
+            try:
+                with path.open("r", encoding="utf-8-sig", newline="") as f:
+                    yield from csv.DictReader(f)
+            except Exception:
+                continue
+        elif path.suffix.lower() == ".zip":
+            try:
+                with zipfile.ZipFile(path) as z:
+                    for member in z.namelist():
+                        mname = Path(member).name.lower()
+                        if not mname.endswith(".csv") or not any(
+                                t in mname for t in _SPECIES_LOOKUP_NAMES):
+                            continue
+                        try:
+                            with z.open(member) as rawf:
+                                tf = io.TextIOWrapper(
+                                    rawf, encoding="utf-8-sig",
+                                    errors="replace", newline="")
+                                yield from csv.DictReader(tf)
+                        except Exception:
+                            continue
+            except zipfile.BadZipFile:
+                continue
+
 
 def _bto_species_map(data_dir):
-    """Find a BTO code->name lookup CSV inside the raw atlas directory."""
+    """Find a BTO code->(scientific, common) lookup in the raw atlas dir."""
     if data_dir is None:
         return {}
     key = str(data_dir)
@@ -35,57 +93,77 @@ def _bto_species_map(data_dir):
     out = {}
     root = Path(data_dir) / "raw" / "bto_bird_atlas_2007_11"
     if root.is_dir():
-        for path in sorted(root.rglob("*.csv")):
-            low = path.name.lower()
-            if not any(t in low for t in _SPECIES_LOOKUP_NAMES):
-                continue
-            try:
-                with path.open("r", encoding="utf-8-sig", newline="") as f:
-                    for row in csv.DictReader(f):
-                        code = (row.get("SPECIES_CODE") or row.get("BTO_CODE")
-                                or row.get("code") or row.get("species_code")
-                                or "").strip()
-                        name = (row.get("SCIENTIFIC_NAME") or row.get("scientific")
-                                or row.get("latin_name") or row.get("name")
-                                or "").strip()
-                        if code and name:
-                            out[code] = name
-            except Exception:
-                continue
-            if out:
-                break
+        for row in _iter_lookup_rows(root):
+            low = _lookup_row_maps(row)
+            code = _first_present(low, _LOOKUP_CODE_KEYS)
+            name = _first_present(low, _LOOKUP_NAME_KEYS)
+            common_name = _first_present(low, _LOOKUP_COMMON_KEYS)
+            if code and name:
+                out[code] = (name, common_name)
     _SPECIES_MAP_CACHE[key] = out
     return out
 
 
 def _atlas_species(raw, data_dir):
+    """Resolve (scientific_name, common_name) for an atlas row."""
     sci = common.pick(raw, "scientific_name")
-    if sci:
-        return sci
-    code = (raw.get("SPECIES_CODE") or raw.get("BTO_CODE")
-            or raw.get("species_code") or raw.get("code") or "").strip()
+    com = common.pick(raw, "common_name")
+    low = _lookup_row_maps(raw)
+    code = _first_present(low, _LOOKUP_CODE_KEYS)
     if code:
-        return _bto_species_map(data_dir).get(code, "")
-    return ""
+        hit = _bto_species_map(data_dir).get(code)
+        if hit:
+            sci = sci or hit[0]
+            com = com or hit[1]
+    return sci, com
+
+
+_ATLAS_MEMBER_NAMES = ("distributions.csv",)
+
+_SEASON_BASIS = {"B": "bird_atlas_breeding", "W": "bird_atlas_winter"}
+
+
+def _is_atlas_distribution_file(source_file):
+    """Only the per-grid-square detection table is an atlas record; the
+    lookup/benchmark/changes members of the Zenodo zip are not."""
+    text = str(source_file)
+    member = text.split("!")[-1]
+    return Path(member).name.lower() in _ATLAS_MEMBER_NAMES
 
 
 def _bird_atlas(src, raw, source_file, source_row, geometry, data_dir):
     """Atlas detection rows: presence/absence per grid square per period."""
-    sci = _atlas_species(raw, data_dir)
+    if not _is_atlas_distribution_file(source_file):
+        return None
+    sci, com = _atlas_species(raw, data_dir)
+    low = _lookup_row_maps(raw)
+    period = _first_present(low, ("period",))
+    season = _first_present(low, ("season",)).upper()
     rec = common.make_row(
         src, raw, source_file, source_row,
         record_kind="distribution_summary",
         geometry=geometry, data_dir=data_dir,
         quantity_type="detection_or_distribution",
-        basis_of_record=common.pick(raw, "basis") or "atlas_survey",
+        basis_of_record=_SEASON_BASIS.get(season, "atlas_survey"),
     )
     if sci and not rec.get("scientific_name"):
         rec["scientific_name"] = sci
-    # A detection flag is not a count: only carry quantity when the source
-    # actually supplies an abundance/detection metric.
-    q = common.maybe_float(common.pick(raw, "quantity"))
-    if q == "":
-        rec["quantity"] = ""
+    if com and not rec.get("common_name"):
+        rec["common_name"] = com
+    # n_tenkms counts occupied 10 km squares — a distribution extent, never a
+    # bird count.
+    n_tenkms = common.maybe_float(_first_present(
+        low, ("ntenkms", "n10kmsquares", "tenkmsquares")))
+    if n_tenkms != "":
+        rec["quantity"] = n_tenkms
+        rec["quantity_type"] = "occupied_10km_squares"
+    # The atlas period (e.g. '1968-72') is the meaningful event date; a bare
+    # season letter alone is not.
+    if period:
+        rec["event_date"] = period
+    status = _first_present(low, ("status", "atlasstatus"))
+    if status:
+        rec["occurrence_status"] = status
     # Atlas cells are generalised squares; keep the source grid extent.
     grid = common.pick(raw, "grid_reference")
     if grid and not rec.get("grid_reference"):
@@ -93,8 +171,68 @@ def _bird_atlas(src, raw, source_file, source_row, geometry, data_dir):
     return rec
 
 
+_INDEX_VALUE_KEYS = ("indexvalue", "smoothedtrendvalue")
+_CHANGE_VALUE_KEYS = ("changeestimate",)
+
+
+def _first_low(raw, keys):
+    low = _lookup_row_maps(raw)
+    for k in keys:
+        v = low.get(k)
+        if v not in (None, ""):
+            return str(v).strip()
+    return ""
+
+
+def _webs_index_or_trend(src, raw, source_file, source_row, geometry, data_dir):
+    """WeBS/GSMP national index and trend table rows (waterbirds_index_data /
+    waterbirds_change_data CSVs). ``SPECIES_NAME``/``POPULATION_NAME`` hold
+    common names — there is no scientific name in these files."""
+    low = _lookup_row_maps(raw)
+    if "attribute" in low:
+        return None  # indices/trends metadata key-value file, not records
+    rec = common.make_row(
+        src, raw, source_file, source_row,
+        record_kind="survey_metric",
+        geometry=geometry, data_dir=data_dir,
+        quantity_type="population_index",
+        basis_of_record=common.pick(raw, "basis")
+        or _first_low(raw, ("sourcescheme",)) or "wetland_bird_survey",
+    )
+    species_name = _first_low(raw, ("speciesname", "populationname"))
+    if species_name:
+        rec["common_name"] = species_name
+        rec["scientific_name"] = ""
+    country = _first_low(raw, ("country",))
+    if country:
+        rec["sampling_effort"] = rec["sampling_effort"] or f"country={country}"
+    index_value = _first_low(raw, _INDEX_VALUE_KEYS)
+    change_value = _first_low(raw, _CHANGE_VALUE_KEYS)
+    year_full = _first_low(raw, ("websyearfull", "yearendfull", "reportyear"))
+    year_start = _first_low(raw, ("yearstartfull",))
+    if year_start:
+        rec["event_date_start"] = year_start
+    if year_full:
+        rec["event_date"] = year_full
+        if not rec.get("event_date_end"):
+            rec["event_date_end"] = year_full
+    if change_value != "":
+        rec["quantity"] = change_value
+        rec["quantity_type"] = "population_trend_percent"
+    elif index_value != "":
+        rec["quantity"] = index_value
+        rec["quantity_type"] = "population_index"
+    return rec
+
+
 def _webs_annual(src, raw, source_file, source_row, geometry, data_dir):
     """Public annual peak/site totals — aggregate survey metrics."""
+    low = _lookup_row_maps(raw)
+    if _INDEX_VALUE_KEYS[0] in low or _CHANGE_VALUE_KEYS[0] in low \
+            or ("metricname" in low and "speciesname" in low) \
+            or ("attribute" in low and "value" in low):
+        return _webs_index_or_trend(src, raw, source_file, source_row,
+                                    geometry, data_dir)
     rec = common.make_row(
         src, raw, source_file, source_row,
         record_kind="survey_metric",

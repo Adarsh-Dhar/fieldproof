@@ -1,0 +1,265 @@
+{
+  "generated_at": "2026-12-29T08:14:30.084396+00:00",
+  "sources": [
+    {
+      "source_id": "national_woodland_bat_survey_2021_2024",
+      "access": "open_download",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 1813
+    },
+    {
+      "source_id": "natural_england_gcn_dll_edna_hsi_2017_2019",
+      "access": "open_download",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 5865
+    },
+    {
+      "source_id": "natural_england_gcn_class_survey_licence_returns",
+      "access": "open_download",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 23710
+    },
+    {
+      "source_id": "environment_agency_freshwater_fish_counts",
+      "access": "open_download",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 50000
+    },
+    {
+      "source_id": "environment_agency_freshwater_fish_sites",
+      "access": "open_download",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 16885
+    },
+    {
+      "source_id": "environment_agency_freshwater_macroinvertebrates",
+      "access": "open_download",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 50000
+    },
+    {
+      "source_id": "environment_agency_biosys_taxon_info",
+      "access": "open_download",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 28665
+    },
+    {
+      "source_id": "environment_agency_trac_fish_counts",
+      "access": "open_download",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 50000
+    },
+    {
+      "source_id": "environment_agency_trac_benthic_invertebrates",
+      "access": "open_download",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 50000
+    },
+    {
+      "source_id": "uk_poms_pan_trap_2017_2023",
+      "access": "open_download",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 44083
+    },
+    {
+      "source_id": "uk_poms_fit_counts_2017_2023",
+      "access": "open_download",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 16510
+    },
+    {
+      "source_id": "environment_agency_otter_surveys_1977_2010",
+      "access": "open_download",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 3337
+    },
+    {
+      "source_id": "natural_england_wild_beaver_catchments_2025",
+      "access": "open_download",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 107
+    },
+    {
+      "source_id": "ukbms_butterfly_occurrence_records",
+      "access": "authenticated_download",
+      "access_status": "credentials_required",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 50000
+    },
+    {
+      "source_id": "ukbms_butterfly_site_locations_2021",
+      "access": "open_download",
+      "access_status": "downloaded",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 5529
+    },
+    {
+      "source_id": "nbn_atlas_nearby_occurrence_api",
+      "access": "api_search_per_record_license_review",
+      "access_status": "api_search_only",
+      "download_status": "imported",
+      "permission_status": "pending",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 3000
+    },
+    {
+      "source_id": "arg_uk_record_pool",
+      "access": "authenticated_download",
+      "access_status": "awaiting_account_export",
+      "download_status": "imported",
+      "permission_status": "pending",
+      "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 50000
+    },
+    {
+      "source_id": "ptes_water_vole_monitoring",
+      "access": "manual_authorized_import",
+      "access_status": "awaiting_site_export_or_provider_permission",
+      "download_status": "awaiting_permission_or_manual_import",
+      "permission_status": "pending",
+      "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 0
+    },
+    {
+      "source_id": "ukbms_site_locations_2024",
+      "access": "open_download",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 6082
+    },
+    {
+      "source_id": "ukbms_site_indices_2024",
+      "access": "open_download",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 50000
+    },
+    {
+      "source_id": "bto_bird_atlas_2007_11",
+      "access": "open_download",
+      "access_status": "open",
+      "download_status": "imported",
+      "permission_status": "pending",
+      "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 25438
+    },
+    {
+      "source_id": "bto_webs_public_annual_summary",
+      "access": "open_download_with_attribution",
+      "access_status": "open_download_via_report_online",
+      "download_status": "imported",
+      "permission_status": "not_required",
+      "commercial_use_allowed": true,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 49998
+    },
+    {
+      "source_id": "bto_webs_detailed_site_data",
+      "access": "data_request_required",
+      "access_status": "awaiting_provider_permission",
+      "download_status": "awaiting_permission_or_manual_import",
+      "permission_status": "pending",
+      "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 0
+    },
+    {
+      "source_id": "bto_raw_survey_data_request",
+      "access": "data_request_required",
+      "access_status": "awaiting_provider_permission",
+      "download_status": "awaiting_permission_or_manual_import",
+      "permission_status": "pending",
+      "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 0
+    },
+    {
+      "source_id": "ptes_dormouse_ndmp",
+      "access": "data_request_required",
+      "access_status": "awaiting_provider_permission",
+      "download_status": "awaiting_permission_or_manual_import",
+      "permission_status": "pending",
+      "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 0
+    },
+    {
+      "source_id": "ptes_dormouse_ndd",
+      "access": "data_request_required",
+      "access_status": "awaiting_provider_permission",
+      "download_status": "awaiting_permission_or_manual_import",
+      "permission_status": "pending",
+      "commercial_use_allowed": false,
+      "sensitive_location_policy": "provider_generalisation",
+      "normalized_rows": 0
+    }
+  ]
+}

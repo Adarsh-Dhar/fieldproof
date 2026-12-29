@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-28T08:04:59.531675+00:00",
+  "created_at": "2026-12-29T08:08:56.535639+00:00",
   "output": "normalized/reference_records.csv",
-  "rows": 349504,
+  "rows": 581022,
   "rows_by_source": {
     "national_woodland_bat_survey_2021_2024": {
       "rows": 1813,
@@ -82,8 +82,10 @@
       "rows_capped": false
     },
     "ukbms_butterfly_occurrence_records": {
-      "rows": 0,
-      "status": "no_local_data"
+      "rows": 50000,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 10209486,
+      "rows_capped": true
     },
     "ukbms_butterfly_site_locations_2021": {
       "rows": 5529,
@@ -95,21 +97,55 @@
       "rows": 3000,
       "status": "downloaded_source_rows"
     },
-    "bto_wetland_bird_survey": {
-      "rows": 0,
-      "status": "manual_or_controlled_access"
-    },
     "arg_uk_record_pool": {
-      "rows": 0,
-      "status": "manual_or_controlled_access"
-    },
-    "ptes_dormouse_monitoring": {
-      "rows": 0,
-      "status": "manual_or_controlled_access"
+      "rows": 50000,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 75532,
+      "rows_capped": true
     },
     "ptes_water_vole_monitoring": {
       "rows": 0,
-      "status": "manual_or_controlled_access"
+      "status": "awaiting_site_export_or_provider_permission"
+    },
+    "ukbms_site_locations_2024": {
+      "rows": 6082,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 6082,
+      "rows_capped": false
+    },
+    "ukbms_site_indices_2024": {
+      "rows": 50000,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 821300,
+      "rows_capped": true
+    },
+    "bto_bird_atlas_2007_11": {
+      "rows": 25438,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 2765101,
+      "rows_capped": true
+    },
+    "bto_webs_public_annual_summary": {
+      "rows": 49998,
+      "status": "downloaded_source_rows",
+      "source_rows_seen": 4145136,
+      "rows_capped": true
+    },
+    "bto_webs_detailed_site_data": {
+      "rows": 0,
+      "status": "awaiting_provider_permission"
+    },
+    "bto_raw_survey_data_request": {
+      "rows": 0,
+      "status": "awaiting_provider_permission"
+    },
+    "ptes_dormouse_ndmp": {
+      "rows": 0,
+      "status": "awaiting_provider_permission"
+    },
+    "ptes_dormouse_ndd": {
+      "rows": 0,
+      "status": "awaiting_provider_permission"
     }
   },
   "enrichment": "source-specific field enrichment applied (taxon-key joins, source CRS columns, sample joins, 1km grid centroids)",

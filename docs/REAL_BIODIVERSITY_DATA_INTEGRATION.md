@@ -88,7 +88,10 @@ docker compose run --rm --build backend \
   fields and never alters `raw_properties_json`.
 - `ukbms_butterfly_occurrence_records` could not be downloaded
   (registry.nbnatlas.org returns HTTP 403); UKBMS site locations are
-  imported instead. BTO/ARG/PTES remain controlled-access.
+  imported instead. BTO WeBS public annual summaries (OGL peak counts,
+  indices and trends) are fetched by `download_webs_annual_peaks.py`;
+  detailed WeBS, BTO raw schemes, ARG UK full-resolution and PTES
+  programmes remain account/request-gated.
 - Generated artifacts (`raw/`, large `normalized/` outputs, the SQLite DB,
   `reports/`) are git-ignored and docker-ignored. A fresh Docker volume
   therefore starts with only the packaged preview until
