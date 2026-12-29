@@ -40,6 +40,11 @@ LOGIN_RATE_LIMIT_PER_MIN = int(os.getenv("FIELDPROOF_LOGIN_RATE_LIMIT", "10"))
 # by an administrator/CLI; public signup must not be silently available.
 ALLOW_SELF_REGISTRATION = os.getenv(
     "FIELDPROOF_ALLOW_SELF_REGISTRATION", "0").strip().lower() in ("1", "true", "yes")
+# Intended reuse context for biodiversity reference exports. A
+# commercially operated deployment must assume commercial use; callers
+# can never downgrade this via a query parameter.
+ASSUME_COMMERCIAL_USE = os.getenv(
+    "FIELDPROOF_ASSUME_COMMERCIAL_USE", "1").strip().lower() in ("1", "true", "yes")
 # Separation of duties: when "1", a user may approve an audit they
 # themselves started — every such approval is flagged as a recorded
 # exception in the approval record. Default "0" blocks self-approval.
@@ -169,6 +174,10 @@ def validate_production_config() -> list:
         cors_origins()
     except RuntimeError as e:
         problems.append(str(e))
+    if ALLOW_SELF_REGISTRATION:
+        problems.append("FIELDPROOF_ALLOW_SELF_REGISTRATION must be disabled "
+                        "in production; public signup is not a permitted "
+                        "production registration path")
     return problems
 
 

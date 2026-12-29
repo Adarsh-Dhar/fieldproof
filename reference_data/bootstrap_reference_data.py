@@ -86,6 +86,10 @@ def main():
                    default=float(os.getenv("FIELDPROOF_NBN_TIMEOUT_SECONDS", "45")))
     p.add_argument("--accept-nbn-terms", action="store_true",
                    help="Confirm NBN Atlas terms were read before fetching the optional bounded occurrence adapter")
+    p.add_argument("--accept-partial", action="store_true",
+                   help="Accept a partial import when REQUIRED source "
+                        "downloads failed; the report keeps 'partial' "
+                        "status (never 'completed')")
     p.add_argument("--step-timeout", type=int, default=int(os.getenv(
         "FIELDPROOF_REFERENCE_BOOTSTRAP_TIMEOUT", "7200")),
         help="Per-step timeout in seconds (default: 7200)")
@@ -138,26 +142,88 @@ def main():
     if summary_path.is_file():
         import_summary = _read_json_file(summary_path) or import_summary
 
+    # ---- provisioning status -------------------------------------------------
+    # completed: every step succeeded and the import is non-empty.
+    # partial:   only OPTIONAL downloads failed (or --accept-partial was
+    #            given for required failures) but import+validation passed.
+    # failed:    a required download, normalise/import or validation step
+    #            failed, or the import was empty.
+    manifest_sources = {}
+    for candidate in (data_dir / "sources.json", HERE / "sources.json"):
+        try:
+            manifest = json.loads(candidate.read_text(encoding="utf-8"))
+            manifest_sources = {s.get("id"): s
+                                for s in manifest.get("sources", [])}
+            break
+        except (OSError, ValueError):
+            continue
+
     download_step = next((s for s in steps if s["name"] == "download_sources.py"), None)
-    download_ok = download_step is None or download_step["returncode"] in (0, 1)
-    empty_import = (import_summary or {}).get("records_imported") == 0 and not args.allow_empty
-    critical_ok = (all(s["returncode"] == 0 for s in steps
-                       if s["name"] != "download_sources.py") and download_ok
-                   and not empty_import)
     download_report = (_read_json_file(data_dir / "reports" / "download_report.json") or {}
                        if download_step else {})
+    dl_results = download_report.get("results", [])
+
+    def _is_optional(source_id):
+        src = manifest_sources.get(source_id) or {}
+        return bool(src.get("optional"))
+
+    failed_downloads = [r for r in dl_results if r.get("status") == "failed"]
+    required_failures = [r["source_id"] for r in failed_downloads
+                         if not _is_optional(r.get("source_id"))]
+    optional_failures = [r["source_id"] for r in failed_downloads
+                         if _is_optional(r.get("source_id"))]
+    # Sources the download step never attempted are 'missing' — relevant
+    # only when a download actually ran (--skip-download / --reuse-
+    # normalized intentionally reuse existing raw data).
+    attempted = {r.get("source_id") for r in dl_results}
+    missing_sources = (sorted(
+        sid for sid in manifest_sources
+        if manifest_sources[sid].get("access")
+        in ("open_download", "open_download_with_attribution")
+        and sid not in attempted) if download_step else [])
+
+    pipeline_ok = all(s["returncode"] == 0 for s in steps
+                      if s["name"] != "download_sources.py")
+    download_step_ok = (download_step is None
+                        or download_step["returncode"] in (0, 1))
+    import_summary = import_summary or {}
+    empty_import = (import_summary.get("records_imported") == 0
+                    and not args.allow_empty)
+
+    nbn_step = next((s for s in steps
+                     if s["name"] == "download_nbn_occurrences.py"), None)
+    nbn_failed = nbn_step is not None and nbn_step["returncode"] != 0
+
+    if not pipeline_ok or not download_step_ok or empty_import:
+        status = "failed"
+    elif required_failures and not args.accept_partial:
+        status = "failed"
+    elif required_failures or optional_failures or nbn_failed \
+            or missing_sources:
+        status = "partial"
+    else:
+        status = "completed"
+
     report = {
         "at": datetime.now(timezone.utc).isoformat(),
         "data_dir": str(data_dir),
         "db": str(db_path),
         "bootstrap": True,
-        "status": "completed" if critical_ok else "failed",
+        "status": status,
+        "accepted_partial": bool(args.accept_partial
+                                 and status == "partial"),
         "empty_import_rejected": empty_import,
-        "download_failures": [r for r in download_report.get("results", [])
-                              if r.get("status") == "failed"],
+        "failed_required_sources": required_failures,
+        "failed_optional_sources": optional_failures,
+        "missing_sources": missing_sources,
+        "download_failures": failed_downloads,
         "steps": [{k: s[k] for k in ("name", "returncode", "command",
                                      "stdout_tail", "stderr_tail")} for s in steps],
         "import_summary": import_summary,
+        "expected_vs_imported": {
+            "sources_attempted": len(attempted),
+            "records_imported": import_summary.get("records_imported"),
+        },
     }
     reports_dir = data_dir / "reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
@@ -165,8 +231,13 @@ def main():
     print(json.dumps({"status": report["status"], "data_dir": str(data_dir),
                       "db": str(db_path), "report": str(reports_dir / "last_import.json"),
                       "import_summary": import_summary,
+                      "failed_required_sources": required_failures,
+                      "failed_optional_sources": optional_failures,
                       "step_returncodes": {s["name"]: s["returncode"] for s in steps}}, indent=2))
-    return 0 if critical_ok else 1
+    # 'partial' is a successful-but-incomplete provision: exit 0 so
+    # automation can distinguish it from 'failed' (exit 1) while the
+    # report preserves the partial status.
+    return 0 if status in ("completed", "partial") else 1
 
 
 def _read_json_file(path: Path):

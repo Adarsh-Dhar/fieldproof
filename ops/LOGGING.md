@@ -42,6 +42,25 @@ Deployment: FastAPI backend on Render, React SPA on Vercel.
 - API errors surface in the browser as `ApiError`s; there is no client
   error reporting wired in — add one (e.g. Sentry) if needed.
 
+## Error monitoring (required for production)
+
+Ship backend exceptions and operational failures to an error tracker
+(Sentry or equivalent). Wire it at the ASGI/exception boundary so it
+captures:
+
+- unhandled backend exceptions and failed audit runs
+- provider quota exhaustion / agent circuit-breaker trips
+- database errors (store quick_check failures, locked DBs)
+- failed report exports and failed evidence-integrity checks
+- failed backups and failed restores
+- authentication/session failures and denied sensitive-data access
+  (`coordinate_source_denied`, `biodiversity_precise_access` anomalies)
+
+**Never send to the tracker:** API secrets, passwords, session tokens,
+full confidential source documents, or precise ecological coordinates
+beyond what the audit record already stores server-side. Configure
+`before_send` scrubbing for `Authorization` headers and request bodies.
+
 ## Retention policy
 
 - Render dashboard logs: retained briefly by Render — rely on the log

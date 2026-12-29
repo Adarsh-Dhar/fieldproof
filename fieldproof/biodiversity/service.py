@@ -11,7 +11,7 @@ import json
 from datetime import datetime, timezone
 
 from .. import config, store
-from . import db, licensing, nbn_client, repository
+from . import db, licensing, nbn_client, privacy, repository
 
 SNAPSHOT_KIND = "external_reference_context"
 DEFAULT_SNAPSHOT_RADIUS_KM = 5.0
@@ -218,10 +218,18 @@ def query_for_agent(run: str, scientific_name: str = "",
         q.update({"lat": centre[0], "lon": centre[1],
                   "radius_km": DEFAULT_SNAPSHOT_RADIUS_KM})
     result = query(q)
+    # The agent receives the minimum context needed for ecological
+    # reasoning: precise third-party coordinates are stripped unless the
+    # records are already coarse — provider terms and user permissions
+    # do not establish a licence to process exact locations.
+    records = [privacy.sanitize_record(r, allow_precise=False)
+               for r in result.get("records") or []]
     return {
         "external_reference_context": True,
         "not_project_survey_evidence": True,
         "disclaimer": "Third-party reference records only; never proof of "
                       "presence or absence on site.",
-        **{k: result.get(k) for k in ("records", "count", "total")},
+        "records": records,
+        "count": len(records),
+        "total": result.get("total"),
     }

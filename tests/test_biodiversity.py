@@ -54,7 +54,7 @@ def ref_db(tmp_path, monkeypatch):
             "source_manifest_json,registered_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (sid, title, "TestProvider", '["bat"]', "occurrence", "2020-2025",
              "csv", "public", lic, "", "TestProvider", "", "", "[]",
-             json.dumps({"id": sid}), now))
+             json.dumps({"id": sid, "license": lic}), now))
     rows = [
         # record_id, source_id, sci, common, lat, lon, date, licence, preview
         ("nbn_atlas:1", "nbn_atlas", "Pipistrellus pipistrellus", "Common pipistrelle",
@@ -75,6 +75,12 @@ def ref_db(tmp_path, monkeypatch):
             (rid, sid, sci, common, lat, lon, date, lic, prev))
     conn.commit()
     conn.close()
+    # A matching sources.json manifest: export licensing checks resolve
+    # record source_ids against it, and unknown sources are blocked.
+    (data_dir / "sources.json").write_text(json.dumps({"sources": [
+        {"id": "nbn_atlas", "license": "CC BY 4.0"},
+        {"id": "ne_baps", "license": "OGL v3.0"},
+    ]}))
     monkeypatch.setattr(config, "REFERENCE_DATA_DIR", data_dir)
     monkeypatch.setattr(config, "REFERENCE_DB", db_path)
     return db_path

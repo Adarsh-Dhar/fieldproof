@@ -262,12 +262,31 @@ file). What is left:
 
 ## 4. Accounts
 
-| Email | Role | Password |
-|---|---|---|
-| `admin@fieldproof.test` | administrator | `Fp-Admin-Local-2026!xK9` |
-| `manager@fieldproof.test` | project_manager | `Fp-Manager-Local-2026!mQ2` |
-| `ecologist@fieldproof.test` | ecologist_reviewer (verified) | `Fp-Reviewer-Local-2026!rT7` |
-| `auditor@fieldproof.test` | read_only_auditor | `Fp-Auditor-Local-2026!aZ4` |
+| Email | Role |
+|---|---|
+| `admin@fieldproof.test` | administrator |
+| `manager@fieldproof.test` | project_manager |
+| `ecologist@fieldproof.test` | ecologist_reviewer (verified) |
+| `auditor@fieldproof.test` | read_only_auditor |
+
+**Passwords are never stored in this repository.** The demonstration
+accounts above were created with credentials that were previously
+committed to documentation; treat those credentials as exposed and
+rotate them before any further use:
+
+```bash
+python scripts/manage_user.py set-password admin@fieldproof.test
+python scripts/manage_user.py set-password manager@fieldproof.test
+python scripts/manage_user.py set-password ecologist@fieldproof.test
+python scripts/manage_user.py set-password auditor@fieldproof.test
+```
+
+`set-password` prompts interactively (input is hidden) and revokes all
+existing sessions for the account. Do not pass passwords on the command
+line — they leak into process listings and shell history. For future
+demonstrations, create accounts in a disposable database with unique
+credentials stored outside the repository, and delete or disable them
+afterwards.
 
 Self-registration is **enabled** — anyone can create an account from the
 sign-in page; new accounts start as `read_only_auditor` + unverified and an

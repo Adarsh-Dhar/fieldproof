@@ -60,7 +60,11 @@ from starlette.responses import JSONResponse
 
 from . import cli, config, geo_privacy, observability, reliability, store
 from .biodiversity import service as biodiversity
+from .biodiversity import privacy as biodiversity_privacy
 from .biodiversity import schemas as biodiversity_schemas
+from .tenancy import access as tenancy_access
+from .tenancy import membership as tenancy_membership
+from .tenancy import workspaces as tenancy_workspaces
 from .auth import authentication as authn
 from .auth import credentials as auth_credentials
 from .auth import sessions as auth_sessions
@@ -98,7 +102,17 @@ app = FastAPI(title="FieldProof", version="2.2", lifespan=_lifespan,
 
 
 class RateLimitMiddleware:
-    """Per-IP sliding-window rate limit (pure ASGI, no extra dependencies)."""
+    """Per-client sliding-window rate limit (pure ASGI, no extra deps).
+
+    ``scope["client"]`` is populated by the server: run uvicorn with
+    ``--proxy-headers --forwarded-allow-ips=<trusted proxies>`` so the
+    real originating IP is used when requests arrive via a reverse
+    proxy. Client-supplied forwarding headers are never trusted directly
+    here — that decision belongs to the ASGI server's trusted-proxy
+    configuration.
+    """
+
+    _SWEEP_EVERY = 512
 
     def __init__(self, app, general=None, upload=None, login=None, window=60.0):
         self.app = app
@@ -108,6 +122,15 @@ class RateLimitMiddleware:
         self.window = window
         self._hits: dict[str, deque] = {}
         self._lock = threading.Lock()
+        self._ops = 0
+
+    def _sweep(self, now: float) -> None:
+        """Drop buckets whose newest hit has aged out (caller holds lock)."""
+        cutoff = now - self.window
+        stale = [k for k, v in self._hits.items()
+                 if not v or v[-1] < cutoff]
+        for k in stale:
+            self._hits.pop(k, None)
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -123,6 +146,9 @@ class RateLimitMiddleware:
         bucket = f"{client}:auth-login" if is_login else client
         now = time.monotonic()
         with self._lock:
+            self._ops += 1
+            if self._ops % self._SWEEP_EVERY == 0:
+                self._sweep(now)
             hits = self._hits.setdefault(bucket, deque())
             while hits and now - hits[0] > self.window:
                 hits.popleft()
@@ -163,9 +189,12 @@ def _auth(request: Request,
         public_paths = AUTH_PUBLIC_PATHS | {"/auth/register"}
     if request.url.path in public_paths:
         return
-    request.state.identity = authn.resolve_identity(
+    identity = authn.resolve_identity(
         request, x_api_key=x_api_key, authorization=authorization,
         api_key=API_KEY)
+    request.state.identity = identity
+    tenancy_access.enforce_request(
+        identity, request.url.path, request.query_params)
 
 
 # Apply auth to every route. This MUST be registered before any @app
@@ -309,9 +338,48 @@ def user_register(body: UserRegisterIn):
             "expires_at": sess["expires_at"], "user": sess["user"]}
 
 
+# Account-level login throttling: the per-IP middleware bucket can be
+# evaded by rotating source addresses, so /auth/login ALSO enforces an
+# independent per-account budget. Keys are HMACs of the normalised email —
+# raw addresses are never stored in the limiter.
+_LOGIN_WINDOW = 60.0
+_login_hits: dict[str, deque] = {}
+_login_lock = threading.Lock()
+
+
+def _login_account_key(email: str) -> str:
+    secret = (config.TOKEN_SECRET or config.API_KEY
+              or "fieldproof-dev").encode()
+    return hmac.new(secret, (email or "").strip().lower().encode(),
+                    hashlib.sha256).hexdigest()[:32]
+
+
+def _login_account_limited(email: str) -> bool:
+    """Record a login attempt for `email`; True when over budget."""
+    now = time.monotonic()
+    key = "acct:" + _login_account_key(email)
+    with _login_lock:
+        if len(_login_hits) > 10000:  # bounded: sweep stale buckets
+            cutoff = now - _LOGIN_WINDOW
+            for k in [k for k, v in _login_hits.items()
+                      if not v or v[-1] < cutoff]:
+                _login_hits.pop(k, None)
+        hits = _login_hits.setdefault(key, deque())
+        while hits and now - hits[0] > _LOGIN_WINDOW:
+            hits.popleft()
+        if len(hits) >= config.LOGIN_RATE_LIMIT_PER_MIN:
+            return True
+        hits.append(now)
+        return False
+
+
 @app.post("/auth/login")
 def user_login(body: UserLoginIn):
     """Individual login: email + password → revocable session token."""
+    if _login_account_limited(body.email):
+        raise HTTPException(
+            429, "too many sign-in attempts for this account; "
+                 "try again later")
     user = auth_users.authenticate(body.email, body.password)
     if not user:
         raise HTTPException(401, "invalid email or password")
@@ -459,6 +527,120 @@ def decide_credential(request: Request, credential_id: str,
         raise HTTPException(422, str(e))
 
 
+# ------------------------------------------------------ tenancy (workspaces) --
+# Workspace isolation is opt-in: a workspace with no active members is a
+# shared/open workspace. Recording the first membership restricts it to
+# members (the administrator role remains a trusted operator).
+
+class WorkspaceIn(BaseModel):
+    name: str
+    workspace_id: str = ""
+
+
+class MembershipIn(BaseModel):
+    workspace_id: str
+    user_id: str
+    role: str = "member"
+    status: str = "active"
+
+
+@app.get("/tenancy/workspaces")
+def tenancy_list_workspaces(request: Request):
+    _admin_identity(request)
+    counts = tenancy_membership.workspace_member_counts()
+    projects = tenancy_workspaces.project_workspace_map()
+    ws_projects: dict[str, int] = {}
+    for pid in projects.values():
+        ws_projects[pid] = ws_projects.get(pid, 0) + 1
+    # Unmapped projects belong to the default workspace.
+    unmapped = 0
+    if config.PROJECTS.is_dir():
+        mapped = set(projects)
+        unmapped = sum(1 for p in config.PROJECTS.iterdir()
+                       if p.is_dir() and p.name not in mapped)
+    ws_projects[tenancy_workspaces.DEFAULT_WS] = \
+        ws_projects.get(tenancy_workspaces.DEFAULT_WS, 0) + unmapped
+    return {"workspaces": [
+        {**w, "active_members": counts.get(w["workspace_id"], 0),
+         "restricted": counts.get(w["workspace_id"], 0) > 0,
+         "project_count": ws_projects.get(w["workspace_id"], 0)}
+        for w in tenancy_workspaces.list_workspaces()]}
+
+
+@app.post("/tenancy/workspaces", status_code=201)
+def tenancy_create_workspace(request: Request, body: WorkspaceIn):
+    _admin_identity(request)
+    try:
+        return tenancy_workspaces.create_workspace(
+            body.name, body.workspace_id or None)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.get("/tenancy/memberships")
+def tenancy_list_memberships(request: Request, workspace_id: str = ""):
+    _admin_identity(request)
+    members = [m for m in store.all_("_tenancy", "workspace_membership").values()
+               if not m.get("deleted")
+               and (not workspace_id or m.get("workspace_id") == workspace_id)]
+    return {"memberships": sorted(
+        members, key=lambda m: (m.get("workspace_id", ""),
+                                m.get("user_id", "")))}
+
+
+@app.put("/tenancy/memberships")
+def tenancy_set_membership(request: Request, body: MembershipIn):
+    _admin_identity(request)
+    try:
+        return tenancy_membership.set_membership(
+            body.workspace_id, body.user_id, body.role, body.status)
+    except KeyError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.delete("/tenancy/memberships/{workspace_id}/{user_id}")
+def tenancy_remove_membership(request: Request, workspace_id: str,
+                              user_id: str):
+    _admin_identity(request)
+    if not tenancy_membership.remove_membership(workspace_id, user_id):
+        raise HTTPException(404, "membership not found")
+    return {"removed": True}
+
+
+class ProjectWorkspaceIn(BaseModel):
+    workspace_id: str
+
+
+@app.put("/tenancy/projects/{project}/workspace")
+def tenancy_assign_project(request: Request, project: str,
+                           body: ProjectWorkspaceIn):
+    """Move a project into a workspace (admin). Projects without an
+    explicit assignment belong to the shared default workspace."""
+    _admin_identity(request)
+    _project_dir_or_404(project)
+    try:
+        tenancy_workspaces.assign_project(project, body.workspace_id)
+    except KeyError as e:
+        raise HTTPException(404, str(e))
+    return {"project": project, "workspace_id": body.workspace_id}
+
+
+@app.get("/tenancy/me")
+def tenancy_me(request: Request):
+    """The caller's workspace memberships (any authenticated user)."""
+    ident = _identity(request)
+    if not ident.get("is_user"):
+        return {"workspaces": [], "unrestricted": True}
+    memberships = [m for m in tenancy_membership.memberships_for(
+        ident.get("user_id", "")) if m.get("status") == "active"]
+    return {"workspaces": [
+        {"workspace_id": m["workspace_id"], "role": m.get("role", "member")}
+        for m in memberships],
+        "unrestricted": tenancy_access._unrestricted(ident)}
+
+
 @app.get("/healthz")
 def healthz():
     return {"ok": True, "backend": config.build_info()}
@@ -527,6 +709,30 @@ def _identity(request: Request | None) -> dict:
     return dict(authn.ANONYMOUS_IDENTITY)
 
 
+def _caller_workspace_id(ident: dict, requested: str = "") -> str:
+    """Workspace a new project should belong to: an explicit request
+    (membership-checked), else the caller's first active membership, else
+    the shared default workspace."""
+    ws_id = (requested or "").strip()
+    if ws_id:
+        if tenancy_workspaces.get_workspace(ws_id) is None:
+            raise HTTPException(404, f"unknown workspace {ws_id!r}")
+    else:
+        member_ws = [m["workspace_id"] for m in
+                     tenancy_membership.memberships_for(
+                         ident.get("user_id", ""))
+                     if m.get("status") == "active"]
+        ws_id = (member_ws[0] if member_ws
+                 else tenancy_workspaces.ensure_default())
+    if not tenancy_access._unrestricted(ident) and \
+            tenancy_access.workspace_restricted(ws_id) and \
+            not tenancy_membership.is_active_member(
+                ident.get("user_id", ""), ws_id):
+        raise HTTPException(
+            403, "you are not a member of the target workspace")
+    return ws_id
+
+
 def _require(request: Request | None, permission: str) -> dict:
     """Enforce an RBAC permission on the caller; return their identity."""
     ident = _identity(request)
@@ -587,6 +793,9 @@ class ProjectIn(BaseModel):
     as_of: str = ""
     required_seasons: list[str] = Field(default_factory=list)
     data_classification: str = "unspecified"
+    # Optional target workspace; blank means the caller's workspace
+    # (first active membership) or the shared default workspace.
+    workspace_id: str = ""
 
     @field_validator("lat")
     @classmethod
@@ -694,6 +903,18 @@ def _resolve(run_id: str) -> str:
     raise HTTPException(404, "run not found or not yet ingested")
 
 
+def _tenancy_run_project(run_id: str) -> str | None:
+    """Resolve any run reference (API id or internal id) to its project
+    folder name for workspace access checks."""
+    try:
+        return _project_folder(_resolve(run_id))
+    except HTTPException:
+        return None
+
+
+tenancy_access.set_run_project_resolver(_tenancy_run_project)
+
+
 def _snapshot(run: str) -> dict:
     return {
         "run_id": run,
@@ -734,7 +955,9 @@ def create_project(p: ProjectIn, request: Request = None):
             "required_seasons": p.required_seasons,
             "data_classification": p.data_classification}
     (d / "project.json").write_text(json.dumps(meta, indent=2))
-    return {"project": name, "dir": str(d)}
+    ws_id = _caller_workspace_id(_identity(request), p.workspace_id)
+    tenancy_workspaces.assign_project(name, ws_id)
+    return {"project": name, "dir": str(d), "workspace_id": ws_id}
 
 
 def _project_dir_or_404(project: str) -> Path:
@@ -917,7 +1140,12 @@ def list_projects(request: Request = None):
     _require(request, "projects.read")
     if not config.PROJECTS.is_dir():
         return []
-    return sorted(p.name for p in config.PROJECTS.iterdir() if p.is_dir())
+    names = sorted(p.name for p in config.PROJECTS.iterdir()
+                   if p.is_dir())
+    visible = tenancy_access.visible_project_names(_identity(request))
+    if visible is not None:
+        names = [n for n in names if n in visible]
+    return names
 
 
 @app.get("/dashboard")
@@ -929,7 +1157,8 @@ def get_dashboard(request: Request = None):
     """
     _require(request, "audits.read")
     from .dashboard import build_dashboard
-    return build_dashboard()
+    return build_dashboard(
+        visible=tenancy_access.visible_project_names(_identity(request)))
 
 
 @app.get("/reports")
@@ -942,7 +1171,9 @@ def list_reports(request: Request = None, page: int = 1,
     """
     _require(request, "reports.read")
     from .dashboard import build_reports
-    return build_reports(page=page, page_size=page_size)
+    return build_reports(
+        page=page, page_size=page_size,
+        visible=tenancy_access.visible_project_names(_identity(request)))
 
 
 # ------------------------------------------------------- guided demo mode ----
@@ -988,9 +1219,13 @@ def create_demo_project(body: DemoProjectIn, request: Request = None):
     _require(request, "projects.manage")
     from demo import provision
     try:
-        return provision.provision_demo_project(body.scenario)
+        result = provision.provision_demo_project(body.scenario)
     except ValueError as e:
         raise HTTPException(422, str(e))
+    ws_id = _caller_workspace_id(_identity(request))
+    tenancy_workspaces.assign_project(result["project"], ws_id)
+    result["workspace_id"] = ws_id
+    return result
 
 
 @app.post("/demo/projects/{project}/correct")
@@ -2774,6 +3009,19 @@ def _bio_unavailable() -> HTTPException:
     return HTTPException(503, "biodiversity reference database unavailable")
 
 
+def _biodiversity_access_event(action: str, request: Request,
+                               **extra) -> None:
+    """Record a sensitive biodiversity-data access event. Precise
+    reference locations are third-party ecological data — access is
+    audited like evidence precise-location access."""
+    ident = _identity(request)
+    store.put("biodiversity", "access_event", uuid.uuid4().hex, {
+        "event": action, "at": _utcnow_iso(),
+        "actor_id": ident.get("user_id"),
+        "actor_role": ident.get("role"),
+        "is_user": bool(ident.get("is_user")), **extra})
+
+
 @app.get("/biodiversity/status")
 def biodiversity_status(request: Request = None):
     _require(request, "biodiversity.read")
@@ -2823,9 +3071,23 @@ def biodiversity_records(request: Request = None,
         include_preview=include_preview,
         limit=min(max(limit, 1), 500), offset=max(offset, 0))
     try:
-        return biodiversity.query(q.model_dump())
+        result = biodiversity.query(q.model_dump())
     except FileNotFoundError:
         raise _bio_unavailable()
+    precise = _precise_allowed(request)
+    if precise:
+        _biodiversity_access_event("biodiversity_precise_access", request,
+                                   record_count=len(result.get("records")
+                                                   or []))
+    else:
+        result["records"] = [
+            biodiversity_privacy.sanitize_record(r, allow_precise=False)
+            for r in result.get("records") or []]
+        filters = result.get("filters")
+        if isinstance(filters, dict):
+            for key in ("lat", "lon", "latitude", "longitude"):
+                filters.pop(key, None)
+    return result
 
 
 @app.get("/biodiversity/records/{record_id}")
@@ -2834,8 +3096,13 @@ def biodiversity_record(record_id: str, request: Request = None):
     rec = biodiversity.get(record_id)
     if rec is None:
         raise HTTPException(404, "reference record not found")
-    rec["raw_properties"] = biodiversity.raw_properties(record_id) or {}
-    return rec
+    precise = _precise_allowed(request)
+    if precise:
+        _biodiversity_access_event("biodiversity_precise_access", request,
+                                   record_id=record_id)
+        rec["raw_properties"] = biodiversity.raw_properties(record_id) or {}
+        return rec
+    return biodiversity_privacy.sanitize_record(rec, allow_precise=False)
 
 
 @app.post("/biodiversity/nbn/search")
@@ -2843,14 +3110,25 @@ def biodiversity_nbn_search(body: biodiversity_schemas.NbnSearchIn,
                             request: Request = None):
     """Live NBN Atlas lookup — external context only, never persisted."""
     _require(request, "biodiversity.query")
+    precise = _precise_allowed(request)
     try:
-        return biodiversity.nbn_search(body.model_dump())
+        result = biodiversity.nbn_search(body.model_dump())
     except PermissionError as exc:
         raise HTTPException(403, str(exc))
     except ValueError as exc:
         raise HTTPException(422, str(exc))
     except Exception as exc:
         raise HTTPException(502, f"NBN Atlas lookup failed: {exc}")
+    if precise:
+        _biodiversity_access_event("biodiversity_precise_access", request,
+                                   record_count=len(result.get("records")
+                                                   or []),
+                                   source_id="nbn_atlas_live")
+    else:
+        result["records"] = [
+            biodiversity_privacy.sanitize_record(r, allow_precise=False)
+            for r in result.get("records") or []]
+    return result
 
 
 @app.post("/biodiversity/links", status_code=201)
@@ -2860,8 +3138,12 @@ def biodiversity_link_create(body: biodiversity_schemas.LinkIn,
     actor = _identity(request)
     if body.project:
         _project_dir_or_404(body.project)
+        tenancy_access.require_project_access(actor, body.project)
     if body.run_id:
-        _resolve(body.run_id)  # 404 on unknown run
+        internal = _resolve(body.run_id)  # 404 on unknown run
+        run_project = _project_folder(internal)
+        if run_project:
+            tenancy_access.require_project_access(actor, run_project)
     try:
         return biodiversity.create_link(
             body.model_dump(),
@@ -2876,11 +3158,22 @@ def biodiversity_link_create(body: biodiversity_schemas.LinkIn,
 def biodiversity_link_list(project: str = "", run_id: str = "",
                           record_id: str = "", request: Request = None):
     _require(request, "biodiversity.read")
+    precise = _precise_allowed(request)
     try:
-        return {"links": biodiversity.links(project=project, run_id=run_id,
-                                            record_id=record_id)}
+        links = biodiversity.links(project=project, run_id=run_id,
+                                   record_id=record_id)
     except FileNotFoundError:
         raise _bio_unavailable()
+    links = tenancy_access.filter_links(_identity(request), links)
+    if not precise:
+        # query_context can retain geographic filter parameters — strip
+        # precise-location keys before displaying stored context.
+        for link in links:
+            ctx = link.get("query_context")
+            if isinstance(ctx, dict):
+                link["query_context"] = \
+                    biodiversity_privacy.sanitize_value(ctx)
+    return {"links": links}
 
 
 @app.get("/biodiversity/export.csv")
@@ -2894,8 +3187,9 @@ def biodiversity_export(request: Request = None,
                        limit: int = 500):
     """CSV export of reference records — always includes licence columns.
 
-    ``commercial_use=true`` asserts the export is for commercial reuse; it is
-    rejected when any matched dataset lacks confirmed commercial permission.
+    The reuse context is server-side: ``FIELDPROOF_ASSUME_COMMERCIAL_USE``
+    defaults to commercial, and the ``commercial_use`` query parameter can
+    only tighten checks — a caller can never disable licence gating.
     """
     _require(request, "biodiversity.export")
     if (lat is None) != (lon is None):
@@ -2906,18 +3200,33 @@ def biodiversity_export(request: Request = None,
         verification_status=verification_status,
         lat=lat, lon=lon, radius_km=radius_km,
         date_from=date_from, date_to=date_to, limit=limit)
+    # Server-side reuse context wins; the client flag may only add checks.
+    commercial = bool(config.ASSUME_COMMERCIAL_USE) or bool(commercial_use)
     try:
         cols, rows = biodiversity.export(q.model_dump(),
-                                         commercial_use=commercial_use)
+                                         commercial_use=commercial)
     except PermissionError as exc:
         raise HTTPException(403, str(exc))
     except FileNotFoundError:
         raise _bio_unavailable()
+    precise = _precise_allowed(request)
+    if precise:
+        _biodiversity_access_event("biodiversity_precise_access", request,
+                                   record_count=len(rows))
+    else:
+        # Strip precise-location columns for callers without permission.
+        drop = {i for i, c in enumerate(cols)
+                if c.lower() in biodiversity_privacy.PRECISE_FIELDS}
+        if drop:
+            cols = [c for i, c in enumerate(cols) if i not in drop]
+            rows = [[v for i, v in enumerate(r) if i not in drop]
+                    for r in rows]
     ident = _identity(request)
     store.put("biodiversity", "access_event", uuid.uuid4().hex, {
         "event": "reference_export", "at": _utcnow_iso(),
         "actor_id": ident.get("user_id"), "actor_role": ident.get("role"),
-        "rows": len(rows), "filters": q.model_dump()})
+        "rows": len(rows), "commercial_use": commercial,
+        "filters": q.model_dump()})
     import csv as _csv, io as _io
     buf = _io.StringIO()
     w = _csv.writer(buf)

@@ -11,6 +11,7 @@ Run:  .venv/bin/python acceptance_runner.py
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -26,10 +27,15 @@ BASE = "http://127.0.0.1:8080/api"
 OUT = ROOT / "acceptance-results"
 OUT.mkdir(exist_ok=True)
 
-MANAGER = ("manager@fieldproof.test", "Fp-Manager-Local-2026!mQ2")
-ADMIN = ("admin@fieldproof.test", "Fp-Admin-Local-2026!xK9")
-ECOLOGIST = ("ecologist@fieldproof.test", "Fp-Reviewer-Local-2026!rT7")
-AUDITOR = ("auditor@fieldproof.test", "Fp-Auditor-Local-2026!aZ4")
+# Credentials are never stored in the repository. Set the passwords for the
+# disposable demonstration accounts via environment variables before running:
+#   FP_MANAGER_PASSWORD, FP_ADMIN_PASSWORD, FP_ECOLOGIST_PASSWORD,
+#   FP_AUDITOR_PASSWORD
+MANAGER = ("manager@fieldproof.test", os.environ.get("FP_MANAGER_PASSWORD", ""))
+ADMIN = ("admin@fieldproof.test", os.environ.get("FP_ADMIN_PASSWORD", ""))
+ECOLOGIST = ("ecologist@fieldproof.test",
+             os.environ.get("FP_ECOLOGIST_PASSWORD", ""))
+AUDITOR = ("auditor@fieldproof.test", os.environ.get("FP_AUDITOR_PASSWORD", ""))
 
 SEVEN = ["boundary.geojson", "habitats.geojson", "observations.csv",
          "planned_route.geojson", "report.md", "survey_tracks.geojson",
@@ -61,6 +67,17 @@ def login(creds):
                      json={"email": creds[0], "password": creds[1]})
     assert code == 200 and body.get("token"), f"login failed: {code} {body}"
     return body["token"]
+
+
+def _require_credentials():
+    missing = [name for name, (_, pw) in {
+        "FP_MANAGER_PASSWORD": MANAGER, "FP_ADMIN_PASSWORD": ADMIN,
+        "FP_ECOLOGIST_PASSWORD": ECOLOGIST,
+        "FP_AUDITOR_PASSWORD": AUDITOR}.items() if not pw]
+    if missing:
+        raise SystemExit(
+            "acceptance_runner needs demo-account passwords via env vars: "
+            + ", ".join(missing))
 
 
 def create_project(token, name):
@@ -169,6 +186,7 @@ def main():
     def want(*tags):
         return not only or bool(set(tags) & only)
 
+    _require_credentials()
     mgr = login(MANAGER)
     admin = login(ADMIN)
     ecol = login(ECOLOGIST)

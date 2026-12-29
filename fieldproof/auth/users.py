@@ -155,6 +155,10 @@ def set_password(user_id: str, password: str) -> None:
         raise ValueError("password must be at least 12 characters")
     user["password_hash"] = _hasher.hash(password)
     store.put(_AUTH_RUN, "user", user_id, user)
+    # A password reset must invalidate every existing session — otherwise
+    # a stolen or shared session outlives the credential change.
+    from . import sessions as _sessions
+    _sessions.revoke_user_sessions(user_id)
 
 
 def update_user(user_id: str, **fields) -> dict:

@@ -12,7 +12,11 @@ services:
     runtime: python
     plan: starter
     buildCommand: pip install -r requirements.txt && pip install -r reference_data/requirements-optional.txt
-    startCommand: uvicorn fieldproof.api:app --host 0.0.0.0 --port $PORT --workers 1
+    # --proxy-headers makes scope["client"] the real originating IP so the
+    # per-IP rate limiter is not shared across all proxied users.
+    # --forwarded-allow-ips="*" is safe here: Render's proxy is the only
+    # ingress to this service, so every forwarded header came from it.
+    startCommand: uvicorn fieldproof.api:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers --forwarded-allow-ips="*"
     healthCheckPath: /healthz
     disk:
       name: fieldproof-data

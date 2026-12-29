@@ -37,3 +37,31 @@ def test_login_uses_a_stricter_per_ip_bucket(monkeypatch):
         limiter.general = old_general
         with limiter._lock:
             limiter._hits.clear()
+
+
+def test_login_account_bucket_is_independent_of_ip(monkeypatch):
+    """Rotating source IPs must not reset the per-account login budget:
+    the account bucket lives in the endpoint, keyed by HMAC(email)."""
+    monkeypatch.setattr(api.config, "LOGIN_RATE_LIMIT_PER_MIN", 3)
+    with api._login_lock:
+        api._login_hits.clear()
+    client = TestClient(api.app)
+    body = {"email": "victim@example.test", "password": "wrong-password"}
+    codes = [client.post("/auth/login", json=body).status_code
+             for _ in range(4)]
+    # 3 attempts allowed (401), the 4th is throttled by the account bucket
+    assert codes[:3] == [401, 401, 401]
+    assert codes[3] == 429
+    # a different account is unaffected
+    other = client.post("/auth/login", json={
+        "email": "other@example.test", "password": "wrong-password"})
+    assert other.status_code == 401
+    with api._login_lock:
+        api._login_hits.clear()
+
+
+def test_login_account_key_is_not_raw_email():
+    key = api._login_account_key("Person@Example.com")
+    assert "person" not in key.lower() and "@" not in key
+    # normalisation: case/whitespace variants share one bucket
+    assert api._login_account_key("  PERSON@example.com ") == key

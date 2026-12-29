@@ -224,7 +224,7 @@ def _pending_reaudit(project: str, audited_run: dict | None,
     }
 
 
-def build_dashboard() -> dict:
+def build_dashboard(visible: set | None = None) -> dict:
     projects_out = []
     recent = []
     pending_reaudit_projects = []
@@ -247,7 +247,7 @@ def build_dashboard() -> dict:
                 "pending_reaudit_projects": []}
 
     for p in sorted(config.PROJECTS.iterdir()):
-        if not p.is_dir():
+        if not p.is_dir() or (visible is not None and p.name not in visible):
             continue
         pid = p.name
         try:
@@ -346,7 +346,8 @@ def build_dashboard() -> dict:
     }
 
 
-def build_reports(page: int = 1, page_size: int = 25) -> dict:
+def build_reports(page: int = 1, page_size: int = 25,
+                  visible: set | None = None) -> dict:
     """Paginated report archive: every audit run across all projects,
     newest first, with the fields the reports UI needs.
 
@@ -358,7 +359,7 @@ def build_reports(page: int = 1, page_size: int = 25) -> dict:
     items = []
     if config.PROJECTS.is_dir():
         for p in sorted(config.PROJECTS.iterdir()):
-            if not p.is_dir():
+            if not p.is_dir() or (visible is not None and p.name not in visible):
                 continue
             pid = p.name
             try:

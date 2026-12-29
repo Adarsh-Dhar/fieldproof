@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -19,6 +20,24 @@ from pathlib import Path
 from . import db
 
 PYTHON = sys.executable
+
+# Large imports write normalized CSV/JSONL plus a SQLite DB beside the raw
+# downloads — on a nearly-full disk they can take the volume down. Block
+# the import when free space drops below this headroom.
+MIN_FREE_BYTES = int(os.getenv(
+    "FIELDPROOF_REFERENCE_MIN_FREE_MB", "2048")) * 1024 * 1024
+
+
+def check_disk_headroom() -> None:
+    """Raise RuntimeError when the reference data volume lacks space for
+    an import. Never auto-delete raw sources or snapshots to make room."""
+    usage = shutil.disk_usage(db.data_dir())
+    if usage.free < MIN_FREE_BYTES:
+        raise RuntimeError(
+            f"insufficient disk space for reference import: "
+            f"{usage.free / 1024**3:.1f} GiB free, "
+            f"{MIN_FREE_BYTES / 1024**3:.1f} GiB required "
+            f"(FIELDPROOF_REFERENCE_MIN_FREE_MB)")
 
 
 def _script_path(name: str) -> Path:
@@ -58,6 +77,7 @@ def run_import(progress=None, normalize: bool = True) -> dict:
     """
     db.seed_if_needed()
     data_dir = db.data_dir()
+    check_disk_headroom()
 
     if normalize:
         if progress:

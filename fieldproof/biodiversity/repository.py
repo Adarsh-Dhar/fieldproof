@@ -127,8 +127,37 @@ def datasets() -> list[dict]:
             "requires_permission": bool(manifest.get("requires_permission")),
             "commercial_use_allowed": licensing.allows_commercial_use(manifest) if manifest else None,
             "sensitive_location_policy": manifest.get("sensitive_location_policy"),
+            "quality_status": _dataset_quality(manifest, row, n, prev or 0),
         })
     return out
+
+
+def _dataset_quality(manifest: dict, row, record_count: int,
+                     preview_count: int) -> str:
+    """Visible completeness/permission status for a reference dataset.
+
+    The reference pack is NOT a comprehensive UK species-record database:
+    several sources are sampled, provider-gated or preview-only, and
+    per-record licences still need review. This status must be shown to
+    users and carried into exports.
+    """
+    if record_count == 0:
+        return "not_available"
+    if preview_count and preview_count >= record_count:
+        return "preview_dataset"
+    access = (manifest.get("access") or "").strip()
+    if access == "api_search_per_record_license_review" or \
+            manifest.get("permission_status") == "pending" or \
+            (manifest.get("requires_permission")
+             and not manifest.get("commercial_use_allowed")):
+        return "per_record_license_review"
+    if access in ("data_request_required", "manual_authorized_import",
+                  "authenticated_download") or \
+            manifest.get("requires_permission"):
+        return "provider_gated"
+    if manifest.get("sampled"):
+        return "sampled_dataset"
+    return "complete_dataset"
 
 
 def _date_bounds(record: dict, date_from: str, date_to: str) -> bool:
@@ -314,21 +343,35 @@ def links(project: str = "", run_id: str = "", record_id: str = "") -> list[dict
 def export_rows(q: dict, commercial_use: bool = False) -> tuple[list[str], list[list]]:
     """CSV-ready rows for export; includes licence/attribution columns.
 
-    When ``commercial_use`` is set, every matched record's dataset must have
-    confirmed commercial reuse permission — downloading a file never grants
-    reuse rights by itself.
+    When ``commercial_use`` is set, EVERY record must individually pass
+    the commercial-reuse check — a registered source, a recognised
+    non-restricted record licence, and any required provider permission.
+    Unknown source IDs, missing/unknown record licences and
+    non-commercial records are all rejected; no dataset-wide flag can
+    override a record's restrictive licence.
     """
     result = query({**q, "limit": MAX_LIMIT})
     if commercial_use:
         by_id = {s.get("id"): s for s in db.manifest().get("sources", [])}
-        blocked = sorted({
-            r.get("source_id") for r in result["records"]
-            if r.get("source_id") in by_id
-            and not licensing.allows_commercial_use(by_id[r["source_id"]])})
+        grants_cache: dict = {}
+        blocked = []
+        for r in result["records"]:
+            source = by_id.get(r.get("source_id"))
+            source_id = r.get("source_id")
+            if source_id not in grants_cache:
+                grants_cache[source_id] = (
+                    licensing.verified_commercial_grants(source_id)
+                    if source_id else [])
+            if not licensing.allows_record_commercial_use(
+                    r, source, grants_cache.get(source_id)):
+                blocked.append(r.get("record_id"))
         if blocked:
+            shown = ", ".join(str(b) for b in blocked[:10])
+            more = f" (+{len(blocked) - 10} more)" if len(blocked) > 10 else ""
             raise PermissionError(
-                "Commercial export blocked: source(s) without confirmed "
-                "commercial reuse permission: " + ", ".join(blocked))
+                "Commercial export blocked: "
+                f"{len(blocked)} record(s) lack confirmed commercial reuse "
+                f"permission: {shown}{more}")
     cols = ["record_id", "source_id", "scientific_name", "common_name",
             "taxon_group", "record_kind", "quantity", "quantity_type",
             "event_date", "latitude", "longitude",
@@ -336,7 +379,22 @@ def export_rows(q: dict, commercial_use: bool = False) -> tuple[list[str], list[
             "occurrence_status", "basis_of_record", "verification_status",
             "licence", "licence_class", "attribution",
             "dataset_url", "record_url", "is_preview_record",
+            "dataset_quality_status",
             "not_project_survey_evidence"]
-    rows = [[("" if r.get(c) is None else r.get(c)) for c in cols]
-            for r in result["records"]]
+    # Dataset completeness/permission status travels with every export so
+    # sampled, preview and provider-gated sources are visibly identified.
+    try:
+        quality_by_source = {d["source_id"]: d.get("quality_status")
+                             for d in datasets()}
+    except Exception:
+        quality_by_source = {}
+    rows = []
+    for r in result["records"]:
+        row = []
+        for c in cols:
+            if c == "dataset_quality_status":
+                row.append(quality_by_source.get(r.get("source_id"), ""))
+            else:
+                row.append("" if r.get(c) is None else r.get(c))
+        rows.append(row)
     return cols, rows

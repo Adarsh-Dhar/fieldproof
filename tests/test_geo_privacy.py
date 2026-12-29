@@ -403,3 +403,79 @@ def test_docx_embedded_image_allowed_when_ocr_clean(tmp_path, clean_ocr):
     p = tmp_path / "withphoto3.docx"
     _minimal_docx(p, "word/media/image1.jpeg", _real_jpeg(with_gps=False))
     assert _has(p) is False
+
+
+# --------------------------------------- full-content scan coverage ----
+
+def test_text_coordinates_after_scan_window_are_restricted(tmp_path):
+    """Coordinates beyond the old 512 KB prefix window must still be
+    found — the whole file (up to the inspection budget) is scanned."""
+    filler = "habitat notes, no positions recorded.\n" * 20_000  # >512 KB
+    p = _write(tmp_path, "late.txt",
+               (filler + "surveyed at 52.1234, -1.5678\n").encode())
+    assert p.stat().st_size > 512 * 1024
+    assert _has(p) is True
+
+
+def test_quoted_single_column_csv_coordinates_are_restricted(tmp_path):
+    """A single quoted text column holding a coordinate pair must be
+    detected even with no numeric neighbour columns."""
+    p = _write(tmp_path, "sites.csv",
+               b"notes\n"
+               b"\"visited the pond\"\n"
+               b"\"52.123456, -1.123456\"\n"
+               b"\"left the site\"\n")
+    assert _has(p) is True
+
+
+def test_wkt_geometry_csv_is_restricted(tmp_path):
+    p = _write(tmp_path, "geometry.csv",
+               b"geometry\n"
+               b"\"POINT (-1.123456 52.123456)\"\n"
+               b"\"POINT (-1.223456 52.223456)\"\n")
+    assert _has(p) is True
+
+
+def test_csv_coordinates_after_500_rows_are_restricted(tmp_path):
+    """Coordinates appearing only after the old 500-row cutoff must be
+    detected — scanning is bounded by a much larger row budget."""
+    lines = ["a,b"] + [f"site-{i},note" for i in range(600)]
+    lines += [f"52.1234{i},-1.5678{i}" for i in range(5)]
+    p = _write(tmp_path, "late.csv", ("\n".join(lines) + "\n").encode())
+    assert _has(p) is True
+
+
+def test_unreadable_file_fails_closed(tmp_path):
+    """A file that cannot be stat'ed/read must never be declared safe."""
+    missing = tmp_path / "does_not_exist.txt"
+    assert _has(missing) is True
+    missing_csv = tmp_path / "does_not_exist.csv"
+    assert _has(missing_csv) is True
+
+
+def test_oversized_kmz_kml_member_fails_closed(tmp_path):
+    """A KML member larger than the inspection budget cannot be skipped —
+    the archive is restricted."""
+    p = tmp_path / "big.kmz"
+    with zipfile.ZipFile(p, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("doc.kml",
+                    "<kml>" + "x" * (geo_privacy.MAX_KMZ_MEMBER_BYTES + 1)
+                    + "</kml>")
+    assert _has(p) is True
+
+
+def test_kmz_too_many_entries_fails_closed(tmp_path):
+    p = tmp_path / "many.kmz"
+    with zipfile.ZipFile(p, "w") as zf:
+        for i in range(geo_privacy.MAX_KMZ_ENTRIES + 1):
+            zf.writestr(f"f{i}.kml", "<kml/>")
+    assert _has(p) is True
+
+
+def test_deeply_nested_json_coordinates_detected(tmp_path):
+    inner = '{"latitude": 52.1234, "longitude": -1.5678}'
+    doc = inner
+    for _ in range(20):
+        doc = '{"a": ' + doc + "}"
+    p = _write(tmp_path, "deep.json", doc.encode())
+    assert _has(p) is True

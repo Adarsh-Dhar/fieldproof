@@ -148,6 +148,8 @@ function DatasetsCard({ datasets }: { datasets: BioDataset[] }) {
               <tr key={d.source_id}>
                 <td>
                   {d.title || d.source_id}
+                  {d.quality_status && d.quality_status !== "complete_dataset" && (
+                    <> <Badge tone="warning">{d.quality_status.replace(/_/g, " ")}</Badge></>)}
                   {d.landing_url && (
                     <> <a href={d.landing_url} target="_blank" rel="noreferrer">↗</a></>)}
                 </td>
@@ -181,6 +183,11 @@ function DatasetsCard({ datasets }: { datasets: BioDataset[] }) {
                 <Badge tone="warning">non-commercial</Badge>}
               {d.requires_permission &&
                 <Badge tone="neutral">permission required</Badge>}</dd>
+            <dt>Data quality</dt>
+            <dd>{(d.quality_status || "complete_dataset").replace(/_/g, " ")}
+              <span className="hint"> — reference data is not a
+                comprehensive UK species-record database; sampled,
+                preview and provider-gated sources are labelled.</span></dd>
             <dt>Attribution</dt><dd>{d.attribution || "—"}</dd>
             <dt>Licence URL</dt>
             <dd>{d.licence_url

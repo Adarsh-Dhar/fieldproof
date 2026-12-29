@@ -13,7 +13,6 @@ routes) is deliberately left intact — it is needed for ecological review
 and is far less sensitive than exact observation points.
 """
 import csv
-import io
 import json
 import math
 import re
@@ -25,29 +24,51 @@ from .auth import permissions as perms
 # Object keys whose numeric values are precise coordinates.
 PRECISE_KEYS = {
     "lat", "latitude", "lon", "lng", "long", "longitude",
+    "decimallatitude", "decimallongitude",
     "easting", "northing", "utm_easting", "utm_northing",
     "osgb_easting", "osgb_northing", "x_coord", "y_coord",
 }
 # Text locations (pond and refuge grid references) cannot be rounded.
-MASKED_KEYS = {"grid_reference", "grid_ref", "osgb_grid_ref"}
+MASKED_KEYS = {"grid_reference", "grid_ref", "osgb_grid_ref",
+               "gridreference", "verbatimcoordinates",
+               "verbatimlatitude", "verbatimlongitude"}
+# Raw coordinate-bearing structures: rounding known keys cannot sanitise an
+# arbitrary geometry/coordinate array, so the whole value is removed for
+# callers without precise-location permission.
+STRUCTURE_KEYS = {"coordinates", "geometry", "geometry_json", "geom",
+                  "wkt", "wellknowntext", "shape", "the_geom"}
 
 # ~1.1 km grid — enough to show a general area, not a roost or transect point.
 REDACT_DECIMALS = 2
 
-_SCAN_BYTES = 512 * 1024
-_CSV_ROWS_SCANNED = 500
+# Inspection budgets. A file that exceeds a budget cannot be proven
+# coordinate-free, so it is restricted rather than partially scanned.
+MAX_TEXT_SCAN_BYTES = 64 * 1024 * 1024
+MAX_CSV_SCAN_ROWS = 500_000
+MAX_CSV_SCAN_BYTES = MAX_TEXT_SCAN_BYTES
+MAX_KMZ_ENTRIES = 512
+MAX_KMZ_MEMBER_BYTES = 64 * 1024 * 1024
+MAX_KMZ_TOTAL_BYTES = 128 * 1024 * 1024
+_MAX_ZIP_RATIO = 200
 _IMAGE_SCAN_BYTES = 2 * 1024 * 1024
 
 _COORD_HEADER = re.compile(
     r"(?i)(^|[^a-z0-9])(lat|latitude|lon|lng|long|longitude|easting|"
     r"northing|utm_easting|utm_northing|osgb_easting|osgb_northing|"
-    r"grid_?ref)([^a-z0-9]|$)")
+    r"decimal_?lat|decimal_?lon|grid_?ref|verbatim_?coord)([^a-z0-9]|$)")
 # Decimal-degree pair, e.g. "52.1234, -1.5678" or "52.1234 -1.5678".
 _COORD_PAIR = re.compile(
     r"-?\d{1,3}\.\d{3,}\s*[,;]\s*-?\d{1,3}\.\d{3,}")
+_COORD_PAIR_SPACE = re.compile(
+    r"-?\d{1,3}\.\d{3,}\s{1,3}-?\d{1,3}\.\d{3,}")
+# Well-known-text geometry, e.g. POINT (-1.123456 52.123456).
+_WKT_PATTERN = re.compile(
+    r"(?i)\b(?:POINT|LINESTRING|POLYGON|MULTIPOINT|"
+    r"MULTILINESTRING|MULTIPOLYGON|GEOMETRYCOLLECTION)"
+    r"\s*(?:Z|M|ZM)?\s*\(")
 _COORD_WORD = re.compile(
     r"(?i)\b(lat|latitude|lon|lng|longitude|easting|northing|"
-    r"grid_?ref|osgb)\b")
+    r"grid_?ref|osgb|decimal_?lat|decimal_?lon)\b")
 
 
 def identity_allows_precise(identity: dict) -> bool:
@@ -78,15 +99,18 @@ def redact(obj, _depth: int = 0):
     arrays are handled by the map/trace builders, which call
     ``redact_position`` directly.
     """
-    if _depth > 12:
+    if _depth > 32:
         return obj
     if isinstance(obj, dict):
         out = {}
         for k, v in obj.items():
-            if k.lower() in PRECISE_KEYS and v is not None \
+            kl = k.lower() if isinstance(k, str) else ""
+            if kl in STRUCTURE_KEYS and v:
+                out[k] = "[redacted]"
+            elif kl in PRECISE_KEYS and v is not None \
                     and not isinstance(v, bool):
                 out[k] = _round(v)
-            elif k.lower() in MASKED_KEYS and v:
+            elif kl in MASKED_KEYS and v:
                 out[k] = "[redacted]"
             else:
                 out[k] = redact(v, _depth + 1)
@@ -112,51 +136,92 @@ def _is_num(x) -> bool:
     return isinstance(x, (int, float)) and not isinstance(x, bool)
 
 
-def _csv_has_coordinates(text: str) -> bool:
+def _cell_has_coordinates(cell: str) -> bool:
+    """Single CSV cell carrying coordinates: WKT geometry or a decimal
+    coordinate pair, regardless of which column it sits in."""
+    if not cell:
+        return False
+    if _WKT_PATTERN.search(cell):
+        return True
+    return bool(_COORD_PAIR.search(cell)
+                or _COORD_PAIR_SPACE.search(cell))
+
+
+def _csv_has_coordinates(path) -> bool:
+    """Stream-parse a CSV within row/byte budgets.
+
+    Every header and every cell is inspected for coordinate names, quoted
+    coordinate pairs and WKT geometry; a bounded adjacent-numeric-column
+    heuristic is kept as a fallback. Exceeding the scan budget, a parse
+    error, or an unreadable file all fail closed.
+    """
     try:
-        rows = list(csv.reader(io.StringIO(text)))
-    except csv.Error:
-        # Malformed or oversized CSV — cannot prove it is coordinate-free,
-        # so treat it as coordinate-bearing (fail closed).
+        if Path(path).stat().st_size > MAX_CSV_SCAN_BYTES:
+            return True
+        fh = open(path, newline="", encoding="utf-8", errors="replace")
+    except OSError:
         return True
-    if not rows:
-        return False
-    header = rows[0]
-    if any(_COORD_HEADER.search(str(h) or "") for h in header):
-        return True
-    # Fallback: look for adjacent columns that consistently hold plausible
-    # latitude/longitude pairs. Both values must carry a fractional part —
-    # integer columns (counts, temperatures, durations) are never
-    # coordinates.
-    body = [r for r in rows[1:_CSV_ROWS_SCANNED + 1] if r]
-    if len(body) < 3:
-        return False
-    width = max(len(r) for r in body)
-    for col in range(width - 1):
-        hits = 0
-        for r in body:
-            if col + 1 >= len(r):
-                continue
-            sa, sb = str(r[col]).strip(), str(r[col + 1]).strip()
-            if "." not in sa and "e" not in sa.lower():
-                continue
-            if "." not in sb and "e" not in sb.lower():
-                continue
-            try:
-                a, b = float(sa), float(sb)
-            except (TypeError, ValueError):
-                continue
-            if -90 <= a <= 90 and -180 <= b <= 180 \
-                    and (abs(a) > 1e-6 or abs(b) > 1e-6):
-                hits += 1
-        if hits >= max(3, int(0.6 * len(body))):
+    # Adjacent-column fallback stats: col -> [pair_hits, comparable_rows,
+    # strong_hits]. "Strong" pairs carry >=3 decimal places in both cells —
+    # precise enough to be observation coordinates rather than counts or
+    # rounded measurements.
+    pair_stats: dict[int, list[int]] = {}
+    strong_pair = re.compile(r"^-?\d{1,3}\.\d{3,}$")
+    rows_seen = 0
+    with fh:
+        try:
+            reader = csv.reader(fh)
+            header = next(reader, None)
+            if header is None:
+                return False
+            if any(_COORD_HEADER.search(str(h) or "") for h in header):
+                return True
+            for row in reader:
+                rows_seen += 1
+                if rows_seen > MAX_CSV_SCAN_ROWS:
+                    return True
+                if not row:
+                    continue
+                for cell in row:
+                    if _cell_has_coordinates(cell):
+                        return True
+                for col in range(len(row) - 1):
+                    sa = str(row[col]).strip()
+                    sb = str(row[col + 1]).strip()
+                    if "." not in sa and "e" not in sa.lower():
+                        continue
+                    if "." not in sb and "e" not in sb.lower():
+                        continue
+                    stats = pair_stats.setdefault(col, [0, 0, 0])
+                    stats[1] += 1
+                    try:
+                        a, b = float(sa), float(sb)
+                    except (TypeError, ValueError):
+                        continue
+                    if -90 <= a <= 90 and -180 <= b <= 180 \
+                            and (abs(a) > 1e-6 or abs(b) > 1e-6):
+                        stats[0] += 1
+                        if strong_pair.match(sa) and strong_pair.match(sb):
+                            stats[2] += 1
+        except csv.Error:
+            # Malformed or oversized CSV — cannot prove it is
+            # coordinate-free, so treat it as coordinate-bearing.
+            return True
+        except (OSError, UnicodeError):
+            return True
+    for hits, considered, strong in pair_stats.values():
+        if considered >= 3 and hits >= max(3, int(0.6 * considered)):
+            return True
+        if strong >= 3:
             return True
     return False
 
 
 def _json_has_coordinates(obj, _depth: int = 0) -> bool:
-    if _depth > 14:
-        return False
+    if _depth > 32:
+        # Nesting deeper than the inspection budget cannot be proven
+        # coordinate-free — fail closed.
+        return True
     if isinstance(obj, dict):
         for k, v in obj.items():
             kl = str(k).lower()
@@ -263,6 +328,8 @@ def _docx_has_coordinates(path) -> bool:
 def _geo_xml_has_coordinates(path) -> bool:
     """Scan GPX/KML XML for coordinate tags; fail closed on errors."""
     try:
+        if Path(path).stat().st_size > MAX_TEXT_SCAN_BYTES:
+            return True
         text = Path(path).read_bytes().decode("utf-8", "replace")
     except OSError:
         return True
@@ -270,15 +337,33 @@ def _geo_xml_has_coordinates(path) -> bool:
 
 
 def _kmz_has_coordinates(path) -> bool:
-    """Scan the KML/XML members inside a KMZ archive."""
+    """Scan the KML/XML members inside a KMZ archive.
+
+    Bounded by entry count, per-member size, total uncompressed size and a
+    compression-ratio guard. Any relevant member that cannot be inspected
+    within budget fails closed — an oversized KML is never skipped.
+    """
     try:
         with zipfile.ZipFile(path) as zf:
-            for info in zf.infolist():
-                if info.file_size > 64 * 1024 * 1024:
-                    continue
+            infos = zf.infolist()
+            if len(infos) > MAX_KMZ_ENTRIES:
+                return True
+            total = 0
+            for info in infos:
+                total += info.file_size
+                if total > MAX_KMZ_TOTAL_BYTES:
+                    return True
                 if not info.filename.lower().endswith((".kml", ".xml")):
                     continue
-                text = zf.read(info).decode("utf-8", "replace")
+                if info.file_size > MAX_KMZ_MEMBER_BYTES:
+                    return True
+                if info.compress_size and \
+                        info.file_size / info.compress_size > _MAX_ZIP_RATIO:
+                    return True
+                try:
+                    text = zf.read(info).decode("utf-8", "replace")
+                except Exception:
+                    return True
                 if _text_has_coordinates(text):
                     return True
     except Exception:
@@ -504,30 +589,37 @@ def file_may_contain_coordinates(path, suffix: str) -> bool:
     return result
 
 
+def _read_text_bounded(path) -> str | None:
+    """Read a whole file for text scanning, or None when it exceeds the
+    inspection budget (callers treat None as uninspectable)."""
+    try:
+        if Path(path).stat().st_size > MAX_TEXT_SCAN_BYTES:
+            return None
+        return Path(path).read_bytes().decode("utf-8", "replace")
+    except OSError:
+        return None
+
+
 def _scan_file(path, suffix: str) -> bool:
     suffix = (suffix or "").lower()
-    try:
-        with open(path, "rb") as fh:
-            raw = fh.read(_SCAN_BYTES)
-    except OSError:
-        return False
     if suffix == ".csv":
-        try:
-            return _csv_has_coordinates(raw.decode("utf-8", "replace"))
-        except Exception:
-            return True
+        return _csv_has_coordinates(path)
     if suffix in (".json", ".geojson"):
+        text = _read_text_bounded(path)
+        if text is None:
+            return True
         try:
-            # Scan incrementally: a truncated read may still parse enough,
-            # but a payload that cannot be parsed at all fails closed —
+            # A payload that cannot be parsed at all fails closed —
             # we cannot prove it is coordinate-free.
-            text = raw.decode("utf-8", "replace")
             return _json_has_coordinates(json.loads(text)) or \
                 _text_has_coordinates(text)
         except Exception:
             return True
     if suffix in (".txt", ".md"):
-        return _text_has_coordinates(raw.decode("utf-8", "replace"))
+        text = _read_text_bounded(path)
+        if text is None:
+            return True
+        return _text_has_coordinates(text)
     if suffix == ".pdf":
         return _pdf_has_coordinates(path)
     if suffix == ".docx":
@@ -542,7 +634,14 @@ def _scan_file(path, suffix: str) -> bool:
     # standard scan; binary content we cannot inspect fails closed.
     # NUL bytes mark binary content even when it happens to be valid
     # UTF-8 (e.g. fixed-width records), so check before decoding.
-    if b"\x00" in raw[:8192]:
+    try:
+        if Path(path).stat().st_size > MAX_TEXT_SCAN_BYTES:
+            return True
+        with open(path, "rb") as fh:
+            raw = fh.read(MAX_TEXT_SCAN_BYTES + 1)
+    except OSError:
+        return True
+    if len(raw) > MAX_TEXT_SCAN_BYTES or b"\x00" in raw[:8192]:
         return True
     try:
         text = raw.decode("utf-8")

@@ -59,4 +59,8 @@ VOLUME ["/data"]
 
 EXPOSE 8000
 # Exactly ONE worker: audit jobs run as in-process threads.
-CMD ["uvicorn", "fieldproof.api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+# --proxy-headers honours X-Forwarded-For so the per-IP rate limiter sees
+# real client addresses behind nginx/Render. The backend port is only
+# reachable from the compose network (and localhost), so trusting
+# forwarded headers here is acceptable; do not publish it directly.
+CMD ["uvicorn", "fieldproof.api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips", "*"]

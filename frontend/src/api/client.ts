@@ -1309,6 +1309,7 @@ export interface BioDataset {
   requires_permission?: boolean;
   commercial_use_allowed?: boolean;
   sensitive_location_policy?: string;
+  quality_status?: string;
 }
 
 export interface BioRecord {
@@ -1347,6 +1348,7 @@ export interface BioRecord {
   licence_class?: string;
   is_preview_record?: boolean;
   not_project_survey_evidence?: boolean;
+  location_redacted?: boolean;
   raw_properties?: Record<string, any>;
 }
 

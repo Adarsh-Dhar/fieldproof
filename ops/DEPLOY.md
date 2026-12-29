@@ -29,6 +29,12 @@ Option B: manual web service
 - Runtime: Python 3.12 · Build: `pip install -r requirements.txt && pip install -r reference_data/requirements-optional.txt` ·
   Start: `uvicorn fieldproof.api:app --host 0.0.0.0 --port $PORT --workers 1`
 - Health check path: `/healthz`
+- Start command must include proxy-header support so per-IP rate limits
+  see real client addresses, not the proxy's:
+  `uvicorn fieldproof.api:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers --forwarded-allow-ips="*"`
+  (safe when the platform proxy is the only ingress; tighten the allowlist
+  if the service is reachable directly). `render.yaml` and
+  `Dockerfile.backend` already carry these flags.
 - Add a **persistent disk** (paid plans only) mounted at `/data`, and set
   `FIELDPROOF_OUTPUT=/data/runs`, `FIELDPROOF_PROJECTS=/data/projects`.
   Without the disk, SQLite stores and uploaded evidence are wiped on
@@ -94,3 +100,51 @@ curl https://<service>.onrender.com/readyz    # readiness incl. degraded state
 - Uploads: Vercel serverless functions are not involved — uploads go
   straight to Render, so the 50 MB `FIELDPROOF_MAX_FILE_MB` limit applies
   end-to-end.
+
+## Backup & restore
+
+- `scripts/backup.py [dest]` — consistent snapshot via `store.backup_all`
+  (SQLite backup API + evidence/run trees). Set
+  `FIELDPROOF_BACKUP_PASSPHRASE` to emit an AES256-encrypted `.tar.gpg`,
+  and `FIELDPROOF_BACKUP_RETENTION` to prune old snapshots.
+- `scripts/verify_backup.py <dir>` — quick_check both databases and
+  re-verify every evidence-manifest SHA-256. A backup is only successful
+  once this passes.
+- `scripts/restore.py <dir> [target]` — restore into a SEPARATE
+  directory/environment (`--verify-only` runs verification without
+  writing). Never restore over live paths.
+- Suggested cadence: database every 6 h, evidence/projects daily,
+  before every migration and before major releases; monthly restore
+  drill into a separate environment checking project/user/run counts,
+  evidence hashes, approval history, session revocation and reports.
+- Backups on the same disk do not survive disk failure — copy snapshots
+  to external object storage on a schedule.
+
+## Workspaces (tenant isolation)
+
+FieldProof supports optional workspace isolation on top of RBAC:
+
+- A workspace with **no membership records is open/shared** — existing
+  single-consultancy deployments need no migration.
+- Once an administrator records a membership (`PUT /tenancy/memberships`),
+  the workspace becomes restricted: only active members can reach its
+  projects and runs. Suspending the last member does NOT reopen it —
+  delete the membership records to return a workspace to shared mode.
+- The `administrator` role and the service/anonymous identities are
+  trusted operators and bypass membership checks.
+- Manage via `GET/POST /tenancy/workspaces`,
+  `GET/PUT/DELETE /tenancy/memberships`,
+  `PUT /tenancy/projects/{project}/workspace`, and `GET /tenancy/me`.
+- Project listings, `/dashboard`, `/reports` and `/biodiversity/links`
+  are automatically scoped to the caller's visible workspaces.
+
+## Disk capacity
+
+- The reference pack plus app data, uploads, run snapshots and backups
+  share the persistent disk. Check before provisioning:
+  `df -h /data && du -sh /data/reference_data/*`.
+- `import_service.check_disk_headroom()` blocks reference imports when
+  free space falls below `FIELDPROOF_REFERENCE_MIN_FREE_MB` (default
+  2048 MiB). Monitor free space and alert at ~20% remaining.
+- Do not delete raw source data or audit snapshots to free space without
+  verifying provenance and retention requirements first.
