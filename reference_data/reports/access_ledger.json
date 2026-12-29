@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T11:14:25.573774+00:00",
+  "generated_at": "2026-12-29T13:32:56.597645+00:00",
   "sources": [
     {
       "source_id": "national_woodland_bat_survey_2021_2024",
@@ -169,7 +169,7 @@
       "permission_status": "pending",
       "commercial_use_allowed": false,
       "sensitive_location_policy": "provider_generalisation",
-      "normalized_rows": 50000
+      "normalized_rows": 82013
     },
     {
       "source_id": "ptes_water_vole_monitoring",

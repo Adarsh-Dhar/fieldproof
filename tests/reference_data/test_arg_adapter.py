@@ -65,3 +65,14 @@ def test_exact_coordinates_win_over_grid():
 def test_commercial_flag_from_manifest():
     rec = _map({"RECORD_ID": "RP-004", "SCIENTIFIC_NAME": "Anguis fragilis"})
     assert rec["commercial_use_allowed"] == "false"
+
+
+def test_original_source_row_marker_is_used_and_removed():
+    rec = _map({
+        "RECORD_ID": "RP-005",
+        "SCIENTIFIC_NAME": "Natrix natrix",
+        "_fieldproof_original_source_row": "12345",
+    })
+    assert rec["source_row"] == 12345
+    raw = json.loads(rec["raw_properties_json"])
+    assert "_fieldproof_original_source_row" not in raw

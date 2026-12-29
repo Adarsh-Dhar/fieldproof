@@ -1,0 +1,17 @@
+{
+  "source_file": "RecordPool_data.csv",
+  "original_sha256": "489af38a710251a44d73b8d337b216ad3d0fba4f3fbfab1cbaae7ef4c2f80d52",
+  "original_rows": 82070,
+  "exact_duplicate_rows_removed": 57,
+  "unique_exact_rows": 82013,
+  "record_id_column": "Record ID",
+  "repeated_record_id_groups": 44,
+  "extra_rows_under_repeated_record_ids": 57,
+  "record_id_groups_with_different_row_content": 0,
+  "deduplicated_file": "raw/arg_uk_record_pool/arg_uk_record_pool.csv",
+  "original_preserved_file": "raw/arg_uk_record_pool/provenance/RecordPool_data.csv.original",
+  "duplicate_rows_report": "reports/arg_uk_record_pool_duplicate_rows.csv",
+  "deduplicated_sha256": "dcb1be9875b06e28f83c57e77a0486ef7b79b6f91f922038b7dbdd485fbf9b2c",
+  "dedupe_rule": "Remove only rows whose complete original field-value tuple is identical; retain rows sharing a Record ID if any source field differs.",
+  "row_mapping": "_fieldproof_original_source_row preserves the original CSV line number; adapter must remove this helper column from raw_properties_json and pass it as source_row."
+}

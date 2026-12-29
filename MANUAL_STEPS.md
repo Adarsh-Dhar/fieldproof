@@ -286,3 +286,42 @@ wait ~60 s if you see `LOGIN_RATE_LIMITED`.
 - Uncommitted changes: hardening patch files, `.env` (untracked),
   `tests/test_auth_login_rate_limit.py` fix, `evaluation/harness.py` fix,
   `acceptance_runner.py`, `acceptance-results/`, updated `DEFECT_LOG.csv`.
+
+---
+
+## 6. Biodiversity reference-data integration (2026-12-29, second pass)
+
+Completed locally — no further manual steps required for these items:
+
+- **ARG UK Record Pool**: deduplicated 82,070 → 82,013 unique rows
+  (57 exact duplicates removed; audit in
+  `reference_data/reports/arg_uk_record_pool_duplicate_rows.csv` and
+  `arg_uk_record_pool_dedupe_report.json`). Original export preserved at
+  `raw/arg_uk_record_pool/provenance/RecordPool_data.csv.original`.
+- **Source-specific row cap**: `max_rows_per_source: 100000` on the ARG
+  source only; `normalize_sources.py` honours per-source limits so all
+  other datasets keep the 50,000-row cap.
+- **Original row numbers**: `_fieldproof_original_source_row` marker column
+  in the cleaned CSV is consumed by the adapter and stripped from
+  `raw_properties_json` (verified: 0 rows leak the helper key).
+- **Permissions**: ARG and BTO Bird Atlas remain
+  `permission_status: pending`, `commercial_use_allowed: false`
+  (CC BY-NC / provider permission required for commercial reuse).
+- **Rebuild verified**: `validate_pack.py` → **passed**; normalized CSV,
+  SQLite and reports all reconcile at **613,035 records**
+  (ARG: 82,013). `pytest tests/reference_data` 33/33, full backend suite
+  475/475, frontend `npm run build` clean.
+- **Docker volume**: `/data/reference_data/fieldproof_reference_data.sqlite`
+  in the `fieldproof-data` volume already contains the rebuilt DB
+  (613,035 records; ARG 82,013) and updated `sources.json`.
+
+Still blocked pending external providers (do not fabricate):
+
+- PTES dormouse NDMP + NDD — email `ndmp@ptes.org` (request template in the
+  integration notes); place exports in `raw/ptes_dormouse_ndmp/` and
+  `raw/ptes_dormouse_ndd/` when received.
+- PTES water vole monitoring — authorised site export via
+  `watervoles@ptes.org`; place files in `raw/ptes_water_vole_monitoring/`
+  (adapter `adapters/ptes_water_vole.py` already exists).
+- Detailed BTO survey data — only if monthly site/sector or individual
+  records are needed; requires BTO data request + licence terms first.

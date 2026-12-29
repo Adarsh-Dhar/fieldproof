@@ -326,6 +326,26 @@ def main():
     assert not missing_artifacts, (
         f"Imported sources without raw-file provenance artifacts: {missing_artifacts}")
 
+    dedupe_report = None
+    if csv_counts.get("arg_uk_record_pool"):
+        dedupe_path = data_dir / "reports" / "arg_uk_record_pool_dedupe_report.json"
+        duplicate_rows_path = data_dir / "reports" / "arg_uk_record_pool_duplicate_rows.csv"
+        assert dedupe_path.is_file(), "ARG UK dedupe report missing"
+        assert duplicate_rows_path.is_file(), "ARG UK duplicate-row audit missing"
+        dedupe_report = _read_json(dedupe_path, {})
+        assert dedupe_report.get("unique_exact_rows") == csv_counts["arg_uk_record_pool"], (
+            "ARG UK dedupe report does not match normalized row count")
+        assert (dedupe_report.get("original_rows")
+                == (dedupe_report.get("exact_duplicate_rows_removed") or 0)
+                + (dedupe_report.get("unique_exact_rows") or 0)), (
+            "ARG UK dedupe report row arithmetic does not reconcile")
+        arg_hashes = {f.get("sha256") for f in
+                      artifacts.get("arg_uk_record_pool", {}).get("files", [])}
+        assert dedupe_report.get("original_sha256") in arg_hashes, (
+            "ARG UK original export SHA-256 missing from source artifacts")
+        assert dedupe_report.get("deduplicated_sha256") in arg_hashes, (
+            "ARG UK deduplicated CSV SHA-256 missing from source artifacts")
+
     result = {
         "status": "passed",
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -336,6 +356,19 @@ def main():
         "preview_records": preview_count,
         "project_survey_evidence_misclassified": unsafe_count,
         "per_source_reconciliation": reconciliation,
+        "source_data_quality": ({
+            "arg_uk_record_pool": {
+                "dedupe_report": "reports/arg_uk_record_pool_dedupe_report.json",
+                "duplicate_rows_report": "reports/arg_uk_record_pool_duplicate_rows.csv",
+                "original_rows": dedupe_report.get("original_rows"),
+                "exact_duplicate_rows_removed": dedupe_report.get("exact_duplicate_rows_removed"),
+                "unique_exact_rows": dedupe_report.get("unique_exact_rows"),
+                "repeated_record_id_groups": dedupe_report.get("repeated_record_id_groups"),
+                "record_id_groups_with_different_row_content": dedupe_report.get("record_id_groups_with_different_row_content"),
+                "original_sha256": dedupe_report.get("original_sha256"),
+                "deduplicated_sha256": dedupe_report.get("deduplicated_sha256"),
+            }
+        } if dedupe_report else {}),
         "source_artifacts": "reports/source_artifacts.json",
         "note": "Validation compares per-source counts across the normalization report, normalized CSV and SQLite, checks source IDs, coordinates, evidence flags and raw-file provenance (SHA-256).",
     }

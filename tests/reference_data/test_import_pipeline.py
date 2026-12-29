@@ -105,3 +105,36 @@ def test_verification_status_from_source(data_dir):
     rows = list(csv.DictReader(
         (data_dir / "normalized" / "reference_records.csv").open()))
     assert rows[0]["verification_status"] == "provider_checked"
+
+
+def test_arg_source_row_limit_overrides_global_cap(data_dir):
+    norm = _load("normalize_sources")
+    _write_source_csv(data_dir, "arg_uk_record_pool", [
+        {"RECORD_ID": f"RP-{i}", "SCIENTIFIC_NAME": "Natrix natrix",
+         "DATE": f"2020-01-0{i}"}
+        for i in range(1, 4)
+    ])
+    _write_source_csv(data_dir, "ukbms_site_indices_2024", [
+        {"SITE_ID": f"S{i}", "SPECIES": "Aglais io",
+         "INDEX_VALUE": "0.8", "YEAR": "2024"}
+        for i in range(1, 4)
+    ])
+    sys.argv = ["normalize_sources.py",
+                "--source", "arg_uk_record_pool",
+                "--source", "ukbms_site_indices_2024",
+                "--max-rows-per-source", "1"]
+    assert norm.main() == 0
+
+    rows = list(csv.DictReader(
+        (data_dir / "normalized" / "reference_records.csv").open()))
+    by_source = {}
+    for row in rows:
+        by_source[row["source_id"]] = by_source.get(row["source_id"], 0) + 1
+    assert by_source == {
+        "arg_uk_record_pool": 3,
+        "ukbms_site_indices_2024": 1,
+    }
+    report = json.loads(
+        (data_dir / "reports" / "normalization_report.json").read_text())
+    assert report["rows_by_source"]["arg_uk_record_pool"]["rows_capped"] is False
+    assert report["rows_by_source"]["ukbms_site_indices_2024"]["rows_capped"] is True

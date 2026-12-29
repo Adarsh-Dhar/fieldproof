@@ -2,9 +2,9 @@
   "database": "/Users/adarsh/Documents/fieldproof-zyrelix/reference_data/fieldproof_reference_data.sqlite",
   "jsonl": "/Users/adarsh/Documents/fieldproof-zyrelix/reference_data/normalized/reference_records.jsonl",
   "datasets_registered": 26,
-  "normalized_rows_seen": 581022,
-  "rows_written": 581022,
-  "records_imported": 581022,
+  "normalized_rows_seen": 613035,
+  "rows_written": 613035,
+  "records_imported": 613035,
   "skipped_oversized_rows": 0,
   "skipped_missing_ids": 0,
   "duplicate_record_ids": 0,
@@ -161,8 +161,8 @@
       "access_status": "account_export_received",
       "permission_status": "pending",
       "commercial_use_allowed": false,
-      "source_rows": 50000,
-      "database_rows": 50000
+      "source_rows": 82013,
+      "database_rows": 82013
     },
     {
       "source_id": "ptes_water_vole_monitoring",

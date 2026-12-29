@@ -37,6 +37,16 @@ _SCIENTIFIC_KEYS = ("scientificname", "scientific", "taxonname", "latinname")
 
 
 def map_row(src, raw, source_file, source_row, geometry, data_dir):
+    marker = "_fieldproof_original_source_row"
+    original_row = raw.get(marker)
+    raw = {
+        key: value
+        for key, value in raw.items()
+        if key != marker
+    }
+    if original_row not in (None, ""):
+        source_row = int(original_row)
+
     rec = common.make_row(
         src, raw, source_file, source_row,
         record_kind="occurrence",

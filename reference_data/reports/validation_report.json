@@ -1,10 +1,10 @@
 {
   "status": "passed",
-  "generated_at": "2026-12-29T11:14:25.521105+00:00",
+  "generated_at": "2026-12-29T13:32:56.592812+00:00",
   "registered_sources": 26,
-  "normalized_csv_rows": 581022,
-  "normalized_records": 581022,
-  "database_records": 581022,
+  "normalized_csv_rows": 613035,
+  "normalized_records": 613035,
+  "database_records": 613035,
   "preview_records": 0,
   "project_survey_evidence_misclassified": 0,
   "per_source_reconciliation": {
@@ -89,9 +89,9 @@
       "normalization_report": 3000
     },
     "arg_uk_record_pool": {
-      "normalized_csv": 50000,
-      "sqlite": 50000,
-      "normalization_report": 50000
+      "normalized_csv": 82013,
+      "sqlite": 82013,
+      "normalization_report": 82013
     },
     "ptes_water_vole_monitoring": {
       "normalized_csv": 0,
@@ -137,6 +137,19 @@
       "normalized_csv": 0,
       "sqlite": 0,
       "normalization_report": 0
+    }
+  },
+  "source_data_quality": {
+    "arg_uk_record_pool": {
+      "dedupe_report": "reports/arg_uk_record_pool_dedupe_report.json",
+      "duplicate_rows_report": "reports/arg_uk_record_pool_duplicate_rows.csv",
+      "original_rows": 82070,
+      "exact_duplicate_rows_removed": 57,
+      "unique_exact_rows": 82013,
+      "repeated_record_id_groups": 44,
+      "record_id_groups_with_different_row_content": 0,
+      "original_sha256": "489af38a710251a44d73b8d337b216ad3d0fba4f3fbfab1cbaae7ef4c2f80d52",
+      "deduplicated_sha256": "dcb1be9875b06e28f83c57e77a0486ef7b79b6f91f922038b7dbdd485fbf9b2c"
     }
   },
   "source_artifacts": "reports/source_artifacts.json",

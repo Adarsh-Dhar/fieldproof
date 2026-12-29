@@ -245,10 +245,16 @@ def main():
                     writer.writerow(normalized_row)
                     count += 1; total += 1
             else:
-                if max_rows is not None:
-                    sampled, seen = reservoir_sample(iter_source_files(src), max_rows)
+                source_max_rows = src.get(
+                    "max_rows_per_source", max_rows
+                )
+                if source_max_rows is not None:
+                    sampled, seen = reservoir_sample(
+                        iter_source_files(src), int(source_max_rows)
+                    )
                     stream = iter(sampled)
                 else:
+                    seen = None
                     stream = iter_source_files(src)
                 for path, row, i, geometry in stream:
                     source_file = _relative_source_file(path, data_dir)

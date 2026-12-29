@@ -509,10 +509,11 @@
       "access_status": "account_export_received",
       "requires_permission": true,
       "commercial_use_allowed": false,
+      "max_rows_per_source": 100000,
       "sensitive_location_policy": "provider_generalisation",
       "access_permission_ref": "ARG UK Record Pool data access (recordpool.org.uk); free registered account for 1 km CSV exports",
       "permission_status": "pending",
-      "provenance_note": "Operator-confirmed registered-account CSV export from recordpool.org.uk placed 2026-12-29; original Record Pool terms apply (CC BY-NC record-level, copyright retained by recorders). SHA-256 recorded in reports/source_artifacts.json."
+      "provenance_note": "Operator-confirmed registered-account CSV export from recordpool.org.uk placed 2026-12-29; original Record Pool terms apply (CC BY-NC record-level, copyright retained by recorders). Deduplicated import: 82,070 original rows to 82,013 unique rows; see reports/arg_uk_record_pool_dedupe_report.json and reports/arg_uk_record_pool_duplicate_rows.csv. SHA-256 recorded in reports/source_artifacts.json."
     },
     {
       "id": "ptes_water_vole_monitoring",

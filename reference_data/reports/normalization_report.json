@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-29T10:57:33.158422+00:00",
+  "created_at": "2026-12-29T13:29:38.088358+00:00",
   "output": "normalized/reference_records.csv",
-  "rows": 581022,
+  "rows": 613035,
   "rows_by_source": {
     "national_woodland_bat_survey_2021_2024": {
       "rows": 1813,
@@ -98,10 +98,10 @@
       "status": "downloaded_source_rows"
     },
     "arg_uk_record_pool": {
-      "rows": 50000,
+      "rows": 82013,
       "status": "downloaded_source_rows",
-      "source_rows_seen": 82070,
-      "rows_capped": true
+      "source_rows_seen": 82013,
+      "rows_capped": false
     },
     "ptes_water_vole_monitoring": {
       "rows": 0,

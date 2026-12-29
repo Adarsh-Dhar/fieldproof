@@ -1,0 +1,58 @@
+﻿duplicate_source_line,duplicate_type,Record ID,Record date,Record time,Species,Lifestage,Sex,Quantity,County,Nearest town/City,Grid ref,Verification state
+2122,exact_full_row_duplicate,81669,2026-07-07,10:00:00,Slow-worm,Young,unknown,1,London,London,TQ4679,Considered Correct
+2293,exact_full_row_duplicate,81499,2026-06-29,10:43:00,Adder,Adult,female,1,Norfolk,King's Lynn,TF61,Considered Correct
+2294,exact_full_row_duplicate,81499,2026-06-29,10:43:00,Adder,Adult,female,1,Norfolk,King's Lynn,TF61,Considered Correct
+2295,exact_full_row_duplicate,81499,2026-06-29,10:43:00,Adder,Adult,female,1,Norfolk,King's Lynn,TF61,Considered Correct
+2296,exact_full_row_duplicate,81499,2026-06-29,10:43:00,Adder,Adult,female,1,Norfolk,King's Lynn,TF61,Considered Correct
+4590,exact_full_row_duplicate,79206,2026-04-17,22:00:00,Smooth newt,Adult,unknown,1,Worcestershire,Droitwich,SO8961,Considered Correct
+4591,exact_full_row_duplicate,79206,2026-04-17,22:00:00,Smooth newt,Adult,unknown,1,Worcestershire,Droitwich,SO8961,Considered Correct
+4592,exact_full_row_duplicate,79206,2026-04-17,22:00:00,Smooth newt,Adult,unknown,1,Worcestershire,Droitwich,SO8961,Considered Correct
+4593,exact_full_row_duplicate,79206,2026-04-17,22:00:00,Smooth newt,Adult,unknown,1,Worcestershire,Droitwich,SO8961,Considered Correct
+4604,exact_full_row_duplicate,79196,2026-04-17,13:00:00,Slow-worm,Young,unknown,8,Worcestershire,Bromsgrove,SO9467,Considered Correct
+5508,exact_full_row_duplicate,78284,2026-03-21,09:59:00,Adder,Adult,male,1,Gloucestershire,Cheltenham,SO91,Considered Correct
+5946,exact_full_row_duplicate,77847,2026-03-08,17:15:00,Palmate newt,Adult,unknown,1,Berkshire,Maidenhead,SU8678,Considered Correct
+6386,exact_full_row_duplicate,77408,2026-03-03,10:45:00,Smooth newt,Adult,male,2,Cambridgeshire,Cambridge,TL4555,Considered Correct
+6743,exact_full_row_duplicate,77052,2026-02-25,11:00:00,Adder,Adult,unknown,1,Leicestershire,Leicester,SK50,Considered Correct
+8280,exact_full_row_duplicate,75432,2025-11-05,20:30:00,Smooth newt,Adult,male,1,Staffordshire,Lichfield,SK1513,Considered Correct
+12410,exact_full_row_duplicate,71298,2025-05-07,09:00:00,Grass snake,Young,unknown,1,Derbyshire,New Whittington,SK3975,Considered Correct
+12413,exact_full_row_duplicate,71296,2025-05-13,,Common toad,Adult,unknown,1,Derbyshire,Spitalhill,SK1844,Considered Correct
+12470,exact_full_row_duplicate,71240,2025-05-11,11:30:00,Adder,Adult,male,1,Northumberland,Wooler,NT91,Considered Correct
+12544,exact_full_row_duplicate,71167,2025-05-09,12:01:00,Western green lizard,Young,unknown,1,Derbyshire,Buxton,SK0174,Considered Incorrect
+12546,exact_full_row_duplicate,71166,2025-05-09,12:01:00,Western green lizard,Young,unknown,1,Derbyshire,Buxton,SK0174,Considered Incorrect
+13263,exact_full_row_duplicate,70450,2025-04-19,11:00:00,Smooth newt,Adult,female,1,Leicestershire,Glenfield,SK5405,Considered Correct
+13774,exact_full_row_duplicate,69940,2025-04-05,14:12:00,Smooth newt,Adult,unknown,Qty unknown,Cambridgeshire,Cambridge,TL4162,Considered Correct
+13775,exact_full_row_duplicate,69940,2025-04-05,14:12:00,Smooth newt,Adult,unknown,Qty unknown,Cambridgeshire,Cambridge,TL4162,Considered Correct
+13992,exact_full_row_duplicate,69724,2025-03-29,13:30:00,Grass snake,unknown,unknown,1,Leicestershire,Leicester,SK5208,Considered Correct
+14154,exact_full_row_duplicate,69563,2025-03-24,06:00:00,Common frog,Spawn,unknown,1,County Durham,Pity Me,NZ2645,Considered Correct
+14155,exact_full_row_duplicate,69563,2025-03-24,06:00:00,Common frog,Spawn,unknown,1,County Durham,Pity Me,NZ2645,Considered Correct
+14171,exact_full_row_duplicate,69548,2025-03-20,,Common lizard,Adult,unknown,1,South Yorkshire,Doncaster,SE70,Considered Correct
+14173,exact_full_row_duplicate,69547,2025-03-20,,Common lizard,Adult,unknown,7,South Yorkshire,Doncaster,SE60,Considered Correct
+14175,exact_full_row_duplicate,69546,2025-03-20,,Common lizard,Adult,unknown,1,South Yorkshire,Doncaster,SE60,Considered Correct
+14177,exact_full_row_duplicate,69545,2025-03-20,,Common lizard,Adult,unknown,2,South Yorkshire,Doncaster,SE60,Considered Correct
+14179,exact_full_row_duplicate,69544,2025-03-20,,Adder,Adult,male,1,South Yorkshire,Doncaster,SE60,Considered Correct
+14181,exact_full_row_duplicate,69543,2025-03-20,,Adder,Adult,male,1,South Yorkshire,Doncaster,SE70,Considered Correct
+14183,exact_full_row_duplicate,69542,2025-03-20,,Adder,Adult,male,1,South Yorkshire,Doncaster,SE70,Considered Correct
+15142,exact_full_row_duplicate,68583,2025-02-22,11:42:00,Palmate newt,Adult,unknown,1,Cornwall,The Mike Peters Estate,SW5139,Considered Correct
+16540,exact_full_row_duplicate,67178,2024-10-18,23:25:00,Great crested newt,Adult,male,1,Suffolk,Beccles,TM3789,Considered Correct
+18098,exact_full_row_duplicate,65618,2024-07-23,22:00:00,Great crested newt,Tadpoles,unknown,Qty unknown,County Of Herefordshire,Newton,SO2956,Considered Correct
+18244,exact_full_row_duplicate,65473,2024-07-17,13:47:00,Great crested newt,Tadpoles,unknown,Qty unknown,County Of Herefordshire,Newton,SO2956,Considered Correct
+18322,exact_full_row_duplicate,65396,2024-06-30,12:20:00,Great crested newt,Adult,unknown,1,County Of Herefordshire,Hereford,SO4845,Considered Correct
+18579,exact_full_row_duplicate,65140,2024-05-25,13:00:00,Great crested newt,Adult,unknown,1,Wrexham,Johnstown,SJ3046,Considered Correct
+18580,exact_full_row_duplicate,65140,2024-05-25,13:00:00,Great crested newt,Adult,unknown,1,Wrexham,Johnstown,SJ3046,Considered Correct
+19517,exact_full_row_duplicate,64204,2024-05-17,14:51:00,Red-eared slider,Adult,unknown,4,Neath Port Talbot,Neath,SS7394,Considered Correct
+19518,exact_full_row_duplicate,64204,2024-05-17,14:51:00,Red-eared slider,Adult,unknown,4,Neath Port Talbot,Neath,SS7394,Considered Correct
+19519,exact_full_row_duplicate,64204,2024-05-17,14:51:00,Red-eared slider,Adult,unknown,4,Neath Port Talbot,Neath,SS7394,Considered Correct
+19520,exact_full_row_duplicate,64204,2024-05-17,14:51:00,Red-eared slider,Adult,unknown,4,Neath Port Talbot,Neath,SS7394,Considered Correct
+19623,exact_full_row_duplicate,64102,2024-05-07,11:00:00,Great crested newt,Adult,male,1,County Of Herefordshire,Lyde,SO4943,Considered Correct
+20274,exact_full_row_duplicate,63451,2024-04-21,13:30:00,Common lizard,Adult,unknown,1,County Of Herefordshire,Ross-On-Wye,SO5718,Considered Correct
+20750,exact_full_row_duplicate,62976,2024-04-06,11:30:00,Great crested newt,Adult,female,1,County Of Herefordshire,Bromyard,SO5754,Considered Correct
+20772,exact_full_row_duplicate,62955,2024-04-09,14:57:00,Adder,Adult,male,1,Devon,Budleigh Salterton,SY08,Considered Correct
+23719,exact_full_row_duplicate,59990,2023-10-24,15:40:00,Palmate newt,unknown,unknown,1,Newport,Bettws,ST2990,Considered Correct
+24308,exact_full_row_duplicate,59402,2023-09-17,09:00:00,Smooth newt,Dead,unknown,1,Norfolk,Dereham,TF9817,Considered Correct
+27525,exact_full_row_duplicate,56181,2023-04-09,11:30:00,Common wall lizard,Adult,unknown,1,Bournemouth,West Highcliffe,SZ2093,Considered Correct
+31685,exact_full_row_duplicate,51966,2022-06-03,12:00:00,Slow-worm,Dead,unknown,1,Warks,Dordon,SK2600,Considered Correct
+37616,exact_full_row_duplicate,45967,2021-07-02,11:00:00,Common frog,Adult,unknown,1,Warks,Cubbington,SP3368,Considered Correct
+46168,exact_full_row_duplicate,37216,2020-06-17,13:30:00,Common wall lizard,Adult,unknown,1,Suffolk,Pettistree,TM3054,Considered Correct
+54397,exact_full_row_duplicate,28886,2019-04-21,10:58:00,Slow-worm,Adult,male,1,Highland,,NG7874,Considered Correct
+59263,exact_full_row_duplicate,24009,2018-08-19,08:57:00,Grass snake,unknown,unknown,1,Suffolk,Leiston,TM4461,Considered Correct
+59264,exact_full_row_duplicate,24009,2018-08-19,08:57:00,Grass snake,unknown,unknown,1,Suffolk,Leiston,TM4461,Considered Correct
