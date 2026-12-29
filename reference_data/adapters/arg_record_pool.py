@@ -33,6 +33,9 @@ def _apply_grid(rec, raw):
     return rec
 
 
+_SCIENTIFIC_KEYS = ("scientificname", "scientific", "taxonname", "latinname")
+
+
 def map_row(src, raw, source_file, source_row, geometry, data_dir):
     rec = common.make_row(
         src, raw, source_file, source_row,
@@ -41,6 +44,22 @@ def map_row(src, raw, source_file, source_row, geometry, data_dir):
         quantity_type="occurrence",
         basis_of_record=common.pick(raw, "basis") or "record_pool_record",
     )
+    # Publisher exports name the species column "Species" (a common name) and
+    # may omit a scientific-name column entirely; the generic "species" alias
+    # would otherwise misfile the common name as scientific_name.
+    low = {common.norm_key(k): v for k, v in raw.items()}
+    if not any(k in low and str(low[k]).strip() for k in _SCIENTIFIC_KEYS):
+        species = str(low.get("species") or "").strip()
+        if species:
+            rec["common_name"] = species
+            rec["scientific_name"] = ""
+    # "Record date" + "Record time" are separate columns in the pool export.
+    rdate = str(low.get("recorddate") or "").strip()
+    rtime = str(low.get("recordtime") or "").strip()
+    if rdate and rtime:
+        rec["event_date"] = f"{rdate}T{rtime}"
+    elif rdate:
+        rec["event_date"] = rdate
     rec = _apply_grid(rec, raw)
     # Sensitive-species flag -> confidentiality marker for downstream gating.
     sensitive = (raw.get("SENSITIVE") or raw.get("sensitive")

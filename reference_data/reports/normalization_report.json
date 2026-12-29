@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-12-29T08:08:56.535639+00:00",
+  "created_at": "2026-12-29T09:12:53.543645+00:00",
   "output": "normalized/reference_records.csv",
   "rows": 581022,
   "rows_by_source": {
@@ -100,7 +100,7 @@
     "arg_uk_record_pool": {
       "rows": 50000,
       "status": "downloaded_source_rows",
-      "source_rows_seen": 75532,
+      "source_rows_seen": 82070,
       "rows_capped": true
     },
     "ptes_water_vole_monitoring": {
