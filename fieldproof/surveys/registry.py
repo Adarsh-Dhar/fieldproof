@@ -54,17 +54,37 @@ def list_modules():
     return list(MODULES.values())
 
 
+def _methodology_status(m, quality: dict) -> str:
+    """How completely the module's methodology rules are encoded.
+
+    ``implemented`` requires every methodology-category rule in the
+    rulebook to be encoded; explicit ``not_assessed`` or partially encoded
+    rules make the status ``partial`` so remaining protocol gaps stay
+    visible to judges. The NBW module uses the legacy rules.yaml schema
+    (no categories); there ``missing_information`` is the unassessed
+    analogue and ``protocol_rules_encoded`` is the module-level flag.
+    """
+    from .rulebooks import load_rulebook
+    if m.id == DEFAULT_ID:
+        if not m.protocol_rules_encoded:
+            return "not_implemented"
+        rules = load_rulebook(m.id).get("rules") or []
+        if any(r.get("rule_type") == "missing_information" for r in rules):
+            return "partial"
+        return "implemented"
+    encoded = quality["methodology_encoded_rules"]
+    total = quality["methodology_rules"]
+    if encoded == 0:
+        return "not_implemented"
+    return "partial" if encoded < total else "implemented"
+
+
 def serialize(m) -> dict:
     """Public description. Never includes server file paths."""
     from .rulebooks import load_rulebook, rulebook_quality
     meta = load_rulebook(m.id).get("meta", {})
     quality = rulebook_quality(m.id)
-    if m.protocol_rules_encoded:
-        methodology_status = "implemented"
-    elif quality["methodology_encoded_rules"]:
-        methodology_status = "partial"
-    else:
-        methodology_status = "not_implemented"
+    methodology_status = _methodology_status(m, quality)
     if quality["unresolved_source_rules"] or quality["validation_problems"]:
         source_status = "partial"
     elif quality["external_source_rules"]:

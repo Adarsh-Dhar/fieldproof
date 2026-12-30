@@ -178,6 +178,11 @@ rules:
     category: methodology
     rule_type: not_assessed
     severity: medium
+    note: >-
+      Sub-sample spatial distribution and laboratory internal QC are not
+      part of the submitted evidence; only the availability of laboratory
+      control results is checked (GCN-LAB-CONTROLS). Internal laboratory
+      quality control is a professional judgement for the reviewer.
     implementation: {status: not_encoded, code_ref: null, test_ref: null}
   - {id: GCN-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
   - {id: GCN-LINK, title: "Ponds, visits, samples and results link correctly", category: integrity, rule_type: deterministic, severity: high}

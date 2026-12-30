@@ -111,6 +111,10 @@ rules:
     category: methodology
     rule_type: not_assessed
     severity: medium
+    note: >-
+      The position of the 50x50 cm patch on the flower and floral-unit
+      counts are not recorded in pollinator_observations.csv, so they
+      cannot be verified deterministically.
     implementation: {status: not_encoded, code_ref: null, test_ref: null}
   - {id: POL-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
   - {id: POL-LINK, title: "Records link to their units and visits correctly", category: integrity, rule_type: deterministic, severity: high}

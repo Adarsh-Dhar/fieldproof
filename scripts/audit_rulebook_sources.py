@@ -36,7 +36,7 @@ def audit_module(module_id: str) -> dict:
     data = load_rulebook(module_id)
     rules = data.get("rules") or []
     problems = validate_rulebook(module_id)
-    unresolved, internal_tm, unconfirmed = [], [], []
+    unresolved, internal_tm, unconfirmed, not_assessed = [], [], [], []
     for r in rules:
         s = r.get("source") or {}
         cat = r.get("category")
@@ -48,9 +48,11 @@ def audit_module(module_id: str) -> dict:
         if section and ("pending" in section or "unconfirmed" in section
                         or section == "unknown"):
             unconfirmed.append(r)
+        if r.get("rule_type") == "not_assessed":
+            not_assessed.append(r)
     return {"module_id": module_id, "rules": rules, "problems": problems,
             "unresolved": unresolved, "internal_tm": internal_tm,
-            "unconfirmed": unconfirmed}
+            "unconfirmed": unconfirmed, "not_assessed": not_assessed}
 
 
 def render() -> str:
@@ -97,6 +99,15 @@ def render() -> str:
                       "review whether any encode ecological claims)", ""]
             for r in a["internal_tm"]:
                 lines.append(f"- `{r['id']}` — {r.get('title', '')}")
+            lines.append("")
+        if a["not_assessed"]:
+            lines += ["### Protocol conditions explicitly not assessed "
+                      "(professional-judgement limitation)", ""]
+            for r in a["not_assessed"]:
+                lines.append(f"- `{r['id']}` — {r.get('title', '')}")
+                note = str(r.get("note") or "").strip()
+                if note:
+                    lines.append(f"  - Limitation: {note}")
             lines.append("")
     return "\n".join(lines) + "\n"
 
