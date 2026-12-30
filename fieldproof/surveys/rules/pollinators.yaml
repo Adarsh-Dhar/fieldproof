@@ -1,0 +1,29 @@
+# Pollinator survey. Evidence-integrity rules only: no ecological thresholds.
+meta:
+  name: "FieldProof Pollinator survey rulebook v0.1 (prototype)"
+  module_id: england.pollinator_survey
+  jurisdiction: England
+  survey_type: Pollinator survey
+  product_role: evidence_audit
+  verification_status: pending_ecologist_review
+  verified_by: null
+  default_source: {organization: FieldProof, document: internal evidence-integrity check, section: null}
+  guidance: {organization: FieldProof, document: internal evidence-integrity checks, edition: null, amendment_date: null}
+rules:
+  - {id: POL-EVIDENCE-PRESENT, title: "Required evidence tables contain records", rule_type: required_documentation}
+  - {id: POL-LOCATION, title: "Survey units have usable locations within the site", rule_type: required_documentation}
+  - {id: POL-UNIT-COVERAGE, title: "Each unit is checked or explicitly excluded", rule_type: required_documentation}
+  - {id: POL-CHRONOLOGY, title: "Visit, record and analysis dates are consistent", rule_type: required_documentation}
+  - {id: POL-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
+  - {id: POL-RECORD-DOC, title: "Records carry the required documentation fields", rule_type: required_documentation}
+  - {id: POL-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - {id: POL-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
+  - {id: POL-ID, title: "Record identifiers are unique", rule_type: required_documentation}
+  - {id: POL-LINK, title: "Records link to their units and visits correctly", rule_type: required_documentation}
+  - {id: POL-TAXON, title: "Taxon names are plausible", rule_type: required_documentation}
+  - {id: POL-COUNT, title: "Counts are whole numbers", rule_type: required_documentation}
+  - {id: POL-DUPLICATE, title: "Possible duplicate records", rule_type: required_documentation}
+  - {id: POL-PRESENCE-RECORDED, title: "Records are reflected in wording", rule_type: required_documentation}
+  - {id: POL-REPORT-SUBSTRATE, title: "Report states the flowers or substrates surveyed", rule_type: required_documentation}
+  - {id: COMMON-GEO, title: "Boundary geometry is readable", rule_type: required_documentation}
+  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}

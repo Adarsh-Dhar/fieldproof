@@ -32,11 +32,66 @@ PACKS = {
         "bird_observations.csv": "observation_id,visit_id,species_scientific_name,count,count_type,datetime,lat,lon\n"
                                  "B1,V1,Turdus merula,1,individuals,2026-05-10T06:00,52.0,-1.5\n",
         "transects.geojson": json.dumps(BOUNDARY)}),
+    "badger": ("BADGER_SETT", "Badger field signs were recorded at the sett.", {
+        "setts.csv": "sett_id,sett_type,lat,lon,established_at\n"
+                     "S1,main,52.0,-1.5,2026-01-01\n",
+        "survey_visits.csv": "visit_id,visit_date,surveyor,method\n"
+                             "V1,2026-05-10,A Person,sett check\n",
+        "sett_checks.csv": "check_id,sett_id,visit_id,checked_at,observer,sign_type\n"
+                           "C1,S1,V1,2026-05-10T09:00,A Person,spoil heap\n"}),
+    "dormouse": ("DORMOUSE_NT", "No dormice were recorded during the tube checks.", {
+        "nest_boxes.csv": "box_id,box_type,lat,lon,installed_at\n"
+                          "B1,standard,52.0,-1.5,2026-04-01\n",
+        "survey_visits.csv": "visit_id,visit_date,surveyor,method\n"
+                             "V1,2026-05-10,A Person,tube check\n",
+        "tube_checks.csv": "check_id,box_id,visit_id,checked_at,observer,result,species\n"
+                           "C1,B1,V1,2026-05-10T09:00,A Person,no sign,\n"}),
+    "otter": ("OTTER_SURVEY", "Otter signs were recorded along the reach.", {
+        "reaches.csv": "reach_id,watercourse,lat,lon\nR1,River Test,52.0,-1.5\n",
+        "survey_visits.csv": "visit_id,visit_date,surveyor,method\n"
+                             "V1,2026-05-10,A Person,sign survey\n",
+        "field_signs.csv": "sign_id,reach_id,visit_id,observed_at,observer,sign_type\n"
+                           "G1,R1,V1,2026-05-10,A Person,spraint\n"}),
+    "vole": ("WATER_VOLE", "Water vole signs were recorded on the reach.", {
+        "reaches.csv": "reach_id,watercourse,lat,lon\nR1,River Test,52.0,-1.5\n",
+        "survey_visits.csv": "visit_id,visit_date,surveyor,method\n"
+                             "V1,2026-05-10,A Person,sign survey\n",
+        "vole_observations.csv": "observation_id,reach_id,visit_id,observed_at,observer,sign_type\n"
+                                 "O1,R1,V1,2026-05-10,A Person,latrine\n"}),
+    "butterfly": ("BUTTERFLY_TRANSECT", "Butterflies were recorded along the transect.", {
+        "survey_visits.csv": "visit_id,visit_date,surveyor,method\n"
+                             "V1,2026-05-10,A Person,transect\n",
+        "butterfly_counts.csv": "count_id,visit_id,species,count,datetime,count_type,observer,method\n"
+                                "T1,V1,Maniola jurtina,3,2026-05-10T10:00,individuals,A Person,transect\n",
+        "transects.geojson": json.dumps(BOUNDARY)}),
+    "pollinator": ("POLLINATOR_SURVEY", "Pollinators were recorded on the flowers.", {
+        "survey_visits.csv": "visit_id,visit_date,surveyor,method\n"
+                             "V1,2026-05-10,A Person,count\n",
+        "pollinator_observations.csv": "observation_id,visit_id,species,count,datetime,count_type,substrate,observer\n"
+                                       "P1,V1,Bombus terrestris,5,2026-05-10T11:00,individuals,Crataegus monogyna,A Person\n"}),
+    "fish": ("FRESHWATER_FISH", "Brown trout were recorded in the waterbody.", {
+        "waterbodies.csv": "waterbody_id,waterbody_type,lat,lon\nW1,pond,52.0,-1.5\n",
+        "survey_visits.csv": "visit_id,visit_date,surveyor,method\n"
+                             "V1,2026-05-10,A Person,electric fishing\n",
+        "fish_records.csv": "record_id,waterbody_id,visit_id,sampled_at,observer,method,species,count\n"
+                            "F1,W1,V1,2026-05-10,A Person,electric fishing,Salmo trutta,2\n"}),
+    "macro": ("MACROINVERTEBRATE", "Macroinvertebrates were identified from the samples.", {
+        "reaches.csv": "reach_id,lat,lon\nR1,52.0,-1.5\n",
+        "survey_visits.csv": "visit_id,reach_id,visit_date,surveyor,method\n"
+                             "V1,R1,2026-05-10,A Person,kick sample\n",
+        "samples.csv": "sample_id,reach_id,visit_id,sampled_at,sampler,method\n"
+                       "S1,R1,V1,2026-05-10,A Person,kick sample\n",
+        "identifications.csv": "record_id,sample_id,taxon,count,analysed_at,analyst,reference\n"
+                               "I1,S1,Baetis rhodani,12,2026-05-20,A Analyst,LAB-1\n"}),
 }
 
 REPORT = ("# Survey report\n\n{claim}\n\nSurvey limitations: none noted. "
           "Surveyor competence and licence are on file. "
-          "Breeding code source: not used.\n")
+          "Breeding code source: not used. Field sign type: recorded. "
+          "Nut searches: not used. Transect route: completed. Weather and "
+          "conditions: recorded. Flowers and substrates: surveyed. Survey "
+          "effort: recorded. Taxonomic resolution: recorded. Tube checks: "
+          "completed. Reach sampling: completed.\n")
 
 
 def make(name, claim=None, **overrides):

@@ -15,10 +15,15 @@ production use.
   `verified` only after a real professional review is recorded via
   `POST /rulebooks/{module}/verification`. No sign-off exists in this
   repository and none is fabricated by tooling.
-- **Single survey type.** The current rulebook scope is England NBW
-  walkover surveys. Other survey types, jurisdictions and species groups
-  are out of scope (experimental survey modules exist under
-  `fieldproof/surveys/` but are not part of the certified NBW path).
+- **NBW is the only non-experimental module.** The certified rulebook
+  scope is England NBW walkover surveys. Eleven further survey modules
+  (GCN eDNA, reptiles, breeding birds, badgers, dormice, otters, water
+  voles, butterfly transects, pollinators, freshwater fish and
+  macroinvertebrates) are registered as **experimental prototypes** under
+  `fieldproof/surveys/`: their rulebooks are
+  `pending_ecologist_review`, they are disabled for new projects unless
+  `FIELDPROOF_EXPERIMENTAL_MODULES=1`, and none encodes ecological
+  thresholds.
 
 ## Live model behaviour
 

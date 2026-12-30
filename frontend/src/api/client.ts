@@ -227,6 +227,9 @@ export const api = {
     moduleId ? `/methodology?module_id=${encodeURIComponent(moduleId)}`
              : "/methodology"),
   surveyModules: () => req<SurveyModuleInfo[]>("/survey-modules"),
+  surveyModuleTemplate: (moduleId: string) =>
+    req<SurveyModuleTemplate>(
+      `/survey-modules/${encodeURIComponent(moduleId)}/template`),
   listProjects: () => req<string[]>("/projects"),
   createProject: (p: ProjectIn) =>
     req("/projects", { method: "POST", body: JSON.stringify(p) }),
@@ -441,6 +444,23 @@ export interface SurveyModuleInfo {
   optional_files: string[];
   required_columns: Record<string, string[]>;
   geo_layers: string[];
+}
+
+export interface SurveyModuleTemplate {
+  module_id: string;
+  display_name: string;
+  validation_status: string;
+  geo_layers: string[];
+  tables: {
+    kind: string;
+    filename: string;
+    optional: boolean;
+    required_columns: string[];
+    columns: Record<string, string[]>;
+    headers: string[];
+    csv_header_line: string;
+  }[];
+  note: string;
 }
 
 export interface FileInfo {

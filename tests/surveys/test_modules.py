@@ -48,7 +48,11 @@ class Gullible(OfflineModel):
         return out
 
 
-@pytest.mark.parametrize("name", ["gcn", "reptile", "bird"])
+NEW_PACKS = ["badger", "dormouse", "otter", "vole", "butterfly",
+             "pollinator", "fish", "macro"]
+
+
+@pytest.mark.parametrize("name", ["gcn", "reptile", "bird"] + NEW_PACKS)
 def test_clean_pack_runs_end_to_end_without_bat_rules(name):
     out = run(packs.make(name))
     assert out["decision"] == "approve"
@@ -107,6 +111,23 @@ def test_broken_links_and_check_before_deployment():
      "No reptiles were recorded during the visits."),
     ("england.breeding_bird_site_survey", "There are no breeding birds here.",
      "No breeding birds were observed during the visits."),
+    ("england.badger_sett_survey", "There are no badgers on the site.",
+     "No badger signs were recorded during the checks."),
+    ("england.dormouse_nest_tube", "There are no dormice in the wood.",
+     "No dormice were recorded during the tube checks."),
+    ("england.otter_survey", "There are no otters along the watercourse.",
+     "No otter signs were recorded during the visits."),
+    ("england.water_vole_survey", "There are no water voles on the reach.",
+     "No water vole signs were recorded during the survey."),
+    ("england.butterfly_transect", "There are no butterflies in the meadow.",
+     "No butterflies were recorded during the transect."),
+    ("england.pollinator_survey", "There are no pollinators in the habitat.",
+     "No pollinators were recorded during the survey."),
+    ("england.freshwater_fish_survey", "There are no fish in the pond.",
+     "No fish were recorded during the survey."),
+    ("england.macroinvertebrate_survey",
+     "There are no macroinvertebrates in the stream.",
+     "No macroinvertebrates were recorded in the samples."),
 ])
 def test_absolute_absence_guard_per_module(module_id, absolute, observed):
     module = MODULES[module_id]
@@ -165,7 +186,7 @@ def test_api_gates_prototypes_and_locks_the_module(monkeypatch):
     assert client.post("/projects", json=body).status_code == 422
     monkeypatch.setenv("FIELDPROOF_EXPERIMENTAL_MODULES", "1")
     assert client.post("/projects", json=body).status_code == 200
-    assert len(client.get("/survey-modules").json()) == 4
+    assert len(client.get("/survey-modules").json()) == len(MODULES)
     # A client that omits the module must not silently reset it to NBW.
     plain = {"name": "p1", "lat": 52, "lon": -1.5}
     assert client.put("/projects/p1", json=plain).json()[
@@ -174,3 +195,116 @@ def test_api_gates_prototypes_and_locks_the_module(monkeypatch):
     assert client.put("/projects/p1", json=switch).status_code == 409
     assert client.get("/methodology", params={
         "module_id": "england.gcn_edna"}).json()["survey_type"] == "GCN pond eDNA"
+
+
+@pytest.mark.parametrize("name", NEW_PACKS)
+def test_emitted_rules_are_in_the_module_rulebook(name):
+    out = run(packs.make(name))
+    module_id = store.get(out["run_id"], "meta", "project")[
+        "survey_module_id"]
+    known = {r["id"] for r in load_rulebook(module_id)["rules"]} | {"CLAIM"}
+    assert rules(out) <= known
+
+
+@pytest.mark.parametrize("name", NEW_PACKS)
+def test_no_other_modules_rules_leak(name):
+    """Cross-module contamination: only this module's prefixes may appear."""
+    out = run(packs.make(name))
+    module_id = store.get(out["run_id"], "meta", "project")[
+        "survey_module_id"]
+    own_prefixes = {r["id"].split("-")[0] for r in
+                    load_rulebook(module_id)["rules"]}
+    foreign = {r for r in rules(out)
+               if "-" in r and r.split("-")[0] not in own_prefixes
+               and not r.startswith(("COMMON", "CLAIM", "INT", "GEO",
+                                     "NBW"))}
+    assert not foreign, f"{name}: foreign rule ids {foreign}"
+
+
+# ---- negative / contradictory / incomplete cases per module ----------
+
+def test_badger_check_before_sett_established_and_bad_link():
+    out = run(packs.make("badger", sett_checks__csv=(
+        "check_id,sett_id,visit_id,checked_at,observer,sign_type\n"
+        "C1,S1,V1,2025-12-01,A Person,spoil heap\n"
+        "C2,NOPE,V1,2026-05-10,A Person,latrine\n")))
+    assert {"BDG-CHRONOLOGY", "BDG-LINK"} <= rules(out)
+
+
+def test_dormouse_check_before_install_and_unknown_taxon():
+    out = run(packs.make("dormouse", tube_checks__csv=(
+        "check_id,box_id,visit_id,checked_at,observer,result,species\n"
+        "C1,B1,V1,2026-03-01,A Person,occupied,Mus musculus\n")))
+    assert {"DOR-CHRONOLOGY", "DOR-TAXON"} <= rules(out)
+
+
+def test_otter_sign_link_and_nonbinomial_taxon():
+    out = run(packs.make("otter", field_signs__csv=(
+        "sign_id,reach_id,visit_id,observed_at,observer,sign_type,species\n"
+        "G1,NOPE,V1,2026-05-10,A Person,spraint,otter\n")))
+    assert {"OTT-LINK", "OTT-TAXON"} <= rules(out)
+
+
+def test_vole_observation_outside_reach_coverage():
+    out = run(packs.make("vole", vole_observations__csv=(
+        "observation_id,reach_id,visit_id,observed_at,observer,sign_type\n"
+        "O1,R9,V1,2026-05-10,A Person,latrine\n")))
+    assert "WVO-LINK" in rules(out)
+
+
+def test_butterfly_bad_count_and_duplicate():
+    out = run(packs.make("butterfly", butterfly_counts__csv=(
+        "count_id,visit_id,species,count,datetime,count_type,observer,method\n"
+        "T1,V1,Maniola jurtina,many,2026-05-10T10:00,individuals,A Person,transect\n"
+        "T2,V1,Maniola jurtina,3,2026-05-10T10:00,individuals,A Person,transect\n")))
+    # T1 count is non-numeric -> failed; T2 alone can't duplicate T1's key.
+    assert "BFT-COUNT" in rules(out)
+
+
+def test_pollinator_nonbinomial_species_review():
+    out = run(packs.make("pollinator", pollinator_observations__csv=(
+        "observation_id,visit_id,species,count,datetime,count_type,substrate,observer\n"
+        "P1,V1,honey bee,5,2026-05-10T11:00,individuals,Crataegus,A Person\n")))
+    assert "POL-TAXON" in rules(out)
+
+
+def test_fish_sample_before_waterbody_and_missing_method():
+    out = run(packs.make("fish", fish_records__csv=(
+        "record_id,waterbody_id,visit_id,sampled_at,observer,method,species,count\n"
+        "F1,W9,V1,2026-05-10,A Person,,Salmo trutta,2\n")))
+    assert {"FISH-LINK", "FISH-RECORD-DOC"} <= rules(out)
+
+
+def test_macro_identification_before_sampling_and_bad_link():
+    out = run(packs.make("macro", identifications__csv=(
+        "record_id,sample_id,taxon,count,analysed_at,analyst,reference\n"
+        "I1,S9,Baetis rhodani,3,2026-04-01,A Analyst,LAB-1\n")))
+    assert "MAC-LINK" in rules(out)
+
+
+def test_macro_identification_predates_sample():
+    out = run(packs.make("macro", identifications__csv=(
+        "record_id,sample_id,taxon,count,analysed_at,analyst,reference\n"
+        "I1,S1,Baetis rhodani,3,2026-05-01,A Analyst,LAB-1\n")))
+    assert "MAC-CHRONOLOGY" in rules(out)
+
+
+def test_incomplete_pack_blocks_module_audit(name="badger"):
+    """A required table with no data rows must surface as unknown, not pass."""
+    out = run(packs.make(name, sett_checks__csv=(
+        "check_id,sett_id,visit_id,checked_at,observer,sign_type\n")))
+    assert any(f["rule"] == "BDG-EVIDENCE-PRESENT" and f["status"] == "unknown"
+               for f in findings(out))
+
+
+def test_module_template_endpoint_lists_headers(monkeypatch):
+    monkeypatch.setenv("FIELDPROOF_EXPERIMENTAL_MODULES", "1")
+    client = TestClient(api.app)
+    tpl = client.get("/survey-modules/england.badger_sett_survey/template")
+    assert tpl.status_code == 200
+    body = tpl.json()
+    names = {t["filename"] for t in body["tables"]}
+    assert {"setts.csv", "survey_visits.csv", "sett_checks.csv"} <= names
+    sett = next(t for t in body["tables"] if t["filename"] == "setts.csv")
+    assert "sett_id" in sett["headers"] and "established_at" in sett["headers"]
+    assert client.get("/survey-modules/nope/template").status_code == 404

@@ -1,0 +1,29 @@
+# Freshwater fish survey. Evidence-integrity rules only: no ecological thresholds.
+meta:
+  name: "FieldProof Freshwater fish survey rulebook v0.1 (prototype)"
+  module_id: england.freshwater_fish_survey
+  jurisdiction: England
+  survey_type: Freshwater fish survey
+  product_role: evidence_audit
+  verification_status: pending_ecologist_review
+  verified_by: null
+  default_source: {organization: FieldProof, document: internal evidence-integrity check, section: null}
+  guidance: {organization: FieldProof, document: internal evidence-integrity checks, edition: null, amendment_date: null}
+rules:
+  - {id: FISH-EVIDENCE-PRESENT, title: "Required evidence tables contain records", rule_type: required_documentation}
+  - {id: FISH-LOCATION, title: "Survey units have usable locations within the site", rule_type: required_documentation}
+  - {id: FISH-UNIT-COVERAGE, title: "Each unit is checked or explicitly excluded", rule_type: required_documentation}
+  - {id: FISH-CHRONOLOGY, title: "Visit, record and analysis dates are consistent", rule_type: required_documentation}
+  - {id: FISH-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
+  - {id: FISH-RECORD-DOC, title: "Records carry the required documentation fields", rule_type: required_documentation}
+  - {id: FISH-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - {id: FISH-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
+  - {id: FISH-ID, title: "Record identifiers are unique", rule_type: required_documentation}
+  - {id: FISH-LINK, title: "Records link to their units and visits correctly", rule_type: required_documentation}
+  - {id: FISH-TAXON, title: "Taxon names are plausible", rule_type: required_documentation}
+  - {id: FISH-COUNT, title: "Counts are whole numbers", rule_type: required_documentation}
+  - {id: FISH-DUPLICATE, title: "Possible duplicate records", rule_type: required_documentation}
+  - {id: FISH-PRESENCE-RECORDED, title: "Records are reflected in wording", rule_type: required_documentation}
+  - {id: FISH-REPORT-EFFORT, title: "Report states survey effort", rule_type: required_documentation}
+  - {id: COMMON-GEO, title: "Boundary geometry is readable", rule_type: required_documentation}
+  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}

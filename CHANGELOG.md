@@ -49,6 +49,17 @@ pipeline, hardened ops surface and biodiversity reference-data pack.
   `docs/PRIVACY.md`, `docs/METHODOLOGY.md`, `docs/DATA_SOURCES.md`,
   `SECURITY.md`, `CONTRIBUTING.md`, `KNOWN_LIMITATIONS.md`,
   `THIRD_PARTY_NOTICES.md`.
+- Experimental survey modules (all `pending_ecologist_review`, gated
+  behind `FIELDPROOF_EXPERIMENTAL_MODULES`): GCN pond eDNA, reptile
+  presence/absence, breeding bird site survey, badger sett survey,
+  dormice nest-tube survey, otter survey, water vole survey, butterfly
+  transect survey, pollinator survey, freshwater fish survey and
+  freshwater macroinvertebrate survey. Modules encode evidence-
+  traceability checks only — no ecological thresholds — and share the
+  `fieldproof/surveys/prototype.py` builder plus per-module rulebooks.
+- `scripts/evaluate_modules.py`: per-module evaluation over the
+  synthetic packs reporting rule coverage, findings by status,
+  verdicts and citation validity (software behaviour only).
 
 ### Security
 

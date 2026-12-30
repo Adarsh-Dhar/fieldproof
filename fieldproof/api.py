@@ -1983,6 +1983,48 @@ def survey_module(module_id: str, request: Request = None):
         raise HTTPException(404, str(e))
 
 
+@app.get("/survey-modules/{module_id}/template")
+def survey_module_template(module_id: str, request: Request = None):
+    """Evidence templates: canonical CSV headers per required/optional table.
+
+    Headers are the canonical column names the ingest aliases accept; common
+    variants (visit_id, surveyor_id, ...) are also accepted. Templates carry
+    no example data and assert no methodological requirements.
+    """
+    _require(request, "projects.read")
+    try:
+        module = get_module(module_id)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+    tables = []
+    for spec in module.tables:
+        aliases = dict(spec.aliases or {})
+        columns = {}
+        for canon in sorted(set(spec.required) | set(aliases)):
+            accepted = list(aliases.get(canon) or (canon,))
+            columns[canon] = accepted
+        preferred = [next(iter(aliases.get(c, (c,)))) for c in columns]
+        tables.append({
+            "kind": spec.kind,
+            "filename": spec.filename,
+            "optional": spec.optional,
+            "required_columns": sorted(spec.required),
+            "columns": columns,
+            "headers": preferred,
+            "csv_header_line": ",".join(preferred),
+        })
+    return {
+        "module_id": module.id,
+        "display_name": module.display_name,
+        "validation_status": module.validation_status,
+        "geo_layers": [f"{n}.geojson" for n in module.geo_layers],
+        "tables": tables,
+        "note": "Header templates only. No ecological thresholds are "
+                "implied; protocol conditions remain subject to ecologist "
+                "review.",
+    }
+
+
 @app.get("/glossary")
 def glossary():
     """Professional terminology used across findings, reviews and reports."""

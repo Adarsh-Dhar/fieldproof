@@ -19,7 +19,9 @@ from . import config
 # Kinds that hold citable evidence. Claim verdicts, findings and challenges may
 # only cite IDs that resolve through lookup().
 EVIDENCE_KINDS = ("evidence", "page", "observation", "survey", "weather",
-                  "pond", "sample", "lab_result", "refuge", "refuge_check")
+                  "pond", "sample", "lab_result", "refuge", "refuge_check",
+                  "sett", "sett_check", "nest_box", "tube_check", "reach",
+                  "sign", "count", "waterbody", "record", "identification")
 
 SCHEMA_VERSION = 1
 

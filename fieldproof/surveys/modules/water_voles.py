@@ -1,0 +1,69 @@
+"""England water vole survey: evidence-traceability prototype."""
+from pathlib import Path
+
+from ..base import SurveyModule
+from .. import prototype as p
+
+CFG = {
+    "prefix": "WVO",
+    "unit": {"kind": "reach", "label": "reach"},
+    "record": {
+        "kind": "observation", "filename": "vole_observations.csv",
+        "unit_fk": "reach_id", "visit_fk": "visit_id",
+        "date_field": "observed_at", "doc_fields": ("observer",),
+    },
+    "presence": {"fields": ("species", "sign_type")},
+    "taxon": {"mode": "known", "field": "species",
+              "known": ("Arvicola amphibius",)},
+    "report_docs": {
+        "REPORT-EVIDENCE": ("the type of field sign recorded",
+                            ("field sign", "latrine", "sign type")),
+    },
+}
+
+UNIT = p.table("reach", "reaches.csv", {"id"}, {
+    "id": ("reach_id", "id", "watercourse_id"),
+    "watercourse": ("watercourse", "watercourse_name", "river"),
+    "lat": ("lat", "latitude"),
+    "lon": ("lon", "longitude", "lng"),
+    "grid_reference": ("grid_reference", "grid_ref"),
+    "exclusion_reason": ("exclusion_reason", "excluded_reason")})
+
+RECORD = p.table("observation", "vole_observations.csv",
+                 {"id", "reach_id", "visit_id", "observed_at"}, {
+                     "id": ("observation_id", "id"),
+                     "reach_id": ("reach_id", "watercourse_id"),
+                     "visit_id": ("visit_id", "survey_id"),
+                     "observed_at": ("observed_at", "date", "datetime",
+                                     "recorded_at"),
+                     "observer": ("observer", "surveyor", "observer_id"),
+                     "sign_type": ("sign_type", "sign", "signs_recorded",
+                                   "evidence_type"),
+                     "species": ("species", "species_scientific_name",
+                                 "scientific_name"),
+                     "lat": ("lat", "latitude"),
+                     "lon": ("lon", "longitude", "lng")})
+
+MODULE = SurveyModule(
+    id="england.water_vole_survey",
+    display_name="Water vole survey",
+    survey_type="WATER_VOLE",
+    method="Water vole survey (field signs and observation)",
+    taxa=("Arvicola amphibius",),
+    rulebook_path=Path(__file__).parents[1] / "rules" / "water_voles.yaml",
+    tables=(UNIT, p.survey_table(), RECORD),
+    check_functions=p.checks_for(CFG),
+    validation_status="ecologist_review_pending",
+    taxon_pattern=r"water voles?|arvicola",
+    geo_layers=("boundary", "reaches", "habitats"),
+    agent_context=(
+        "Evidence is reaches, visits and observation records of water "
+        "voles or their field signs (latrines, burrows, grazing). A sign "
+        "shows use of that reach on that occasion only; an unsigned reach "
+        "is a non-detection, not proof water voles are absent."),
+    guidance_sources=({"title": "PTES water vole monitoring",
+                       "url": "https://ptes.org/",
+                       "encoded": False},),
+    generic_query_terms=frozenset({"water vole", "water voles",
+                                    "voles"}),
+)

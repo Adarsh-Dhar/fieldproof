@@ -1,11 +1,21 @@
 """Explicit registry. Modules are never imported from project metadata."""
 from .. import store
+from .modules.badgers import MODULE as BADGERS
 from .modules.breeding_birds import MODULE as BIRDS
+from .modules.butterfly_transects import MODULE as BFT
+from .modules.dormice import MODULE as DORMICE
+from .modules.freshwater_fish import MODULE as FISH
 from .modules.gcn_edna import MODULE as GCN_EDNA
+from .modules.macroinvertebrates import MODULE as MACRO
 from .modules.nbw import MODULE as NBW
+from .modules.otters import MODULE as OTTERS
+from .modules.pollinators import MODULE as POLLINATORS
 from .modules.reptiles import MODULE as REPTILES
+from .modules.water_voles import MODULE as VOLES
 
-MODULES = {m.id: m for m in (NBW, GCN_EDNA, REPTILES, BIRDS)}
+MODULES = {m.id: m for m in (
+    NBW, GCN_EDNA, REPTILES, BIRDS, BADGERS, DORMICE, OTTERS, VOLES,
+    BFT, POLLINATORS, FISH, MACRO)}
 DEFAULT_ID = NBW.id
 BY_SURVEY_TYPE = {m.survey_type: m.id for m in MODULES.values()}
 
