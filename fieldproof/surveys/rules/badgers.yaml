@@ -45,18 +45,53 @@ rules:
       taxa: [Meles meles]
       jurisdiction: England
     source:
-      publisher: Natural England
-      document_title: "Badgers: advice for making planning decisions (standing advice)"
-      version_or_updated_date: "unknown"
-      section: "survey timetable"
-      url: "https://www.gov.uk/guidance/badgers-advice-for-making-planning-decisions"
-      source_status: unresolved
+      publisher: Natural England / Defra
+      document_title: "Protected species and development: advice for local planning authorities"
+      version_or_updated_date: "last updated 7 April 2025"
+      section: "Table 2. Survey timetable"
+      url: "https://www.gov.uk/guidance/protected-species-and-development-advice-for-local-planning-authorities"
+      source_status: verified
     implementation:
       status: encoded
       code_ref: "fieldproof/surveys/modules/badgers.py::_bait_marking_window"
       test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: BDG-METHOD-SCOPE
+    title: "Visit methods are recognisable sett-survey methods"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/badgers.py::_method_scope"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: BDG-SETT-TYPE
+    title: "Each sett records its classification (e.g. main, annexe, satellite)"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/badgers.py::_sett_classification"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - {id: BDG-REPORT-EFFORT, title: "Report states survey effort, conditions or authorisation", category: methodology, rule_type: review_required, severity: medium}
   - id: BDG-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed"
+    title: "Protocol conditions are not assessed (bait-marking territory mapping effort detail)"
     category: methodology
     rule_type: not_assessed
     severity: medium

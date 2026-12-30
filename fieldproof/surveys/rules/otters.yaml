@@ -42,18 +42,36 @@ rules:
     severity: medium
     applicability: {methods: [walkover_sign_survey], jurisdiction: England}
     source:
-      publisher: Natural England
-      document_title: "Otters: advice for making planning decisions (standing advice)"
-      version_or_updated_date: "2025-04-07"
-      section: "survey considerations (exact section pending confirmation)"
-      url: "https://www.gov.uk/guidance/otters-advice-for-making-planning-decisions"
-      source_status: unresolved
+      publisher: English Nature (now Natural England)
+      document_title: "Monitoring the Otter (IN112, Conserving Natura 2000 Rivers Monitoring Series No. 10)"
+      version_or_updated_date: "2003"
+      section: "survey timing and weather"
+      url: "https://publications.naturalengland.org.uk/publication/78009"
+      source_status: verified
     implementation:
       status: encoded
       code_ref: "fieldproof/surveys/modules/otters.py::_weather_doc"
       test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: OTT-RECENT-WEATHER
+    title: "Visits avoid periods of heavy rain or recent flooding (otter signs are washed away)"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [walkover_sign_survey], jurisdiction: England}
+    source:
+      publisher: English Nature (now Natural England)
+      document_title: "Monitoring the Otter (IN112, Conserving Natura 2000 Rivers Monitoring Series No. 10)"
+      version_or_updated_date: "2003"
+      section: "survey timing and weather"
+      url: "https://publications.naturalengland.org.uk/publication/78009"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/otters.py::_recent_weather"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - {id: OTT-REPORT-EFFORT, title: "Report states survey effort or reach coverage", category: methodology, rule_type: review_required, severity: medium}
   - id: OTT-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed"
+    title: "Protocol conditions are not assessed (sign ageing and holt survey detail)"
     category: methodology
     rule_type: not_assessed
     severity: medium

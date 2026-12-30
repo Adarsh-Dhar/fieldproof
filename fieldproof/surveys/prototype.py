@@ -142,7 +142,14 @@ def methodology(cfg):
         docs.update({f"{P}-{suffix}": spec
                      for suffix, spec in cfg.get("report_docs", {}).items()})
         out += c.report_documents(run, docs)
-        return out + c.protocol_not_assessed(f"{P}-PROTOCOL-NOT-ASSESSED")
+        # cfg["not_assessed"] may name a narrowed residual rule id plus the
+        # specifics that remain unassessed; without it no blanket gap is
+        # emitted because sourced protocol checks are encoded per module.
+        residual = cfg.get("not_assessed")
+        if residual:
+            rule_id, _, what = residual.partition(":")
+            out += c.protocol_not_assessed(rule_id.strip(), what.strip())
+        return out
     return fn
 
 

@@ -55,10 +55,45 @@ rules:
   - {id: REP-DEPLOYMENT-DOC, title: "Refuge type and deployment date are recorded", category: methodology, rule_type: deterministic, severity: medium}
   - {id: REP-VISIT-DOC, title: "Visits record surveyor and method", category: methodology, rule_type: deterministic, severity: medium}
   - {id: REP-WEATHER-DOC, title: "Survey conditions are recorded", category: methodology, rule_type: review_required, severity: medium}
+  - id: REP-TEMPERATURE
+    title: "Air temperature is recorded and not below ~10C (reptile activity is temperature-limited)"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [artificial_refuge, visual_search], jurisdiction: England}
+    source:
+      publisher: Froglife
+      document_title: "Surveying for Reptiles: Tips, techniques and skills (Reptile Survey Booklet)"
+      version_or_updated_date: "2nd edition printed 2021"
+      section: "when to survey / weather"
+      url: "https://www.froglife.org/wp-content/uploads/2022/03/Reptile-Survey-Booklet-Nov-2021-Update.pdf"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/reptiles.py::_temperature"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: REP-SEASON
+    title: "Visits within the published reptile survey window (April to mid-October)"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [artificial_refuge, visual_search], jurisdiction: England}
+    source:
+      publisher: Natural England / Defra
+      document_title: "Protected species and development: advice for local planning authorities"
+      version_or_updated_date: "last updated 7 April 2025"
+      section: "Table 2. Survey timetable"
+      url: "https://www.gov.uk/guidance/protected-species-and-development-advice-for-local-planning-authorities"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/reptiles.py::_season"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - {id: REP-REPORT-LIMITATIONS, title: "Report states survey limitations", category: methodology, rule_type: review_required, severity: medium}
   - {id: REP-REPORT-COMPETENCE, title: "Report states surveyor competence", category: methodology, rule_type: review_required, severity: medium}
+  - {id: REP-REPORT-EFFORT, title: "Report states the survey effort", category: methodology, rule_type: review_required, severity: medium}
   - id: REP-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed (visit effort, season, weather limits)"
+    title: "Protocol conditions are not assessed (within-day timing relative to sunrise)"
     category: methodology
     rule_type: not_assessed
     severity: medium

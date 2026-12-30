@@ -25,14 +25,35 @@ def _weather_doc(run):
     return [checks.review("methodology", "OTT-WEATHER-DOC", "report",
                           "medium",
                           "survey conditions are recorded; otter sign "
-                          "surveys should document weather (England "
-                          "standing advice: survey conditions matter for "
-                          "sign detection)")]
+                          "surveys should document weather (English "
+                          "Nature IN112: sign surveys should avoid heavy "
+                          "rain and recent flooding)")]
+
+
+def _recent_weather(run):
+    """IN112 (Monitoring the Otter): avoid surveying during and shortly
+    after heavy rain or high water — spraints and other signs are washed
+    away. Recorded conditions that report flood/rain are flagged.
+    """
+    out = []
+    for v in records(run, "survey"):
+        text = c.conditions_text(v)
+        if c.WET_RE.search(text):
+            out.append(checks.review(
+                "methodology", "OTT-RECENT-WEATHER", v["id"], "medium",
+                f"{v['id']}: conditions report rain or flooding; otter "
+                "signs are easily washed away — confirm the survey "
+                "timing was suitable (IN112)", [v["id"]]))
+    return out
 
 
 CFG = {
     "prefix": "OTT",
-    "extra_checks": {"methodology": _weather_doc},
+    "extra_checks": {"methodology": lambda run: _weather_doc(run)
+                     + _recent_weather(run)},
+    "not_assessed": ("OTT-PROTOCOL-NOT-ASSESSED: sign ageing and holt "
+                     "survey detail are not recorded in the evidence "
+                     "schema"),
     "unit": {"kind": "reach", "label": "reach"},
     "record": {
         "kind": "sign", "filename": "field_signs.csv",
@@ -44,6 +65,8 @@ CFG = {
     "report_docs": {
         "REPORT-EVIDENCE": ("the type of field sign recorded",
                             ("field sign", "spraint", "sign type")),
+        "REPORT-EFFORT": ("survey effort or reach coverage",
+                          ("effort", "reach", "coverage")),
     },
 }
 
@@ -78,6 +101,7 @@ MODULE = SurveyModule(
     tables=(UNIT, p.survey_table(), RECORD),
     check_functions=p.checks_for(CFG),
     validation_status="ecologist_review_pending",
+    protocol_rules_encoded=True,
     taxon_pattern=r"otters?|lutra",
     geo_layers=("boundary", "reaches", "habitats"),
     agent_context=(

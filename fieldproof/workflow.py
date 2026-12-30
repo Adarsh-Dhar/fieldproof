@@ -20,9 +20,25 @@ from pydantic import ValidationError
 from . import agents, checks, config, deliberation, observability, reliability, report, store
 from .ingest import ingest, records
 from .surveys.registry import DEFAULT_ID, get_module, module_for_run
+from .surveys.rulebooks import load_rulebook
 
 log = logging.getLogger("fieldproof")
 squash = lambda s: re.sub(r"\s+", " ", s).strip().lower()
+
+_NOT_ASSESSED_CACHE: dict[str, frozenset] = {}
+
+
+def _not_assessed_rule_ids(module_id: str) -> frozenset:
+    """Rule ids the module's rulebook declares as not_assessed."""
+    if module_id not in _NOT_ASSESSED_CACHE:
+        try:
+            ids = frozenset(
+                r["id"] for r in load_rulebook(module_id)["rules"]
+                if r.get("rule_type") == "not_assessed")
+        except Exception:
+            ids = frozenset()
+        _NOT_ASSESSED_CACHE[module_id] = ids
+    return _NOT_ASSESSED_CACHE[module_id]
 
 
 def _norm_quote_text(s: str) -> str:
@@ -411,9 +427,14 @@ def guard(run: str, claim: dict, v: dict,
                            "claim. " + v["reasoning"])
         record_intervention("non_detection_over_gaps", proposed)
 
-    # Without encoded protocol rules, survey adequacy is unassessed, so a
+    # Without encoded protocol rules — or while any not_assessed rule still
+    # fires for this run — survey adequacy is unassessed, so a
     # non-detection can be at most partly supported.
-    if not module.protocol_rules_encoded and v["verdict"] == "supported" \
+    unassessed = any(
+        f.get("rule") in _not_assessed_rule_ids(module.id)
+        for f in store.all_(run, "finding").values())
+    if (not module.protocol_rules_encoded or unassessed) \
+            and v["verdict"] == "supported" \
             and claim.get("type") in ("absence", "species_absence"):
         proposed = v["verdict"]
         v.update(verdict="partly_supported",

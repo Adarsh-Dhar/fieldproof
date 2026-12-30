@@ -65,15 +65,58 @@ def methodology(run):
             "survey limitations", ("limitation", "constraint", "deviation")),
         "MAC-REPORT-TAXONOMY": (
             "the taxonomic resolution or identification source",
-            ("taxonomic", "identification", "resolution"))})
+            ("taxonomic", "identification", "resolution")),
+        "MAC-REPORT-EFFORT": (
+            "sampling effort such as sample duration or replicates",
+            ("effort", "duration", "replicate")),
+        "MAC-REPORT-INDICES": (
+            "the biological quality indices used (e.g. BMWP, ASPT or "
+            "RIVPACS)",
+            ("bmwp", "aspt", "rivpacs", "biotic index",
+             "biological monitoring"))})
     out += _sampling_season(run)
-    return out + c.protocol_not_assessed("MAC-PROTOCOL-NOT-ASSESSED")
+    out += _spate(run)
+    out += _sample_effort(run)
+    out += c.conditions_recorded(run, "MAC-CONDITIONS")
+    out += _method_scope(run)
+    return out + c.protocol_not_assessed(
+        "MAC-PROTOCOL-NOT-ASSESSED",
+        "quantitative effort units and replicate design detail are not "
+        "recorded in the evidence schema")
+
+
+def _spate(run):
+    """LIT 11610: avoid sampling during and soon after spates — samples
+    are not comparable and there is a safety risk. Recorded adverse
+    conditions on a visit are flagged for review.
+    """
+    out = []
+    for v in records(run, "survey"):
+        if c.WET_RE.search(c.conditions_text(v)):
+            out.append(checks.review(
+                "methodology", "MAC-SPATE", v["id"], "medium",
+                f"{v['id']}: conditions report rain or flooding; LIT "
+                "11610 says avoid sampling during and after spates",
+                [v["id"]]))
+    return out
+
+
+def _sample_effort(run):
+    """LIT 11610 samples follow a standardised effort regime (e.g. a
+    timed active sample); effort is an optional evidence field — its
+    absence is flagged so an ecologist can confirm the regime used.
+    """
+    return [checks.review(
+                "methodology", "MAC-EFFORT", s["id"], "medium",
+                f"{s['id']}: sampling effort not recorded; LIT 11610 "
+                "sampling is standardised by effort (e.g. sample "
+                "duration)", [s["id"]])
+            for s in records(run, "sample") if not c.val(s, "effort")]
 
 
 def _sampling_season(run):
-    """RIVPACS reference covers spring/summer/autumn; winter is not
-    adequately represented and winter samples are not recommended
-    (EA LIT 11610 freshwater macro-invertebrate sampling guidance).
+    """LIT 11610: RIVPACS reference covers spring/summer/autumn; winter
+    is not adequately represented and winter samples are not recommended.
     """
     out = []
     for v in records(run, "survey"):
@@ -84,6 +127,24 @@ def _sampling_season(run):
                 f"{v['id']}: winter visit; RIVPACS reference data do not "
                 "adequately represent winter sampling — confirm the "
                 "survey purpose allows it", [v["id"]]))
+    return out
+
+
+def _method_scope(run):
+    """LIT 11610 covers standard river sampling methods (kick sample,
+    Surber, boat and hand-net sampling); an unrecognised method cannot be
+    audited against the encoded rules, so it is flagged for review.
+    """
+    known = ("kick", "surber", "boat", "net", "sample", "sweep", "stone")
+    out = []
+    for s in records(run, "sample"):
+        method = c.val(s, "method").lower()
+        if method and not any(k in method for k in known):
+            out.append(checks.review(
+                "methodology", "MAC-METHOD-SCOPE", s["id"], "medium",
+                f"{s['id']}: sampling method {c.val(s, 'method')!r} is not "
+                "a recognised LIT 11610 method; confirm it is within the "
+                "scope of this rulebook", [s["id"]]))
     return out
 
 
@@ -143,7 +204,9 @@ SAMPLE = p.table("sample", "samples.csv",
                      "sampled_at": ("sampled_at", "date", "datetime",
                                     "sample_date"),
                      "sampler": ("sampler", "surveyor", "observer_id"),
-                     "method": ("method", "sampling_method")})
+                     "method": ("method", "sampling_method"),
+                     "effort": ("effort", "duration_min", "effort_minutes",
+                                "effort_description", "sample_effort")})
 
 IDENT = p.table("identification", "identifications.csv",
                 {"id", "sample_id", "taxon", "analysed_at"}, {
@@ -168,6 +231,7 @@ MODULE = SurveyModule(
     check_functions={"coverage": coverage, "timing": timing,
                      "methodology": methodology, "integrity": integrity},
     validation_status="ecologist_review_pending",
+    protocol_rules_encoded=True,
     taxon_pattern=r"macroinvertebrates?|invertebrates?|aquatic invertebrates?",
     geo_layers=("boundary", "reaches", "habitats"),
     agent_context=(

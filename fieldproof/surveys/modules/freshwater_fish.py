@@ -41,7 +41,13 @@ def _water_temperature(run):
             continue
         genus = c.val(r, "species").split(" ", 1)[0].lower()
         limit = 18 if genus in SALMONID_GENERA else 20
-        if temp > limit:
+        if temp < 10:
+            out.append(checks.review(
+                "methodology", "FISH-WATER-TEMP", r["id"], "medium",
+                f"{r['id']}: water temperature {temp:g}C is below the "
+                "preferred 10C minimum (EA best practice); confirm the "
+                "survey was effective", [r["id"]]))
+        elif temp > limit:
             out.append(checks.finding(
                 "methodology", "FISH-WATER-TEMP", r["id"], "high",
                 f"{r['id']}: water temperature {temp:g}C exceeds the "
@@ -53,9 +59,37 @@ def _water_temperature(run):
     return out
 
 
+def _survey_effort(run):
+    """EA electrofishing practice: catch per unit effort is meaningless
+    without recorded effort, and electric fishing normally requires
+    authorisation. Both are optional evidence fields on each record;
+    absence on an electric-fishing record is a review item.
+    """
+    out = []
+    for r in records(run, "record"):
+        if "electric" not in c.val(r, "method").lower():
+            continue
+        if not c.val(r, "effort"):
+            out.append(checks.review(
+                "methodology", "FISH-EFFORT", r["id"], "medium",
+                f"{r['id']}: no survey effort recorded; catch rates "
+                "cannot be compared without effort (EA best practice)",
+                [r["id"]]))
+        if not c.val(r, "authorisation"):
+            out.append(checks.review(
+                "methodology", "FISH-AUTHORISATION", r["id"], "medium",
+                f"{r['id']}: no authorisation or licence reference "
+                "recorded for electric fishing", [r["id"]]))
+    return out
+
+
 CFG = {
     "prefix": "FISH",
-    "extra_checks": {"methodology": _water_temperature},
+    "extra_checks": {"methodology": lambda run: _water_temperature(run)
+                     + _survey_effort(run)},
+    "not_assessed": ("FISH-PROTOCOL-NOT-ASSESSED: electrofishing "
+                     "equipment configuration detail is not recorded in "
+                     "the evidence schema"),
     "unit": {"kind": "waterbody", "label": "waterbody"},
     "record": {
         "kind": "record", "filename": "fish_records.csv",
@@ -69,6 +103,9 @@ CFG = {
     "report_docs": {
         "REPORT-EFFORT": ("survey effort such as effort or duration",
                           ("effort", "duration", "person hours")),
+        "REPORT-LICENCE": ("licence or authorisation for electric "
+                           "fishing",
+                           ("licence", "authorisation", "permit")),
     },
 }
 
@@ -95,7 +132,11 @@ RECORD = p.table("record", "fish_records.csv",
                       "count": ("count", "total", "individuals"),
                       "life_stage": ("life_stage", "size_class"),
                       "water_temperature": ("water_temperature",
-                                            "water_temp", "temperature")})
+                                            "water_temp", "temperature"),
+                      "effort": ("effort", "effort_duration_min",
+                                 "duration_min", "effort_description"),
+                      "authorisation": ("authorisation", "licence_ref",
+                                        "permit", "authority")})
 
 MODULE = SurveyModule(
     id="england.freshwater_fish_survey",
@@ -108,6 +149,7 @@ MODULE = SurveyModule(
     tables=(UNIT, p.survey_table(), RECORD),
     check_functions=p.checks_for(CFG),
     validation_status="ecologist_review_pending",
+    protocol_rules_encoded=True,
     taxon_pattern=r"fish|freshwater fish",
     geo_layers=("boundary", "waterbodies", "habitats"),
     agent_context=(

@@ -61,6 +61,7 @@ def test_validation_flags_unresolved_deterministic_rule():
     for r in bad["rules"]:
         if r["id"] == "OTT-WEATHER-DOC":
             r["rule_type"] = "deterministic"
+            r["source"]["source_status"] = "unresolved"
     # Exercise the validator logic directly on the mutated structure.
     problems = []
     for r in bad["rules"]:

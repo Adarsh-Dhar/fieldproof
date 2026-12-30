@@ -53,8 +53,61 @@ rules:
       status: encoded
       code_ref: "fieldproof/surveys/modules/pollinators.py::_fit_window"
       test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - {id: POL-WEATHER, title: "Survey conditions are recorded", category: methodology, rule_type: review_required, severity: medium}
+  - id: POL-WEATHER-CRITERIA
+    title: "Count weather meets FIT Count criteria (13C+ sunny / 15C+ cloudy; no rain or strong wind)"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [ukpoms_fit_count], jurisdiction: England}
+    source:
+      publisher: UK Pollinator Monitoring Scheme (UKPoMS)
+      document_title: "FIT Count survey guidance"
+      version_or_updated_date: "v7"
+      section: "weather conditions"
+      url: "https://ukpoms.org.uk/sites/default/files/pdf/FIT%20Count%20survey%20guidance%20v7.pdf"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/pollinators.py::_fit_weather"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: POL-FIT-DURATION
+    title: "Counts record the 10-minute FIT Count duration"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [ukpoms_fit_count], jurisdiction: England}
+    source:
+      publisher: UK Pollinator Monitoring Scheme (UKPoMS)
+      document_title: "FIT Count survey guidance"
+      version_or_updated_date: "v7"
+      section: "how to carry out a FIT count"
+      url: "https://ukpoms.org.uk/sites/default/files/pdf/FIT%20Count%20survey%20guidance%20v7.pdf"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/pollinators.py::_fit_parameters"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: POL-FIT-PATCH
+    title: "Counts record the marked 50x50 cm FIT Count patch"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [ukpoms_fit_count], jurisdiction: England}
+    source:
+      publisher: UK Pollinator Monitoring Scheme (UKPoMS)
+      document_title: "FIT Count survey guidance"
+      version_or_updated_date: "v7"
+      section: "how to carry out a FIT count"
+      url: "https://ukpoms.org.uk/sites/default/files/pdf/FIT%20Count%20survey%20guidance%20v7.pdf"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/pollinators.py::_fit_parameters"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - {id: POL-REPORT-EFFORT, title: "Report states the count duration and weather recorded", category: methodology, rule_type: review_required, severity: medium}
   - id: POL-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed (10-minute duration, 50x50cm patch, floral units, temperature/wind/weather thresholds, insect groups)"
+    title: "Protocol conditions are not assessed (patch position on the flower and floral-unit counts)"
     category: methodology
     rule_type: not_assessed
     severity: medium

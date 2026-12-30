@@ -42,12 +42,12 @@ rules:
     severity: medium
     applicability: {methods: [edna], taxa: [Triturus cristatus], jurisdiction: England}
     source:
-      publisher: Natural England
-      document_title: "Technical Advice Note WC1067 / NECR476 evidence review for GCN eDNA monitoring protocols"
-      version_or_updated_date: "unknown"
+      publisher: Defra / Natural England
+      document_title: "WC1067 Appendix 5 Technical Advice Note - great crested newt eDNA surveillance protocol (Biggs et al. 2014)"
+      version_or_updated_date: "September 2014"
       section: "sampling window"
-      url: "https://publications.naturalengland.org.uk/publication/6200035650568192"
-      source_status: unresolved
+      url: "https://randd.defra.gov.uk/ProjectDetails?ProjectId=18650"
+      source_status: verified
     implementation:
       status: encoded
       code_ref: "fieldproof/surveys/modules/gcn_edna.py::_sampling_window"
@@ -60,18 +60,121 @@ rules:
     applicability: {methods: [edna], jurisdiction: England}
     source:
       publisher: Natural England
-      document_title: "Technical Advice Note WC1067 / NECR476 evidence review for GCN eDNA monitoring protocols"
-      version_or_updated_date: "unknown"
+      document_title: "An evidence review for great crested newt eDNA monitoring protocols (NECR476, Edition 1)"
+      version_or_updated_date: "published 18 May 2023"
       section: "laboratory standard"
       url: "https://publications.naturalengland.org.uk/publication/6200035650568192"
-      source_status: unresolved
+      source_status: verified
     implementation:
       status: encoded
       code_ref: "fieldproof/surveys/modules/gcn_edna.py::methodology"
       test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: GCN-POND-RESAMPLE
+    title: "A pond has at most one eDNA sample per season under the WC1067 protocol"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [edna], jurisdiction: England}
+    source:
+      publisher: Defra / Natural England
+      document_title: "WC1067 Appendix 5 Technical Advice Note - great crested newt eDNA surveillance protocol (Biggs et al. 2014)"
+      version_or_updated_date: "September 2014"
+      section: "field water sample collection protocol"
+      url: "https://randd.defra.gov.uk/ProjectDetails?ProjectId=18650"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/gcn_edna.py::_pond_resample"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: GCN-LAB-TURNAROUND
+    title: "Samples reach the laboratory promptly (about 10 working days)"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [edna], jurisdiction: England}
+    source:
+      publisher: Defra / Natural England
+      document_title: "WC1067 Appendix 5 Technical Advice Note - great crested newt eDNA surveillance protocol (Biggs et al. 2014)"
+      version_or_updated_date: "September 2014"
+      section: "laboratory analysis"
+      url: "https://randd.defra.gov.uk/ProjectDetails?ProjectId=18650"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/gcn_edna.py::_lab_turnaround"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: GCN-SAMPLE-PROTOCOL
+    title: "WC1067 sampling detail is recorded (sub-sample count, pooled volume, preservation)"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [edna], jurisdiction: England}
+    source:
+      publisher: Defra / Natural England
+      document_title: "WC1067 Appendix 5 Technical Advice Note - great crested newt eDNA surveillance protocol (Biggs et al. 2014)"
+      version_or_updated_date: "September 2014"
+      section: "field water sample collection protocol"
+      url: "https://randd.defra.gov.uk/ProjectDetails?ProjectId=18650"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/gcn_edna.py::_sample_protocol"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: GCN-SUBSAMPLES
+    title: "Sub-sample count matches the WC1067 protocol (20 per pond)"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [edna], jurisdiction: England}
+    source:
+      publisher: Defra / Natural England
+      document_title: "WC1067 Appendix 5 Technical Advice Note - great crested newt eDNA surveillance protocol (Biggs et al. 2014)"
+      version_or_updated_date: "September 2014"
+      section: "field water sample collection protocol"
+      url: "https://randd.defra.gov.uk/ProjectDetails?ProjectId=18650"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/gcn_edna.py::_sample_protocol"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: GCN-PRESERVATION
+    title: "Sample preservation is ethanol-based per WC1067 App.5"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [edna], jurisdiction: England}
+    source:
+      publisher: Defra / Natural England
+      document_title: "WC1067 Appendix 5 Technical Advice Note - great crested newt eDNA surveillance protocol (Biggs et al. 2014)"
+      version_or_updated_date: "September 2014"
+      section: "field water sample collection protocol"
+      url: "https://randd.defra.gov.uk/ProjectDetails?ProjectId=18650"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/gcn_edna.py::_sample_protocol"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: GCN-LAB-METHOD
+    title: "Laboratory method is recorded against the WC1067 protocol"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [edna], jurisdiction: England}
+    source:
+      publisher: Defra / Natural England
+      document_title: "WC1067 Appendix 5 Technical Advice Note - great crested newt eDNA surveillance protocol (Biggs et al. 2014)"
+      version_or_updated_date: "September 2014"
+      section: "laboratory analysis"
+      url: "https://randd.defra.gov.uk/ProjectDetails?ProjectId=18650"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/gcn_edna.py::_lab_method"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - {id: GCN-REPORT-LIMITATIONS, title: "Report states survey limitations", category: methodology, rule_type: review_required, severity: medium}
+  - {id: GCN-REPORT-PROTOCOL, title: "Report documents sample collection, preservation and submission to the laboratory", category: methodology, rule_type: review_required, severity: medium}
   - id: GCN-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed (sample volume, handling, storage, chain of custody detail, lab method)"
+    title: "Protocol conditions are not assessed (sub-sample spatial distribution and laboratory internal QC)"
     category: methodology
     rule_type: not_assessed
     severity: medium

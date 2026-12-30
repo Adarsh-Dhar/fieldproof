@@ -33,9 +33,105 @@ def _fit_window(run):
     return out
 
 
+def _fit_weather(run):
+    """UKPoMS FIT Count guidance v7: counts are valid at 13C+ in sunny
+    conditions or 15C+ in cloudy/overcast conditions; avoid rain and
+    strong wind. Temperature is read from a structured field or parsed
+    from recorded conditions; unsuitable or unrecorded weather is a
+    review item.
+    """
+    out = []
+    for v in records(run, "survey"):
+        text = c.conditions_text(v)
+        temp = c.record_temperature(run, v)
+        if c.WET_RE.search(text) or c.WIND_RE.search(text):
+            out.append(checks.review(
+                "methodology", "POL-WEATHER-CRITERIA", v["id"], "medium",
+                f"{v['id']}: conditions report rain or strong wind; "
+                "UKPoMS FIT counts should avoid both", [v["id"]]))
+            continue
+        if temp is None:
+            out.append(checks.review(
+                "methodology", "POL-WEATHER-CRITERIA", v["id"], "medium",
+                f"{v['id']}: no temperature recorded; FIT counts need "
+                "13C+ (sunny) or 15C+ (cloudy)", [v["id"]]))
+        elif temp < 13:
+            out.append(checks.review(
+                "methodology", "POL-WEATHER-CRITERIA", v["id"], "medium",
+                f"{v['id']}: temperature {temp:g}C is below the FIT "
+                "13C minimum", [v["id"]]))
+        elif temp < 15 and c.CLOUDY_RE.search(text) \
+                and not c.SUNNY_RE.search(text):
+            out.append(checks.review(
+                "methodology", "POL-WEATHER-CRITERIA", v["id"], "medium",
+                f"{v['id']}: {temp:g}C in cloudy conditions; FIT counts "
+                "need 15C+ when it is not sunny", [v["id"]]))
+    return out
+
+
+def _fit_parameters(run):
+    """UKPoMS FIT Count: a 10-minute count of insects on a marked
+    50x50 cm patch of a target flower. Duration and patch size are
+    optional per-observation fields; recorded values that contradict the
+    protocol — or their absence across a visit's records — are flagged.
+    """
+    out = []
+    by_visit = {}
+    for r in records(run, "observation"):
+        by_visit.setdefault(c.val(r, "visit_id"), []).append(r)
+    for vid, rows in by_visit.items():
+        durations = [checks.number(r.get("duration_min")) for r in rows]
+        durations = [d for d in durations if d is not None]
+        if not durations:
+            out.append(checks.review(
+                "methodology", "POL-FIT-DURATION", vid or "site",
+                "medium",
+                "FIT count duration not recorded; the protocol is a "
+                "10-minute count", [rows[0]["id"]]))
+        elif any(d != 10 for d in durations):
+            out.append(checks.review(
+                "methodology", "POL-FIT-DURATION", vid, "medium",
+                f"Recorded count durations {sorted(set(durations))} min; "
+                "the FIT Count protocol is 10 minutes", [r["id"]
+                                                         for r in rows]))
+        patches = [c.val(r, "patch_area") for r in rows]
+        patches = [p for p in patches if p]
+        if not patches:
+            out.append(checks.review(
+                "methodology", "POL-FIT-PATCH", vid or "site", "medium",
+                "FIT count patch size not recorded; the protocol uses a "
+                "marked 50x50 cm patch", [rows[0]["id"]]))
+        elif any(not _is_fit_patch(p) for p in patches):
+            out.append(checks.review(
+                "methodology", "POL-FIT-PATCH", vid, "medium",
+                f"Recorded patch sizes {sorted(set(patches))} do not "
+                "match the 50x50 cm FIT Count patch; confirm the "
+                "survey design", [r["id"] for r in rows]))
+    return out
+
+
+def _is_fit_patch(text: str) -> bool:
+    """Accept '50x50', '50 x 50 cm', '0.25' m² or '2500' cm² style values."""
+    t = text.lower().replace(" ", "")
+    if "50x50" in t:
+        return True
+    try:
+        return float(t.rstrip("cm²")) in (0.25, 2500.0)
+    except ValueError:
+        return False
+
+
+def _methodology(run):
+    return _fit_window(run) + _fit_weather(run) + _fit_parameters(run) \
+        + c.conditions_recorded(run, "POL-WEATHER")
+
+
 CFG = {
     "prefix": "POL",
-    "extra_checks": {"methodology": _fit_window},
+    "extra_checks": {"methodology": _methodology},
+    "not_assessed": ("POL-PROTOCOL-NOT-ASSESSED: the position of the "
+                     "50x50 cm patch on the flower and floral-unit counts "
+                     "are not recorded in the evidence schema"),
     "survey": True,
     "record": {
         "kind": "observation", "filename": "pollinator_observations.csv",
@@ -51,6 +147,8 @@ CFG = {
     "report_docs": {
         "REPORT-SUBSTRATE": ("the flowers or substrates surveyed",
                              ("flower", "substrate", "forage")),
+        "REPORT-EFFORT": ("the count duration and weather recorded",
+                          ("duration", "weather", "conditions")),
     },
 }
 
@@ -65,7 +163,11 @@ RECORD = p.table("observation", "pollinator_observations.csv",
                      "count_type": ("count_type", "count_category"),
                      "substrate": ("substrate", "flower", "visited_plant"),
                      "observer": ("observer", "surveyor", "observer_id"),
-                     "method": ("method", "survey_method")})
+                     "method": ("method", "survey_method"),
+                     "duration_min": ("duration_min", "count_duration_min",
+                                      "duration", "duration_minutes"),
+                     "patch_area": ("patch_area", "patch_size", "plot_size",
+                                    "plot_area")})
 
 MODULE = SurveyModule(
     id="england.pollinator_survey",
@@ -77,6 +179,7 @@ MODULE = SurveyModule(
     tables=(p.survey_table(), RECORD),
     check_functions=p.checks_for(CFG),
     validation_status="ecologist_review_pending",
+    protocol_rules_encoded=True,
     taxon_pattern=r"pollinators?|bees?|hoverflies?|apidae|syrphidae",
     geo_layers=("boundary", "survey_points", "habitats"),
     agent_context=(

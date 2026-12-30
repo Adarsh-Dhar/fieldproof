@@ -1,8 +1,10 @@
 """Method-neutral evidence checks shared by the non-NBW modules.
 
-These test traceability and completeness only. None of them encodes a season,
-visit count, interval or other ecological threshold.
+These test traceability and completeness only. Protocol thresholds that do
+encode sourced ecological requirements live in the per-module check
+functions, each citing its guidance source in the module rulebook.
 """
+import re
 from datetime import date, datetime
 
 from shapely.geometry import Point
@@ -127,6 +129,39 @@ def matches_visit_date(run, rule, kind, date_field, visit_field="survey_id"):
     return out
 
 
+def in_window(day: date, start, end) -> bool:
+    """Inclusive (month, day) window within one calendar year."""
+    return start <= (day.month, day.day) <= end
+
+
+def season(run, rule, start_md, end_md, description,
+           severity="medium"):
+    """Review finding per visit outside a sourced survey window."""
+    out = []
+    for v in records(run, "survey"):
+        day = parse_date(v.get("survey_date"))
+        if day is not None and not in_window(day, start_md, end_md):
+            out.append(checks.review(
+                "methodology", rule, v["id"], severity,
+                f"{v['id']}: visit outside {description}; confirm the "
+                "survey purpose allows it", [v["id"]]))
+    return out
+
+
+def conditions_recorded(run, rule, kinds=("survey",)):
+    """Each visit should record weather or survey conditions."""
+    out = []
+    for kind in kinds:
+        for v in records(run, kind):
+            if not (val(v, "conditions") or val(v, "weather_notes")):
+                out.append(checks.review(
+                    "methodology", rule, v["id"], "medium",
+                    f"{v['id']}: no survey conditions recorded; sign and "
+                    "count detectability is weather-dependent",
+                    [v["id"]]))
+    return out
+
+
 def report_documents(run, rules):
     """Keyword presence only; a miss is a question, never a failure."""
     text = "\n".join(p["text"] for p in records(run, "page")).lower()
@@ -140,8 +175,45 @@ def report_documents(run, rules):
             if not any(p in text for p in phrases)]
 
 
-def protocol_not_assessed(rule):
+def protocol_not_assessed(rule, what=""):
+    detail = f" ({what})" if what else ""
     return [checks.review("methodology", rule, "report", "medium",
-                          "Season, effort and protocol conditions are not "
-                          "encoded for this prototype module and were NOT "
-                          "assessed; an ecologist must assess them")]
+                          "Part of the survey protocol is not assessed"
+                          f"{detail}; an ecologist must assess it")]
+
+
+TEMP_RE = re.compile(r"(\d+(?:\.\d+)?)\s*°?\s*C\b", re.IGNORECASE)
+
+# Free-text conditions that make sign/count detection unreliable. Kept
+# deliberately narrow: only unambiguous adverse terms, never "dry"/"light".
+WET_RE = re.compile(r"\b(rain|raining|rainfall|wet|shower|flood|flooding|"
+                    r"storm|snow|sleet|monsoon)\b", re.IGNORECASE)
+WIND_RE = re.compile(r"\b(heavy|strong|gale|storm).{0,12}wind|"
+                     r"\bwindy\b|\bhigh wind\b", re.IGNORECASE)
+SUNNY_RE = re.compile(r"\b(sun|sunny|sunshine|clear|bright)\b|"
+                      r"\d+\s*%", re.IGNORECASE)
+CLOUDY_RE = re.compile(r"\b(cloud|cloudy|overcast|grey|gray| dull)\b",
+                       re.IGNORECASE)
+
+
+def conditions_text(rec) -> str:
+    """All recorded condition/weather text on a visit or weather record."""
+    return " ".join(str(rec.get(k) or "")
+                    for k in ("conditions", "weather_notes", "conditions_desc",
+                              "weather"))
+
+
+def temperature_c(text: str):
+    """First 'NN C'/'NN°C' reading in free text; None when absent."""
+    m = TEMP_RE.search(text or "")
+    return float(m.group(1)) if m else None
+
+
+def record_temperature(run, visit):
+    """Structured temperature field first, then free-text conditions."""
+    for key in ("air_temperature_c", "temperature_c", "air_temp", "temp_c",
+                "water_temperature"):
+        n = checks.number(visit.get(key))
+        if n is not None:
+            return n
+    return temperature_c(conditions_text(visit))

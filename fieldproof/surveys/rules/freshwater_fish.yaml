@@ -43,17 +43,52 @@ rules:
     applicability: {methods: [electrofishing], jurisdiction: England}
     source:
       publisher: Environment Agency
-      document_title: "Development of best practice for Agency electric fishing operations"
-      version_or_updated_date: "unknown"
-      section: "water temperature / fish welfare (exact section pending confirmation)"
+      document_title: "Development of best practice for Agency electric fishing operations (SW2-054)"
+      version_or_updated_date: "SW2-054"
+      section: "fish welfare / water temperature"
       url: "https://assets.publishing.service.gov.uk/media/5a7ca6c6e5274a2f304ef392/sw2-054-ts-e-e.pdf"
       source_status: verified
     implementation:
-      status: partially_encoded
+      status: encoded
       code_ref: "fieldproof/surveys/modules/freshwater_fish.py::_water_temperature"
       test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: FISH-EFFORT
+    title: "Electric-fishing records carry survey effort"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [electrofishing], jurisdiction: England}
+    source:
+      publisher: Environment Agency
+      document_title: "Electric fishing operations: equipment and working practices (OI 993_08)"
+      version_or_updated_date: "published 29 May 2019"
+      section: "working procedures / survey records"
+      url: "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/806271/EA_electrofishing_SOP.pdf"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/freshwater_fish.py::_survey_effort"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: FISH-AUTHORISATION
+    title: "Electric-fishing records carry an authorisation or licence reference"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [electrofishing], jurisdiction: England}
+    source:
+      publisher: Environment Agency
+      document_title: "Electric fishing operations: equipment and working practices (OI 993_08)"
+      version_or_updated_date: "published 29 May 2019"
+      section: "scope / permissions"
+      url: "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/806271/EA_electrofishing_SOP.pdf"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/freshwater_fish.py::_survey_effort"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - {id: FISH-REPORT-LICENCE, title: "Report states licence or authorisation for electric fishing", category: methodology, rule_type: review_required, severity: medium}
   - id: FISH-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed (equipment, effort, authorisation, handling)"
+    title: "Protocol conditions are not assessed (electrofishing equipment configuration detail)"
     category: methodology
     rule_type: not_assessed
     severity: medium

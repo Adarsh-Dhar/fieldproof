@@ -36,26 +36,34 @@ def methodology(run):
         "BRD-REPORT-LIMITATIONS": ("survey limitations",
                                    ("limitation", "constraint", "deviation")),
         "BRD-REPORT-CODES": ("the source of breeding behaviour codes",
-                             ("breeding code", "behaviour code", "evidence code"))})
+                             ("breeding code", "behaviour code", "evidence code")),
+        "BRD-REPORT-EFFORT": ("visit duration or other survey effort",
+                              ("effort", "duration", "person-hours",
+                               "person hours"))})
     out += _visit_effort(run)
     out += _season(run)
-    return out + c.protocol_not_assessed("BRD-PROTOCOL-NOT-ASSESSED")
+    out += c.conditions_recorded(run, "BRD-WEATHER")
+    return out + c.protocol_not_assessed(
+        "BRD-PROTOCOL-NOT-ASSESSED",
+        "visit start times relative to sunrise and any playback use are "
+        "not recorded in the evidence schema")
 
 
 def _season(run):
-    """Breeding bird surveys target the breeding season (roughly March to
-    July in England). Bird Survey Guidelines; flagged as review because the
-    breeding season varies with species and latitude.
+    """BSG survey planning: the breeding bird survey season is taken to
+    run from mid-March until early July in the UK. Species and latitude
+    shift detectability, so out-of-window visits are review items, not
+    failures.
     """
     out = []
     for v in records(run, "survey"):
         day = c.parse_date(v.get("survey_date"))
-        if day is not None and not (3 <= day.month <= 7):
+        if day is not None and not c.in_window(day, (3, 15), (7, 10)):
             out.append(checks.review(
                 "methodology", "BRD-SEASON", v["id"], "medium",
-                f"{v['id']}: visit outside the typical breeding season "
-                "(March-July); confirm the survey objective allows it",
-                [v["id"]]))
+                f"{v['id']}: visit outside the BSG breeding season "
+                "(mid-March to early July); confirm the survey objective "
+                "allows it", [v["id"]]))
     return out
 
 
@@ -140,6 +148,7 @@ MODULE = SurveyModule(
     check_functions={"coverage": coverage, "timing": timing,
                      "methodology": methodology, "integrity": integrity},
     validation_status="ecologist_review_pending",
+    protocol_rules_encoded=True,
     taxon_pattern=r"(?:breeding\s+|nesting\s+)?birds?|nests?",
     geo_layers=("boundary", "habitats", "transects", "survey_points"),
     agent_context=(

@@ -69,8 +69,55 @@ def methodology(run):
         "REP-REPORT-LIMITATIONS": ("survey limitations",
                                    ("limitation", "constraint", "deviation")),
         "REP-REPORT-COMPETENCE": ("surveyor competence or licence",
-                                  ("competence", "licence", "experience"))})
-    return out + c.protocol_not_assessed("REP-PROTOCOL-NOT-ASSESSED")
+                                  ("competence", "licence", "experience")),
+        "REP-REPORT-EFFORT": ("the survey effort, such as the number of "
+                              "refuges checked or person-hours",
+                              ("effort", "person-hours", "person hours",
+                               "refuges checked"))})
+    out += _season(run)
+    out += _temperature(run)
+    return out + c.protocol_not_assessed(
+        "REP-PROTOCOL-NOT-ASSESSED",
+        "within-day timing relative to sunrise cannot be verified from "
+        "the evidence schema")
+
+
+def _temperature(run):
+    """Reptile activity is strongly temperature-dependent; cold visits
+    detect little. Froglife's Reptile Survey Booklet expects surveys in
+    warm, dry conditions — a recorded temperature below 10 C is flagged
+    for review, and visits with no derivable temperature are flagged once
+    per visit so the gap is visible rather than silent.
+    """
+    out = []
+    for v in records(run, "survey"):
+        temp = c.record_temperature(run, v)
+        if temp is None:
+            out.append(checks.review(
+                "methodology", "REP-TEMPERATURE", v["id"], "medium",
+                f"{v['id']}: no air temperature recorded; reptile "
+                "detectability is strongly temperature-dependent",
+                [v["id"]]))
+        elif temp < 10:
+            out.append(checks.review(
+                "methodology", "REP-TEMPERATURE", v["id"], "medium",
+                f"{v['id']}: air temperature {temp:g}C is below ~10C; "
+                "reptile activity is limited in cold weather — confirm "
+                "the survey was effective", [v["id"]]))
+    return out
+
+
+def _season(run):
+    """NE/Defra protected-species standing advice, Table 2 survey
+    timetable: reptiles are surveyed April to mid-October in England.
+    Froglife's Reptile Survey Booklet (2nd ed. 2021) gives the active
+    period as March to October with peak months April/May — the NE window
+    is the planning-level requirement, so out-of-window visits are review
+    items, not failures.
+    """
+    return c.season(run, "REP-SEASON", (4, 1), (10, 15),
+                    "the published reptile survey window (April to "
+                    "mid-October, NE standing advice Table 2)")
 
 
 def integrity(run):
@@ -121,7 +168,10 @@ MODULE = SurveyModule(
         _spec("survey", "survey_visits.csv", {"id", "survey_date"},
               {"id": ("visit_id", "id"),
                "survey_date": ("visit_date", "survey_date"),
-               "surveyor": ("surveyor", "surveyor_id")}),
+               "surveyor": ("surveyor", "surveyor_id"),
+               "air_temperature_c": ("air_temperature_c", "temperature_c",
+                                     "air_temp", "temp_c"),
+               "start_time": ("start_time", "visit_start")}),
         _spec("refuge_check", "refuge_checks.csv",
               {"id", "refuge_id", "visit_id", "checked_at"},
               {"id": ("check_id", "id"), **SPECIES}),
@@ -135,6 +185,7 @@ MODULE = SurveyModule(
     check_functions={"coverage": coverage, "timing": timing,
                      "methodology": methodology, "integrity": integrity},
     validation_status="ecologist_review_pending",
+    protocol_rules_encoded=True,
     taxon_pattern=r"reptiles?|lizards?|snakes?|slow[- ]?worms?|adders?",
     geo_layers=("boundary", "habitats"),
     agent_context=(

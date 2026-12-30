@@ -1,6 +1,6 @@
 # Rulebook source audit
 
-Generated: 2026-12-30T16:58:36+00:00
+Generated: 2026-12-30T18:54:41+00:00
 
 Scope: the 11 non-NBW survey module rulebooks under `fieldproof/surveys/rules/`. The NBW rulebook (`fieldproof/rules.yaml`) uses its own established per-rule source schema and is not covered by this audit.
 
@@ -10,26 +10,21 @@ Every module remains `pending_ecologist_review`. Nothing in this document consti
 
 No structural validation problems.
 
-### Sources explicitly unresolved (section/document pending confirmation)
-
-- `BDG-BAIT-MARKING-WINDOW` — Natural England — Badgers: advice for making planning decisions (standing advice) (unknown); section: survey timetable; status: unresolved
-
 ### Timing/methodology rules on the internal FieldProof source (evidence-completeness checks; review whether any encode ecological claims)
 
 - `BDG-CHRONOLOGY` — Visit, record and analysis dates are consistent
 - `BDG-VISIT-DOC` — Visits record surveyor and method
 - `BDG-RECORD-DOC` — Records carry the required documentation fields
 - `BDG-REPORT-LIMITATIONS` — Report states survey limitations
-- `BDG-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed
+- `BDG-METHOD-SCOPE` — Visit methods are recognisable sett-survey methods
+- `BDG-SETT-TYPE` — Each sett records its classification (e.g. main, annexe, satellite)
+- `BDG-REPORT-EFFORT` — Report states survey effort, conditions or authorisation
+- `BDG-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed (bait-marking territory mapping effort detail)
 - `BDG-REPORT-EVIDENCE` — Report states the type of field sign recorded
 
 ## england.breeding_bird_site_survey
 
 No structural validation problems.
-
-### Sources explicitly unresolved (section/document pending confirmation)
-
-- `BRD-SEASON` — Bird Survey Guidelines partnership (BTO/JNCC/Natural England/BSD) — Bird Survey Guidelines - Survey methodology (unknown); section: survey timings / breeding season; status: unresolved
 
 ### Timing/methodology rules on the internal FieldProof source (evidence-completeness checks; review whether any encode ecological claims)
 
@@ -38,15 +33,13 @@ No structural validation problems.
 - `BRD-COUNT-TYPE` — Count type is explicit
 - `BRD-REPORT-LIMITATIONS` — Report states survey limitations
 - `BRD-REPORT-CODES` — Report states the source of behaviour codes
+- `BRD-REPORT-EFFORT` — Report states visit duration or other survey effort
+- `BRD-WEATHER` — Survey conditions are recorded
 - `BRD-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed
 
 ## england.butterfly_transect
 
 No structural validation problems.
-
-### Sources explicitly unresolved (section/document pending confirmation)
-
-- `BFT-SEASON` — UKBMS (Butterfly Conservation / CEH / BTO / JNCC partnership) — G2 Transect field guidance notes (unknown); section: when to make transect counts; status: unresolved
 
 ### Timing/methodology rules on the internal FieldProof source (evidence-completeness checks; review whether any encode ecological claims)
 
@@ -54,7 +47,9 @@ No structural validation problems.
 - `BFT-VISIT-DOC` — Visits record surveyor and method
 - `BFT-RECORD-DOC` — Records carry the required documentation fields
 - `BFT-REPORT-LIMITATIONS` — Report states survey limitations
-- `BFT-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed (weekly schedule, section order, recording width, weather validity rules)
+- `BFT-WEATHER` — Survey conditions are recorded
+- `BFT-REPORT-EFFORT` — Report states the transect recording width or section order
+- `BFT-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed (per-section counts and the transect recording width per visit)
 - `BFT-REPORT-ROUTE` — Report states the transect route and its completion
 - `BFT-REPORT-ENVIRONMENT` — Report states weather and survey conditions
 
@@ -62,31 +57,20 @@ No structural validation problems.
 
 No structural validation problems.
 
-### Sources explicitly unresolved (section/document pending confirmation)
-
-- `DOR-ACTIVE-SEASON` — People's Trust for Endangered Species (PTES) — Surveying dormice in different habitats (unknown); section: survey season; status: unresolved
-- `DOR-TUBE-COUNT` — People's Trust for Endangered Species (PTES) — Hazel Dormouse Conservation Handbook (2025); section: nest tube survey methods (exact section pending confirmation); status: unresolved
-
-### Rules whose source section is not pinpointed
-
-- `DOR-TUBE-COUNT` — People's Trust for Endangered Species (PTES) — Hazel Dormouse Conservation Handbook (2025); section: nest tube survey methods (exact section pending confirmation); status: unresolved
-
 ### Timing/methodology rules on the internal FieldProof source (evidence-completeness checks; review whether any encode ecological claims)
 
 - `DOR-CHRONOLOGY` — Visit, record and analysis dates are consistent
 - `DOR-VISIT-DOC` — Visits record surveyor and method
 - `DOR-RECORD-DOC` — Records carry the required documentation fields
 - `DOR-REPORT-LIMITATIONS` — Report states survey limitations
-- `DOR-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed
+- `DOR-REPORT-LICENCE` — Report states licence or authorisation for dormouse survey work
+- `DOR-REPORT-EFFORT` — Report states survey effort, such as visit frequency
+- `DOR-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed (handling of animals found)
 - `DOR-REPORT-NUTS` — Report states whether nut searches or other methods were used
 
 ## england.freshwater_fish_survey
 
 No structural validation problems.
-
-### Rules whose source section is not pinpointed
-
-- `FISH-WATER-TEMP` — Environment Agency — Development of best practice for Agency electric fishing operations (unknown); section: water temperature / fish welfare (exact section pending confirmation); status: verified
 
 ### Timing/methodology rules on the internal FieldProof source (evidence-completeness checks; review whether any encode ecological claims)
 
@@ -94,17 +78,13 @@ No structural validation problems.
 - `FISH-VISIT-DOC` — Visits record surveyor and method
 - `FISH-RECORD-DOC` — Records carry the required documentation fields
 - `FISH-REPORT-LIMITATIONS` — Report states survey limitations
-- `FISH-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed (equipment, effort, authorisation, handling)
+- `FISH-REPORT-LICENCE` — Report states licence or authorisation for electric fishing
+- `FISH-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed (electrofishing equipment configuration detail)
 - `FISH-REPORT-EFFORT` — Report states survey effort
 
 ## england.gcn_edna
 
 No structural validation problems.
-
-### Sources explicitly unresolved (section/document pending confirmation)
-
-- `GCN-SAMPLING-WINDOW` — Natural England — Technical Advice Note WC1067 / NECR476 evidence review for GCN eDNA monitoring protocols (unknown); section: sampling window; status: unresolved
-- `GCN-LAB-QA` — Natural England — Technical Advice Note WC1067 / NECR476 evidence review for GCN eDNA monitoring protocols (unknown); section: laboratory standard; status: unresolved
 
 ### Timing/methodology rules on the internal FieldProof source (evidence-completeness checks; review whether any encode ecological claims)
 
@@ -114,15 +94,12 @@ No structural validation problems.
 - `GCN-LAB-DOC` — Results record laboratory and report reference
 - `GCN-LAB-CONTROLS` — Laboratory control results are available
 - `GCN-REPORT-LIMITATIONS` — Report states survey limitations
-- `GCN-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed (sample volume, handling, storage, chain of custody detail, lab method)
+- `GCN-REPORT-PROTOCOL` — Report documents sample collection, preservation and submission to the laboratory
+- `GCN-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed (sub-sample spatial distribution and laboratory internal QC)
 
 ## england.macroinvertebrate_survey
 
 No structural validation problems.
-
-### Sources explicitly unresolved (section/document pending confirmation)
-
-- `MAC-SEASON` — Environment Agency — LIT 11610 Freshwater macro-invertebrate sampling in rivers (RIVPACS guidance) (2017-12-09); section: sampling seasons; status: unresolved
 
 ### Timing/methodology rules on the internal FieldProof source (evidence-completeness checks; review whether any encode ecological claims)
 
@@ -132,19 +109,16 @@ No structural validation problems.
 - `MAC-LAB-DOC` — Identifications record analyst and reference
 - `MAC-REPORT-LIMITATIONS` — Report states survey limitations
 - `MAC-REPORT-TAXONOMY` — Report states the taxonomic resolution or identification source
-- `MAC-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed (effort, substrate, replicates, QA, BMWP/ASPT/RIVPACS outputs)
+- `MAC-CONDITIONS` — Survey conditions are recorded
+- `MAC-EFFORT` — Sample records carry effort fields (habitats, microhabitats, subsamples)
+- `MAC-REPORT-EFFORT` — Report states sample effort (habitats sampled, microhabitats, subsamples)
+- `MAC-REPORT-INDICES` — Report states the biological quality indices used (e.g. BMWP, ASPT or RIVPACS)
+- `MAC-METHOD-SCOPE` — Samples record a method within the rulebook scope (river kick sampling for RIVPACS)
+- `MAC-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed (kick-sampling effort, fixed-count duration, tolerance detail)
 
 ## england.otter_survey
 
 No structural validation problems.
-
-### Sources explicitly unresolved (section/document pending confirmation)
-
-- `OTT-WEATHER-DOC` — Natural England — Otters: advice for making planning decisions (standing advice) (2025-04-07); section: survey considerations (exact section pending confirmation); status: unresolved
-
-### Rules whose source section is not pinpointed
-
-- `OTT-WEATHER-DOC` — Natural England — Otters: advice for making planning decisions (standing advice) (2025-04-07); section: survey considerations (exact section pending confirmation); status: unresolved
 
 ### Timing/methodology rules on the internal FieldProof source (evidence-completeness checks; review whether any encode ecological claims)
 
@@ -152,7 +126,8 @@ No structural validation problems.
 - `OTT-VISIT-DOC` — Visits record surveyor and method
 - `OTT-RECORD-DOC` — Records carry the required documentation fields
 - `OTT-REPORT-LIMITATIONS` — Report states survey limitations
-- `OTT-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed
+- `OTT-REPORT-EFFORT` — Report states survey effort or reach coverage
+- `OTT-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed (sign ageing and holt survey detail)
 - `OTT-REPORT-EVIDENCE` — Report states the type of field sign recorded
 
 ## england.pollinator_survey
@@ -165,7 +140,9 @@ No structural validation problems.
 - `POL-VISIT-DOC` — Visits record surveyor and method
 - `POL-RECORD-DOC` — Records carry the required documentation fields
 - `POL-REPORT-LIMITATIONS` — Report states survey limitations
-- `POL-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed (10-minute duration, 50x50cm patch, floral units, temperature/wind/weather thresholds, insect groups)
+- `POL-WEATHER` — Survey conditions are recorded
+- `POL-REPORT-EFFORT` — Report states the count duration and weather recorded
+- `POL-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed (patch position on the flower and floral-unit counts)
 - `POL-REPORT-SUBSTRATE` — Report states the flowers or substrates surveyed
 
 ## england.reptile_presence_absence
@@ -181,15 +158,12 @@ No structural validation problems.
 - `REP-WEATHER-DOC` — Survey conditions are recorded
 - `REP-REPORT-LIMITATIONS` — Report states survey limitations
 - `REP-REPORT-COMPETENCE` — Report states surveyor competence
-- `REP-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed (visit effort, season, weather limits)
+- `REP-REPORT-EFFORT` — Report states the survey effort
+- `REP-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed (within-day timing relative to sunrise)
 
 ## england.water_vole_survey
 
 No structural validation problems.
-
-### Sources explicitly unresolved (section/document pending confirmation)
-
-- `WVO-SURVEY-WINDOW` — People's Trust for Endangered Species (PTES) — National Water Vole Monitoring Programme guidance (unknown); section: survey timing; status: unresolved
 
 ### Timing/methodology rules on the internal FieldProof source (evidence-completeness checks; review whether any encode ecological claims)
 
@@ -197,6 +171,8 @@ No structural validation problems.
 - `WVO-VISIT-DOC` — Visits record surveyor and method
 - `WVO-RECORD-DOC` — Records carry the required documentation fields
 - `WVO-REPORT-LIMITATIONS` — Report states survey limitations
-- `WVO-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed
+- `WVO-CONDITIONS` — Survey conditions are recorded
+- `WVO-REPORT-EFFORT` — Report states survey effort or reach coverage
+- `WVO-PROTOCOL-NOT-ASSESSED` — Protocol conditions are not assessed (bank habitat suitability detail)
 - `WVO-REPORT-EVIDENCE` — Report states the type of field sign recorded
 

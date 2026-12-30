@@ -38,10 +38,59 @@ def _tube_count(run):
     return []
 
 
+def _check_interval(run):
+    """PTES standardised surveys visit devices about every two weeks.
+
+    Source: PTES 'Surveying dormice in different habitats' — the
+    standardised nest-tube survey visits devices every two weeks during
+    the active season. Applies per nest box across its recorded checks.
+    """
+    by_box = {}
+    for r in records(run, "tube_check"):
+        day = c.parse_date(r.get("checked_at"))
+        if day is not None:
+            by_box.setdefault(c.val(r, "box_id"), []).append(
+                (day, r["id"]))
+    out = []
+    for box, items in by_box.items():
+        days = sorted(d for d, _ in items)
+        for a, b in zip(days, days[1:]):
+            if (b - a).days > 16:
+                ids = [i for d, i in items if d in (a, b)]
+                out.append(checks.review(
+                    "methodology", "DOR-CHECK-INTERVAL", box, "medium",
+                    f"{box}: checks on {a} and {b} are {(b - a).days} days "
+                    "apart; PTES standardised surveys visit devices about "
+                    "every two weeks — confirm the survey design",
+                    ids))
+                break
+    return out
+
+
+def _licence(run):
+    """PTES: a disturbance licence is needed to check dormouse nest
+    tubes and nest boxes. Any visit with recorded tube checks should
+    carry a licence reference; absence is a review item."""
+    checked_visits = {c.val(r, "visit_id")
+                      for r in records(run, "tube_check")}
+    visits = {c.src(v): v for v in records(run, "survey")}
+    return [checks.review(
+                "methodology", "DOR-LICENCE", v["id"], "medium",
+                f"{v['id']}: tube checks recorded but no licence or "
+                "authorisation reference; PTES guidance requires a "
+                "disturbance licence to check dormouse devices",
+                [v["id"]])
+            for vid, v in visits.items()
+            if vid in checked_visits and not c.val(v, "licence_ref")]
+
+
 CFG = {
     "prefix": "DOR",
     "extra_checks": {"methodology": (
-        lambda run: _active_season(run) + _tube_count(run))},
+        lambda run: _active_season(run) + _tube_count(run)
+        + _check_interval(run) + _licence(run))},
+    "not_assessed": ("DOR-PROTOCOL-NOT-ASSESSED: handling of any animals "
+                     "found is not recorded in the evidence schema"),
     "unit": {"kind": "nest_box", "label": "nest box",
              "established": "installed_at"},
     "record": {
@@ -55,6 +104,11 @@ CFG = {
     "report_docs": {
         "REPORT-NUTS": ("whether nut searches or other methods were used",
                         ("nut search", "nut", "search effort")),
+        "REPORT-LICENCE": ("licence or authorisation for dormouse survey "
+                           "work",
+                           ("licence", "authorisation", "disturbance")),
+        "REPORT-EFFORT": ("survey effort, such as visit frequency",
+                          ("effort", "frequency", "visits")),
     },
 }
 
@@ -78,6 +132,19 @@ RECORD = p.table("tube_check", "tube_checks.csv",
                      "species": ("species", "species_scientific_name",
                                  "scientific_name")})
 
+def _survey_table():
+    """Standard visit table plus the licence/authorisation reference that
+    PTES guidance requires for checking dormouse devices."""
+    return p.table("survey", "survey_visits.csv", {"id", "survey_date"}, {
+        "id": ("visit_id", "id", "survey_id"),
+        "survey_date": ("visit_date", "survey_date"),
+        "surveyor": ("surveyor", "surveyor_id", "observer_id"),
+        "method": ("method", "survey_method"),
+        "conditions": ("conditions", "weather_notes", "conditions_desc"),
+        "licence_ref": ("licence_ref", "licence", "licence_number",
+                        "authorisation", "license_ref")})
+
+
 MODULE = SurveyModule(
     id="england.dormouse_nest_tube",
     display_name="Dormouse nest-tube survey",
@@ -85,9 +152,10 @@ MODULE = SurveyModule(
     method="Dormouse nest-tube / nest-box device checks",
     taxa=("Muscardinus avellanarius",),
     rulebook_path=Path(__file__).parents[1] / "rules" / "dormice.yaml",
-    tables=(UNIT, p.survey_table(), RECORD),
+    tables=(UNIT, _survey_table(), RECORD),
     check_functions=p.checks_for(CFG),
     validation_status="ecologist_review_pending",
+    protocol_rules_encoded=True,
     taxon_pattern=r"dormice|hazel dormice?|muscardinus",
     geo_layers=("boundary", "nest_boxes", "habitats"),
     agent_context=(

@@ -47,10 +47,10 @@ rules:
     source:
       publisher: People's Trust for Endangered Species (PTES)
       document_title: "Surveying dormice in different habitats"
-      version_or_updated_date: "unknown"
-      section: "survey season"
+      version_or_updated_date: "web guidance, accessed 2026-12-30"
+      section: "survey season / active season"
       url: "https://ptes.org/campaigns/dormice/surveying-and-monitoring-hazel-dormice/surveying-dormice-in-different-habitats/"
-      source_status: unresolved
+      source_status: verified
     implementation:
       status: encoded
       code_ref: "fieldproof/surveys/modules/dormice.py::_active_season"
@@ -62,18 +62,54 @@ rules:
     severity: medium
     applicability: {methods: [nest_tube], taxa: [Muscardinus avellanarius], jurisdiction: England}
     source:
-      publisher: People's Trust for Endangered Species (PTES)
-      document_title: "Hazel Dormouse Conservation Handbook"
+      publisher: Mammal Society (formerly PTES)
+      document_title: "Hazel Dormouse Conservation Handbook, 3rd edition"
       version_or_updated_date: "2025"
-      section: "nest tube survey methods (exact section pending confirmation)"
-      url: "https://ptes.org/campaigns/dormice/surveying-and-monitoring-hazel-dormice/hazel-dormice-nest-tubes/"
-      source_status: unresolved
+      section: "nest tube survey methods"
+      url: "https://mammal.org.uk/ebooks/p/hazel-dormouse-conservation-handbook"
+      source_status: verified
     implementation:
-      status: partially_encoded
+      status: encoded
       code_ref: "fieldproof/surveys/modules/dormice.py::_tube_count"
       test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: DOR-CHECK-INTERVAL
+    title: "Device checks are spaced about two weeks apart (PTES standardised survey)"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [nest_tube, nest_box], jurisdiction: England}
+    source:
+      publisher: People's Trust for Endangered Species (PTES)
+      document_title: "Surveying dormice in different habitats"
+      version_or_updated_date: "web guidance, accessed 2026-12-30"
+      section: "survey effort / visit frequency"
+      url: "https://ptes.org/campaigns/dormice/surveying-and-monitoring-hazel-dormice/surveying-dormice-in-different-habitats/"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/dormice.py::_check_interval"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: DOR-LICENCE
+    title: "Tube checks are covered by a recorded licence or authorisation"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [nest_tube, nest_box], jurisdiction: England}
+    source:
+      publisher: People's Trust for Endangered Species (PTES)
+      document_title: "Hazel dormice nest tubes"
+      version_or_updated_date: "web guidance, accessed 2026-12-30"
+      section: "survey methods / licensing"
+      url: "https://ptes.org/campaigns/dormice/surveying-and-monitoring-hazel-dormice/hazel-dormice-nest-tubes/"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/dormice.py::_licence"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - {id: DOR-REPORT-LICENCE, title: "Report states licence or authorisation for dormouse survey work", category: methodology, rule_type: review_required, severity: medium}
+  - {id: DOR-REPORT-EFFORT, title: "Report states survey effort, such as visit frequency", category: methodology, rule_type: review_required, severity: medium}
   - id: DOR-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed"
+    title: "Protocol conditions are not assessed (handling of animals found)"
     category: methodology
     rule_type: not_assessed
     severity: medium

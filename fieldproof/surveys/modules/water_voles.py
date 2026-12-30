@@ -43,9 +43,82 @@ def _survey_window(run):
     return out
 
 
+def _planning_window(run):
+    """NE/Defra protected-species standing advice, Table 2 survey
+    timetable: water voles are surveyed mid-April to September in
+    England. Applies to every visit regardless of method — the NWVMP
+    programme window above is narrower and method-gated.
+    """
+    return c.season(run, "WVO-PLANNING-WINDOW", (4, 15), (9, 30),
+                    "the published water vole survey window (mid-April "
+                    "to September, NE standing advice Table 2)")
+
+
+def _nwvmp_weather(run):
+    """PTES NWVMP guidance: do not survey during flooding or heavy rain;
+    wait for signs to re-accumulate afterwards. Recorded adverse
+    conditions on an NWVMP visit are flagged for review."""
+    out = []
+    for v in records(run, "survey"):
+        if not _is_nwvmp(c.val(v, "method")):
+            continue
+        if c.WET_RE.search(c.conditions_text(v)):
+            out.append(checks.review(
+                "methodology", "WVO-NWVMP-WEATHER", v["id"], "medium",
+                f"{v['id']}: NWVMP visit recorded in rain or flooding; "
+                "the programme guidance says not to survey then — "
+                "confirm the timing was suitable", [v["id"]]))
+    return out
+
+
+def _nwvmp_effort(run):
+    """PTES NWVMP: survey one bank of a 500 m transect, taking about
+    45-60 minutes. Length and duration are optional evidence fields;
+    recorded values outside the programme design are flagged, and NWVMP
+    visits missing them are flagged so the gap is visible.
+    """
+    out = []
+    for v in records(run, "survey"):
+        if not _is_nwvmp(c.val(v, "method")):
+            continue
+        length = checks.number(v.get("transect_length_m"))
+        if length is None:
+            out.append(checks.review(
+                "methodology", "WVO-NWVMP-EFFORT", v["id"], "medium",
+                f"{v['id']}: transect length not recorded; NWVMP surveys "
+                "one bank of a 500 m transect", [v["id"]]))
+        elif length != 500:
+            out.append(checks.review(
+                "methodology", "WVO-NWVMP-EFFORT", v["id"], "medium",
+                f"{v['id']}: transect length {length:g} m recorded; NWVMP "
+                "surveys one bank of a 500 m transect", [v["id"]]))
+        duration = checks.number(v.get("duration_min"))
+        if duration is None:
+            out.append(checks.review(
+                "methodology", "WVO-NWVMP-EFFORT", v["id"], "medium",
+                f"{v['id']}: survey duration not recorded; NWVMP "
+                "guidance expects about 45-60 minutes", [v["id"]]))
+        elif not (30 <= duration <= 90):
+            out.append(checks.review(
+                "methodology", "WVO-NWVMP-EFFORT", v["id"], "medium",
+                f"{v['id']}: survey duration {duration:g} min recorded; "
+                "NWVMP guidance expects about 45-60 minutes",
+                [v["id"]]))
+    return out
+
+
+def _methodology(run):
+    return _survey_window(run) + _planning_window(run) \
+        + _nwvmp_weather(run) + _nwvmp_effort(run) \
+        + c.conditions_recorded(run, "WVO-CONDITIONS")
+
+
 CFG = {
     "prefix": "WVO",
-    "extra_checks": {"methodology": _survey_window},
+    "extra_checks": {"methodology": _methodology},
+    "not_assessed": ("WVO-PROTOCOL-NOT-ASSESSED: bank habitat suitability "
+                     "detail (burrowing substrate, water level change) is "
+                     "not recorded in the evidence schema"),
     "unit": {"kind": "reach", "label": "reach"},
     "record": {
         "kind": "observation", "filename": "vole_observations.csv",
@@ -58,6 +131,8 @@ CFG = {
     "report_docs": {
         "REPORT-EVIDENCE": ("the type of field sign recorded",
                             ("field sign", "latrine", "sign type")),
+        "REPORT-EFFORT": ("survey effort or reach coverage",
+                          ("effort", "reach", "coverage")),
     },
 }
 
@@ -84,6 +159,21 @@ RECORD = p.table("observation", "vole_observations.csv",
                      "lat": ("lat", "latitude"),
                      "lon": ("lon", "longitude", "lng")})
 
+def _survey_table():
+    """Standard visit table plus the NWVMP transect length and duration
+    fields used by the programme-effort checks."""
+    return p.table("survey", "survey_visits.csv", {"id", "survey_date"}, {
+        "id": ("visit_id", "id", "survey_id"),
+        "survey_date": ("visit_date", "survey_date"),
+        "surveyor": ("surveyor", "surveyor_id", "observer_id"),
+        "method": ("method", "survey_method"),
+        "conditions": ("conditions", "weather_notes", "conditions_desc"),
+        "transect_length_m": ("transect_length_m", "transect_length",
+                              "length_m", "transect_m"),
+        "duration_min": ("duration_min", "survey_duration_min",
+                         "duration", "duration_minutes")})
+
+
 MODULE = SurveyModule(
     id="england.water_vole_survey",
     display_name="Water vole survey",
@@ -91,9 +181,10 @@ MODULE = SurveyModule(
     method="Water vole survey (field signs and observation)",
     taxa=("Arvicola amphibius",),
     rulebook_path=Path(__file__).parents[1] / "rules" / "water_voles.yaml",
-    tables=(UNIT, p.survey_table(), RECORD),
+    tables=(UNIT, _survey_table(), RECORD),
     check_functions=p.checks_for(CFG),
     validation_status="ecologist_review_pending",
+    protocol_rules_encoded=True,
     taxon_pattern=r"water voles?|arvicola",
     geo_layers=("boundary", "reaches", "habitats"),
     agent_context=(

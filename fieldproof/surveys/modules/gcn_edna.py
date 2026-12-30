@@ -1,5 +1,5 @@
 """England great crested newt pond eDNA: evidence-traceability prototype."""
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from ... import checks
@@ -66,9 +66,135 @@ def methodology(run):
             "survey limitations", ("limitation", "constraint", "deviation")),
         "GCN-LAB-QA": (
             "the laboratory's quality assurance or accreditation",
-            ("accreditation", "quality assurance", "iso 17025", "ukas"))})
+            ("accreditation", "quality assurance", "iso 17025", "ukas")),
+        "GCN-REPORT-PROTOCOL": (
+            "how samples were collected, preserved and submitted to the "
+            "laboratory",
+            ("sample volume", "preserv", "storage", "chain of custody",
+             "filtration", "ethanol"))})
     out += _sampling_window(run)
-    return out + c.protocol_not_assessed("GCN-PROTOCOL-NOT-ASSESSED")
+    out += _pond_resample(run)
+    out += _lab_turnaround(run)
+    out += _sample_protocol(run)
+    out += _lab_method(run)
+    return out + c.protocol_not_assessed(
+        "GCN-PROTOCOL-NOT-ASSESSED",
+        "the spatial distribution of sub-samples around the pond margin "
+        "and the laboratory's internal QC cannot be verified from the "
+        "evidence schema")
+
+
+def _sample_protocol(run):
+    """WC1067 App.5 field protocol: 20 x 30 mL sub-samples pooled per pond,
+    preserved in ethanol.
+
+    The pooled volume (~600 mL), sub-sample count and preservative are
+    optional evidence fields; absence is a review item, recorded values
+    that contradict the protocol are flagged for ecologist review.
+    """
+    out = []
+    for s in records(run, "sample"):
+        count = checks.number(s.get("subsample_count"))
+        volume = checks.number(s.get("sample_volume_ml"))
+        preservative = c.val(s, "preservative").lower()
+        missing = [f for f, v in (("subsample_count", count),
+                                  ("sample_volume_ml", volume),
+                                  ("preservative", preservative)) if not v]
+        if missing:
+            out.append(checks.review(
+                "methodology", "GCN-SAMPLE-PROTOCOL", s["id"], "medium",
+                f"{s['id']}: WC1067 sampling detail not recorded: "
+                f"{', '.join(missing)}; the protocol expects 20 sub-samples "
+                "of 30 mL pooled and ethanol preservation",
+                [s["id"]]))
+        if count is not None and count != 20:
+            out.append(checks.review(
+                "methodology", "GCN-SUBSAMPLES", s["id"], "medium",
+                f"{s['id']}: {count:g} sub-samples recorded; WC1067 App.5 "
+                "expects 20 sub-samples per pond", [s["id"]]))
+        if preservative and "ethanol" not in preservative:
+            out.append(checks.review(
+                "methodology", "GCN-PRESERVATION", s["id"], "medium",
+                f"{s['id']}: preservative {c.val(s, 'preservative')!r} is "
+                "not ethanol-based; WC1067 App.5 specifies ethanol "
+                "preservation", [s["id"]]))
+    return out
+
+
+def _lab_method(run):
+    """WC1067 App.5: results must come from the prescribed laboratory
+    method; the method used is optional evidence — absence is a review
+    item so an ecologist can confirm the laboratory followed the protocol.
+    """
+    return [checks.review(
+                "methodology", "GCN-LAB-METHOD", r["id"], "medium",
+                f"{r['id']}: laboratory method not recorded; WC1067 App.5 "
+                "requires analysis by the prescribed eDNA protocol",
+                [r["id"]])
+            for r in records(run, "lab_result")
+            if not c.val(r, "method")]
+
+
+def _pond_resample(run):
+    """WC1067 App.5 protocol: a single sampling visit per pond per season.
+
+    A pond with more than one eDNA sample dated inside the published
+    window is flagged for review — replicate samples may be legitimate
+    (e.g. QC or multi-year programmes) but need ecologist confirmation.
+    """
+    by_pond = {}
+    for s in records(run, "sample"):
+        day = c.parse_date(s.get("sample_date"))
+        if day is not None and _in_edna_window(day):
+            by_pond.setdefault(c.val(s, "pond_id"), []).append(s["id"])
+    return [checks.review(
+                "methodology", "GCN-POND-RESAMPLE", pond, "medium",
+                f"Pond {pond} has {len(ids)} eDNA samples inside the "
+                "sampling window; the WC1067 protocol expects a single "
+                "sample per pond per season — confirm the survey design",
+                ids)
+            for pond, ids in by_pond.items() if len(ids) > 1]
+
+
+def _lab_turnaround(run):
+    """WC1067 App.5: samples should reach the laboratory promptly.
+
+    The advice note expects laboratory analysis within 10 working days of
+    sample receipt; measured here as analysis_date minus sample_date in
+    working days. Flagged for review, not failed — courier and batching
+    practice vary.
+    """
+    samples = {c.src(s): s for s in records(run, "sample")}
+    out = []
+    for r in records(run, "lab_result"):
+        s = samples.get(c.val(r, "sample_id"))
+        if s is None:
+            continue
+        taken, analysed = c.parse_date(s.get("sample_date")), \
+            c.parse_date(r.get("analysis_date"))
+        if taken is None or analysed is None:
+            continue
+        working = _working_days_between(taken, analysed)
+        if working is not None and working > 10:
+            out.append(checks.review(
+                "methodology", "GCN-LAB-TURNAROUND", r["id"], "medium",
+                f"{r['id']}: {working} working days between sampling and "
+                "analysis; the WC1067 protocol expects prompt laboratory "
+                "analysis (about 10 working days)",
+                [r["id"], s["id"]]))
+    return out
+
+
+def _working_days_between(start: date, end: date):
+    """Weekday count in (start, end]; None if end precedes start."""
+    if end < start:
+        return None
+    days, cur = 0, start
+    while cur < end:
+        cur += timedelta(days=1)
+        if cur.weekday() < 5:
+            days += 1
+    return days
 
 
 def _in_edna_window(day: date) -> bool:
@@ -157,16 +283,25 @@ MODULE = SurveyModule(
                "survey_date": ("visit_date", "survey_date")}),
         _spec("sample", "edna_samples.csv",
               {"id", "pond_id", "visit_id", "sample_date"},
-              {"id": ("sample_id", "id"), "sampler": ("sampler", "sampler_id")}),
+              {"id": ("sample_id", "id"), "sampler": ("sampler", "sampler_id"),
+               "sample_volume_ml": ("sample_volume_ml", "sample_volume",
+                                    "volume_ml", "pooled_volume_ml"),
+               "subsample_count": ("subsample_count", "subsamples",
+                                   "number_of_subsamples"),
+               "preservative": ("preservative", "preservation",
+                                "preservation_method", "fixative")}),
         _spec("lab_result", "lab_results.csv",
               {"id", "sample_id", "analysis_date", "result"},
               {"id": ("result_id", "id"),
                "result": ("reported_result", "result"),
-               "laboratory": ("laboratory", "laboratory_id")}),
+               "laboratory": ("laboratory", "laboratory_id"),
+               "method": ("method", "laboratory_method",
+                          "analysis_method", "lab_method")}),
     ),
     check_functions={"coverage": coverage, "timing": timing,
                      "methodology": methodology, "integrity": integrity},
     validation_status="ecologist_review_pending",
+    protocol_rules_encoded=True,
     taxon_pattern=r"great\s+crested\s+newts?|newts?|gcn|triturus(?:\s+cristatus)?",
     agent_context=(
         "Evidence is ponds, visits, eDNA samples and laboratory results. A "

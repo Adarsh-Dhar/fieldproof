@@ -43,16 +43,52 @@ rules:
     source:
       publisher: UKBMS (Butterfly Conservation / CEH / BTO / JNCC partnership)
       document_title: "G2 Transect field guidance notes"
-      version_or_updated_date: "unknown"
+      version_or_updated_date: "undated field guidance, accessed 2026-12-30"
       section: "when to make transect counts"
       url: "https://ukbms.org/sites/default/files/downloads/UKBMS%20G2%20Transect%20field%20guidance%20%20notes.pdf"
-      source_status: unresolved
+      source_status: verified
     implementation:
       status: encoded
       code_ref: "fieldproof/surveys/modules/butterfly_transects.py::_season"
       test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: BFT-VISIT-FREQUENCY
+    title: "Transect counts are weekly; large gaps reduce data quality"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [ukbms_transect], jurisdiction: England}
+    source:
+      publisher: UKBMS (Butterfly Conservation / CEH / BTO / JNCC partnership)
+      document_title: "G2 Transect field guidance notes"
+      version_or_updated_date: "undated field guidance, accessed 2026-12-30"
+      section: "when to make transect counts"
+      url: "https://ukbms.org/sites/default/files/downloads/UKBMS%20G2%20Transect%20field%20guidance%20%20notes.pdf"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/butterfly_transects.py::_visit_frequency"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - {id: BFT-WEATHER, title: "Survey conditions are recorded", category: methodology, rule_type: review_required, severity: medium}
+  - id: BFT-WEATHER-CRITERIA
+    title: "Count weather meets the UKBMS criteria (13-17C with >=60% sunshine, or >17C and not raining)"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [ukbms_transect], jurisdiction: England}
+    source:
+      publisher: UKBMS (Butterfly Conservation / CEH / BTO / JNCC partnership)
+      document_title: "G1 Monitoring Butterfly Numbers by the Transect Method - summary information for recorders"
+      version_or_updated_date: "undated recorder guidance, accessed 2026-12-30"
+      section: "weather criteria for transect walks"
+      url: "https://ukbms.org/sites/default/files/UKBMS%20G1%20Transect%20monitoring%20summary.pdf"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/butterfly_transects.py::_weather"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - {id: BFT-REPORT-EFFORT, title: "Report states the transect recording width or section order", category: methodology, rule_type: review_required, severity: medium}
   - id: BFT-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed (weekly schedule, section order, recording width, weather validity rules)"
+    title: "Protocol conditions are not assessed (per-section counts and the transect recording width per visit)"
     category: methodology
     rule_type: not_assessed
     severity: medium

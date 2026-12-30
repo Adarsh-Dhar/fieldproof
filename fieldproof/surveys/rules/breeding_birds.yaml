@@ -36,6 +36,8 @@ rules:
   - {id: BRD-COUNT-TYPE, title: "Count type is explicit", category: methodology, rule_type: deterministic, severity: high}
   - {id: BRD-REPORT-LIMITATIONS, title: "Report states survey limitations", category: methodology, rule_type: review_required, severity: medium}
   - {id: BRD-REPORT-CODES, title: "Report states the source of behaviour codes", category: methodology, rule_type: review_required, severity: medium}
+  - {id: BRD-REPORT-EFFORT, title: "Report states visit duration or other survey effort", category: methodology, rule_type: review_required, severity: medium}
+  - {id: BRD-WEATHER, title: "Survey conditions are recorded", category: methodology, rule_type: review_required, severity: medium}
   - id: BRD-VISIT-COUNT
     title: "Survey effort approaches the recommended six breeding-season visits (advisory; site/habitat/objective dependent)"
     category: methodology
@@ -45,7 +47,7 @@ rules:
     source:
       publisher: Bird Survey Guidelines partnership (BTO/JNCC/Natural England/BSD)
       document_title: "Bird Survey Guidelines - Survey methodology"
-      version_or_updated_date: "unknown"
+      version_or_updated_date: "web guidance, accessed 2026-12-30"
       section: "survey effort"
       url: "https://birdsurveyguidelines.org/methods/survey-method/"
       source_status: verified
@@ -54,18 +56,18 @@ rules:
       code_ref: "fieldproof/surveys/modules/breeding_birds.py::_visit_effort"
       test_ref: "tests/surveys/test_taxonomy_and_variants.py::test_bird_visit_count_flags_single_visit"
   - id: BRD-SEASON
-    title: "Visits within the typical breeding season (species- and latitude-dependent, roughly March-July)"
+    title: "Visits within the BSG breeding season (mid-March to early July; species- and latitude-dependent)"
     category: methodology
     rule_type: review_required
     severity: medium
     applicability: {methods: [site_breeding_bird_survey], jurisdiction: England}
     source:
       publisher: Bird Survey Guidelines partnership (BTO/JNCC/Natural England/BSD)
-      document_title: "Bird Survey Guidelines - Survey methodology"
-      version_or_updated_date: "unknown"
-      section: "survey timings / breeding season"
-      url: "https://birdsurveyguidelines.org/methods/survey-method/"
-      source_status: unresolved
+      document_title: "Bird Survey Guidelines - Survey planning"
+      version_or_updated_date: "web guidance, accessed 2026-12-30"
+      section: "survey timing / breeding season"
+      url: "https://birdsurveyguidelines.org/methods/survey-planning/"
+      source_status: verified
     implementation:
       status: encoded
       code_ref: "fieldproof/surveys/modules/breeding_birds.py::_season"
