@@ -1,0 +1,90 @@
+{
+ "pack": "badger",
+ "model": "gemini-3.1-flash-lite",
+ "decision": "pending",
+ "run_id": "dd82506c",
+ "findings": [
+  {
+   "id": "F-2d9738fd",
+   "node": "claim",
+   "rule": "CLAIM",
+   "rule_title": "",
+   "subject": "badger field signs were recorded at the sett.",
+   "severity": "critical",
+   "status": "failed",
+   "message": "Claim C01 is not supported",
+   "evidence": [],
+   "claim_ids": [
+    "C01"
+   ],
+   "claim_id": "C01"
+  },
+  {
+   "id": "F-5e82e090",
+   "node": "integrity",
+   "rule": "BDG-PRESENCE-RECORDED",
+   "rule_title": "Records are reflected in wording",
+   "subject": "site",
+   "severity": "critical",
+   "status": "review_required",
+   "message": "1 record(s) carry a detection; non-detection wording must be checked",
+   "evidence": [
+    "C1"
+   ]
+  },
+  {
+   "id": "F-ef577790",
+   "node": "methodology",
+   "rule": "BDG-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "Badger field signs were recorded at the sett.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "presence",
+   "species_group": "badger",
+   "source_file_id": "",
+   "start_offset": -1,
+   "end_offset": -1,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "not_supported",
+   "reasoning": "The report (DOC-p1) claims badger field signs were recorded. However, the survey data module contains no records of field signs (kind: 'field_sign'). While a survey visit exists (V1), there is no evidence linked to that visit or any other that corroborates the specific claim of field signs being recorded. As I cannot locate the underlying data supporting the claim, the claim is 'not supported' by the available module records.",
+   "evidence_for": [],
+   "evidence_against": [],
+   "missing": [
+    "No specific field sign records (e.g., latrines, footprints, bedding) were retrieved from the survey data module, even though the report text mentions them."
+   ],
+   "safer_wording": "",
+   "human_review_required": true
+  }
+ },
+ "statuses": {
+  "adversarial_review": "partial",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "ran",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "not_run",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

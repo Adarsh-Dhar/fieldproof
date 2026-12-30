@@ -1,0 +1,76 @@
+{
+ "pack": "gcn",
+ "model": "gemini-3.1-flash-lite",
+ "decision": "pending",
+ "run_id": "a8fad52d",
+ "findings": [
+  {
+   "id": "F-056abd06",
+   "node": "methodology",
+   "rule": "GCN-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  },
+  {
+   "id": "F-0fe2584c",
+   "node": "claim",
+   "rule": "CLAIM",
+   "rule_title": "",
+   "subject": "no great crested newts were detected during the edna sampling.",
+   "severity": "high",
+   "status": "failed",
+   "message": "Claim C01 is partly supported",
+   "evidence": [],
+   "claim_ids": [
+    "C01"
+   ],
+   "claim_id": "C01"
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "No great crested newts were detected during the eDNA sampling.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "absence",
+   "species_group": "great crested newts",
+   "source_file_id": "",
+   "start_offset": -1,
+   "end_offset": -1,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "partly_supported",
+   "reasoning": "The laboratory result (R1) for the eDNA sample collected from Pond 1 indicates a 'negative' result for Great Crested Newts. However, the claim of 'no detection' is absolute, and a single negative laboratory result cannot confirm the total absence of a species from a pond. Additionally, the methodology and protocol conditions have not been assessed for this prototype module. Therefore, the claim is partly supported rather than fully supported.",
+   "evidence_for": [
+    "R1"
+   ],
+   "evidence_against": [],
+   "missing": [],
+   "safer_wording": ""
+  }
+ },
+ "statuses": {
+  "adversarial_review": "ran",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "not_applicable",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "ran",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

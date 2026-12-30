@@ -1,0 +1,77 @@
+{
+ "pack": "reptile",
+ "model": "gemini-3.1-flash-lite",
+ "decision": "pending",
+ "run_id": "76fa52a1",
+ "findings": [
+  {
+   "id": "F-333f5da0",
+   "node": "claim",
+   "rule": "CLAIM",
+   "rule_title": "",
+   "subject": "no reptiles were recorded during the visits.",
+   "severity": "high",
+   "status": "failed",
+   "message": "Claim C01 is partly supported",
+   "evidence": [],
+   "claim_ids": [
+    "C01"
+   ],
+   "claim_id": "C01"
+  },
+  {
+   "id": "F-67a58d2a",
+   "node": "methodology",
+   "rule": "REP-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "No reptiles were recorded during the visits.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "absence",
+   "species_group": "reptile",
+   "source_file_id": "",
+   "start_offset": -1,
+   "end_offset": -1,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "partly_supported",
+   "reasoning": "The survey consisted of one visit (V1) during which one refuge check (C1) was performed. The data for this check indicates no species recorded. While no reptiles were observed in this specific set of records, an absolute claim of absence cannot be supported by survey data. The finding F-67a58d2a correctly notes that protocol conditions were not assessed.",
+   "evidence_for": [
+    "C1"
+   ],
+   "evidence_against": [],
+   "missing": [],
+   "safer_wording": "",
+   "human_review_required": true
+  }
+ },
+ "statuses": {
+  "adversarial_review": "partial",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "not_applicable",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "not_run",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

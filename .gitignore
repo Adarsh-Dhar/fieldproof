@@ -45,6 +45,7 @@ demo/projects/method/
 demo/projects/inject/
 
 # Frontend build artifacts
+/node_modules/
 frontend/node_modules/
 frontend/dist/
 frontend/tsconfig.tsbuildinfo

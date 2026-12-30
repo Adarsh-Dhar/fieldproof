@@ -1,0 +1,75 @@
+{
+ "pack": "pollinator",
+ "model": "gemini-3.1-flash-lite",
+ "decision": "pending",
+ "run_id": "5ff4e720",
+ "findings": [
+  {
+   "id": "F-44f476de",
+   "node": "integrity",
+   "rule": "POL-PRESENCE-RECORDED",
+   "rule_title": "Records are reflected in wording",
+   "subject": "site",
+   "severity": "critical",
+   "status": "review_required",
+   "message": "1 record(s) carry a detection; non-detection wording must be checked",
+   "evidence": [
+    "P1"
+   ]
+  },
+  {
+   "id": "F-b7040557",
+   "node": "methodology",
+   "rule": "POL-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "Pollinators were recorded on the flowers.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "presence",
+   "species_group": "pollinators",
+   "source_file_id": "",
+   "start_offset": -1,
+   "end_offset": -1,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "supported",
+   "reasoning": "Evidence record P1 confirms the observation of 5 individuals of Bombus terrestris (a pollinator) on the substrate Crataegus monogyna (a flower) during the survey visit V1. This supports the claim that pollinators were recorded on the flowers.",
+   "evidence_for": [
+    "P1"
+   ],
+   "evidence_against": [],
+   "missing": [],
+   "safer_wording": "",
+   "human_review_required": true
+  }
+ },
+ "statuses": {
+  "adversarial_review": "partial",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "ran",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "not_run",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

@@ -1,0 +1,61 @@
+{
+ "pack": "bird",
+ "model": "gemini-3.1-flash-lite",
+ "decision": "pending",
+ "run_id": "01ecc892",
+ "findings": [
+  {
+   "id": "F-8fcd8895",
+   "node": "methodology",
+   "rule": "BRD-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "A blackbird was recorded on the site.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "presence",
+   "species_group": "birds",
+   "source_file_id": "",
+   "start_offset": -1,
+   "end_offset": -1,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "supported",
+   "reasoning": "The survey records include an observation of 'Turdus merula' (Blackbird), which supports the claim that a blackbird was recorded on the site. Record B1 confirms one individual was recorded on 2026-05-10.",
+   "evidence_for": [
+    "B1"
+   ],
+   "evidence_against": [],
+   "missing": [],
+   "safer_wording": ""
+  }
+ },
+ "statuses": {
+  "adversarial_review": "ran",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "not_applicable",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "not_run",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

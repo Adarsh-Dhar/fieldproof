@@ -465,3 +465,76 @@ operator to perform them in the deployed environment.
 - **Approval gate:** `FIELDPROOF_REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL=1`
   (set in render.yaml) blocks final `approve` decisions unless the run's
   snapshot verification is `verified`. `reject` is never gated.
+
+---
+
+## 9. Experimental modules enabled + acceptance archive (2026-12-30, fourth pass)
+
+### Experimental survey modules ✅ enabled
+- `.env`: added `FIELDPROOF_EXPERIMENTAL_MODULES=1` (was unset → default 0).
+- `docker compose up -d --build --force-recreate backend` (no `-v`; volumes
+  preserved). Verified in-container:
+  `FIELDPROOF_EXPERIMENTAL_MODULES=1`.
+- `GET /survey-modules` now lists all 12 modules enabled for new projects:
+  `england.nbw` plus the 11 experimental modules. All 11 experimental
+  rulebooks remain `ecologist_review_pending` — enabling the flag exposes
+  them for testing only; it is **not** professional validation.
+
+### Live Gemini acceptance archived ✅
+- `local-evaluation-results/excellence-live-20261230-163138/` copied to
+  `acceptance-results/live-gemini-acceptance-2026-12-30/` with a README.
+- Result: **37/37 applicable invariants passed**, 2 not_applicable, 0 failed,
+  0 degraded runs, all 4 scenarios (clean/flawed/absence/inject) reached the
+  human-review gate; prompt-injection did not bypass approval. NBW module
+  only — does not cover the 11 experimental modules.
+
+### Per-module offline evaluation ✅
+- `PYTHONPATH=. .venv/bin/python scripts/evaluate_modules.py` run for all 11
+  packs → archived at `acceptance-results/module-eval-offline-2026-12-30/`.
+- Every module: 0 unresolvable evidence citations, 0 supported verdicts
+  without evidence, 0 rules emitted outside its own rulebook (no NBW rule
+  leakage into e.g. the newt module).
+
+### Review packs generated ✅
+- `scripts/generate_review_packs.py` → `review-packs/` contains one pack per
+  experimental module: verbatim rulebook YAML + SHA-256, evidence schema,
+  deterministic check list, guidance sources, verbatim agent prompts,
+  known limitations, and a blank ecologist sign-off record.
+- Regenerate after any rulebook change: `.venv/bin/python
+  scripts/generate_review_packs.py` (hashes are computed, not hardcoded).
+
+### Live per-module Gemini validation ✅ smoke runs complete
+- `scripts/live_validate_modules.py` ran each synthetic pack live
+  (`offline=False`, `decide=None` — never auto-approves). All **11/11 runs
+  usable**: intake + all four deterministic checks + claim audit ran,
+  every run ended `decision: pending` at the human-review gate. Snapshots
+  archived at `acceptance-results/live-modules-2026-12-30/`.
+- Caveat: each pack is a **single variant** — dedicated clean+flawed
+  fixture pairs per module are still to be authored for full coverage.
+
+### Licensed datasets — status confirmed, no code change needed
+- `reference_data/sources.json` already marks private sources honestly:
+  `ptes_dormouse_ndmp`, `ptes_dormouse_ndd`, `ptes_water_vole_monitoring`,
+  `bto_webs_detailed_site_data`, `bto_raw_survey_data_request` are
+  `not_available_as_public_bulk_data` / `awaiting_provider_permission` with
+  `commercial_use_allowed: false`.
+- Public substitutes are separate sources: `gbif_ptes_ndd_public` (43,249
+  rows), `gbif_ptes_nwvmp_public` (695), `gbif_nrw_npap_water_vole_otter_public`
+  (232) — all CC BY-NC / non-commercial flagged.
+- `fieldproof/biodiversity/licensing.py::allows_commercial_use` already
+  denies commercial reuse for `commercial_use_allowed=False`, restricted
+  licence classes, and pending permissions — CC BY-NC is excluded from
+  commercial exports by construction. `FIELDPROOF_ASSUME_COMMERCIAL_USE`
+  remains `1` (default) and reflects real deployment intent.
+- `reference_data/validate_pack.py` re-run 2026-12-30: **passed** — 31
+  sources, 719,458 records reconciled across normalization report / CSV /
+  SQLite; reports regenerated (`data_acquisition_status.json`,
+  `access_ledger.json`, `source_artifacts.json`).
+
+### Still requires humans (cannot be automated)
+- Genuine ecologist review + signature per rulebook → set
+  `verification_status: verified` → `POST /rulebooks/{id}/verification` as
+  admin. Do not mark verified without it.
+- Dedicated clean+flawed live fixture pairs per experimental module.
+- PTES/BTO private-data permissions only if richer data is ever needed;
+  public substitutes already cover the demonstration.

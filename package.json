@@ -1,0 +1,8 @@
+{
+  "name": "fieldproof",
+  "private": true,
+  "version": "2.2.0",
+  "scripts": {
+    "start": "bash scripts/start_dev.sh"
+  }
+}

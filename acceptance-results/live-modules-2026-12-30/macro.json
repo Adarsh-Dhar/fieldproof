@@ -1,0 +1,74 @@
+{
+ "pack": "macro",
+ "model": "gemini-3.1-flash-lite",
+ "decision": "pending",
+ "run_id": "f024e6be",
+ "findings": [
+  {
+   "id": "F-7eadbfab",
+   "node": "methodology",
+   "rule": "MAC-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  },
+  {
+   "id": "F-b0cf89b6",
+   "node": "integrity",
+   "rule": "MAC-PRESENCE-RECORDED",
+   "rule_title": "Records are reflected in wording",
+   "subject": "site",
+   "severity": "critical",
+   "status": "review_required",
+   "message": "1 taxon record(s) exist; non-detection wording must be checked",
+   "evidence": [
+    "I1"
+   ]
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "Macroinvertebrates were identified from the samples.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "presence",
+   "species_group": "macroinvertebrates",
+   "source_file_id": "",
+   "start_offset": -1,
+   "end_offset": -1,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "supported",
+   "reasoning": "The survey records indicate that a sample (S1) was collected and that *Baetis rhodani* (a macroinvertebrate) was identified from that sample (ID: I1). This supports the claim that macroinvertebrates were identified from the samples.",
+   "evidence_for": [
+    "I1"
+   ],
+   "evidence_against": [],
+   "missing": [],
+   "safer_wording": ""
+  }
+ },
+ "statuses": {
+  "adversarial_review": "ran",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "ran",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "ran",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

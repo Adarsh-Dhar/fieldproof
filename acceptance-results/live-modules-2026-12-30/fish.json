@@ -1,0 +1,75 @@
+{
+ "pack": "fish",
+ "model": "gemini-3.1-flash-lite",
+ "decision": "pending",
+ "run_id": "c04cdbf5",
+ "findings": [
+  {
+   "id": "F-b8c4b602",
+   "node": "integrity",
+   "rule": "FISH-PRESENCE-RECORDED",
+   "rule_title": "Records are reflected in wording",
+   "subject": "site",
+   "severity": "critical",
+   "status": "review_required",
+   "message": "1 record(s) carry a detection; non-detection wording must be checked",
+   "evidence": [
+    "F1"
+   ]
+  },
+  {
+   "id": "F-fb76bc57",
+   "node": "methodology",
+   "rule": "FISH-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "Brown trout were recorded in the waterbody.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "presence",
+   "species_group": "fish",
+   "source_file_id": "",
+   "start_offset": -1,
+   "end_offset": -1,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "supported",
+   "reasoning": "The claim states that Brown trout (Salmo trutta) were recorded. Record F1, obtained during the electric fishing survey on 2026-05-10, confirms the presence of Salmo trutta at the site. Although the record uses the scientific name, it is synonymous with Brown trout.",
+   "evidence_for": [
+    "F1"
+   ],
+   "evidence_against": [],
+   "missing": [],
+   "safer_wording": "",
+   "human_review_required": true
+  }
+ },
+ "statuses": {
+  "adversarial_review": "partial",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "ran",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "not_run",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

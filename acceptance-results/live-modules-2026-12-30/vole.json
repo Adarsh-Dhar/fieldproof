@@ -1,0 +1,74 @@
+{
+ "pack": "vole",
+ "model": "gemini-3.1-flash-lite",
+ "decision": "pending",
+ "run_id": "02b0ac92",
+ "findings": [
+  {
+   "id": "F-1827ff1d",
+   "node": "methodology",
+   "rule": "WVO-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  },
+  {
+   "id": "F-52a97b5e",
+   "node": "integrity",
+   "rule": "WVO-PRESENCE-RECORDED",
+   "rule_title": "Records are reflected in wording",
+   "subject": "site",
+   "severity": "critical",
+   "status": "review_required",
+   "message": "1 record(s) carry a detection; non-detection wording must be checked",
+   "evidence": [
+    "O1"
+   ]
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "Water vole signs were recorded on the reach.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "presence",
+   "species_group": "water vole",
+   "source_file_id": "survey_report_01",
+   "start_offset": -1,
+   "end_offset": -1,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "supported",
+   "reasoning": "The report states that water vole signs were recorded. Observation record O1 confirms that a latrine (a water vole sign) was recorded on reach R1 on 2026-05-10. Therefore, the claim is supported by the evidence.",
+   "evidence_for": [
+    "O1"
+   ],
+   "evidence_against": [],
+   "missing": [],
+   "safer_wording": ""
+  }
+ },
+ "statuses": {
+  "adversarial_review": "ran",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "ran",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "ran",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}
