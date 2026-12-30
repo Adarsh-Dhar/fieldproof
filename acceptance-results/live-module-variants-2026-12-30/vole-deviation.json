@@ -1,0 +1,89 @@
+{
+ "pack": "vole-deviation",
+ "model": "gemini-3.5-flash-lite",
+ "decision": "pending",
+ "run_id": "e6e977d2",
+ "findings": [
+  {
+   "id": "F-1827ff1d",
+   "node": "methodology",
+   "rule": "WVO-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  },
+  {
+   "id": "F-52a97b5e",
+   "node": "integrity",
+   "rule": "WVO-PRESENCE-RECORDED",
+   "rule_title": "Records are reflected in wording",
+   "subject": "site",
+   "severity": "critical",
+   "status": "review_required",
+   "message": "1 record(s) carry a detection; non-detection wording must be checked",
+   "evidence": [
+    "O1"
+   ]
+  },
+  {
+   "id": "F-bb8e4598",
+   "node": "methodology",
+   "rule": "WVO-SURVEY-WINDOW",
+   "rule_title": "Visits fall within the PTES NWVMP survey window (15 April - 15 June)",
+   "subject": "V1",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "V1: visit outside the PTES NWVMP survey window (15 April - 15 June); confirm the survey purpose allows it",
+   "evidence": [
+    "V1"
+   ]
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "Water vole signs were recorded on the reach.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "presence",
+   "species_group": "water vole",
+   "source_file_id": "",
+   "start_offset": 17,
+   "end_offset": 60,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "supported",
+   "reasoning": "The claim states that water vole signs were recorded on the reach. Observation O1 documents a water vole sign (latrine) recorded during visit V1 on reach R1, matching the claim. DOC-p1 also states this in the report passage. Therefore, the claim is supported.",
+   "evidence_for": [
+    "DOC-p1",
+    "O1",
+    "V1"
+   ],
+   "evidence_against": [],
+   "missing": [],
+   "safer_wording": "Water vole signs were recorded on the reach during the survey visit."
+  }
+ },
+ "statuses": {
+  "adversarial_review": "ran",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "ran",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "ran",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

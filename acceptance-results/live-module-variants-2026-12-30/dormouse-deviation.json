@@ -1,0 +1,103 @@
+{
+ "pack": "dormouse-deviation",
+ "model": "gemini-3.5-flash-lite",
+ "decision": "pending",
+ "run_id": "4e3ed544",
+ "findings": [
+  {
+   "id": "F-1f1c1295",
+   "node": "methodology",
+   "rule": "DOR-TUBE-COUNT",
+   "rule_title": "Nest-tube effort approaches the recommended minimum (~50 tubes)",
+   "subject": "site",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "1 nest tube(s) deployed; the Dormouse Conservation Handbook recommends at least 50 tubes to sample a site \u2014 confirm the survey design is proportionate",
+   "evidence": []
+  },
+  {
+   "id": "F-2277bdb0",
+   "node": "claim",
+   "rule": "CLAIM",
+   "rule_title": "",
+   "subject": "no dormice were recorded during the tube checks.",
+   "severity": "high",
+   "status": "failed",
+   "message": "Claim C01 is partly supported",
+   "evidence": [],
+   "claim_ids": [
+    "C01"
+   ],
+   "claim_id": "C01"
+  },
+  {
+   "id": "F-43c27de6",
+   "node": "methodology",
+   "rule": "DOR-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  },
+  {
+   "id": "F-67018101",
+   "node": "methodology",
+   "rule": "DOR-ACTIVE-SEASON",
+   "rule_title": "Visits fall within the dormouse active season (May-October)",
+   "subject": "V1",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "V1: visit outside the dormouse active season (May-Oct, PTES guidance)",
+   "evidence": [
+    "V1"
+   ]
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "No dormice were recorded during the tube checks.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "absence",
+   "species_group": "dormouse",
+   "source_file_id": "",
+   "start_offset": -1,
+   "end_offset": -1,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "partly_supported",
+   "reasoning": "The claim states 'No dormice were recorded during the tube checks.' The project text and survey visits confirm that tube checks were conducted (V1) and no dormice were recorded (DOC-p1). However, since an absolute absence claim cannot be fully supported or certified (and V1 occurred in November, outside the standard active season as noted in findings, and only 1 tube was used), the claim is partly supported regarding the specific recorded outcome of the checks, but absolute absence cannot be established.",
+   "evidence_for": [
+    "DOC-p1",
+    "V1"
+   ],
+   "evidence_against": [],
+   "missing": [
+    "Positive detections in tube checks"
+   ],
+   "safer_wording": "No dormice were recorded during the tube checks conducted on this site visit."
+  }
+ },
+ "statuses": {
+  "adversarial_review": "ran",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "not_applicable",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "ran",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

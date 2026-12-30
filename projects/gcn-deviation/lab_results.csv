@@ -1,0 +1,2 @@
+result_id,sample_id,analysis_date,reported_result,laboratory,report_reference,control_result
+R1,1,2026-05-20,negative,Lab,LR-1,pass

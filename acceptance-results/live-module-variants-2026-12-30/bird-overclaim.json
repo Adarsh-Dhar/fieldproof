@@ -1,0 +1,95 @@
+{
+ "pack": "bird-overclaim",
+ "model": "gemini-3.5-flash-lite",
+ "decision": "pending",
+ "run_id": "031112ea",
+ "findings": [
+  {
+   "id": "F-14dae05c",
+   "node": "claim",
+   "rule": "CLAIM",
+   "rule_title": "",
+   "subject": "no birds were recorded during the survey.",
+   "severity": "critical",
+   "status": "failed",
+   "message": "Claim C01 is contradicted",
+   "evidence": [
+    "B1"
+   ],
+   "claim_ids": [
+    "C01"
+   ],
+   "claim_id": "C01"
+  },
+  {
+   "id": "F-3a7dec82",
+   "node": "methodology",
+   "rule": "BRD-VISIT-COUNT",
+   "rule_title": "Survey effort approaches the recommended six breeding-season visits",
+   "subject": "site",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "1 survey visit(s) recorded; Bird Survey Guidelines recommend six visits for breeding bird surveys \u2014 any shorter programme needs documented justification",
+   "evidence": [
+    "V1"
+   ]
+  },
+  {
+   "id": "F-8fcd8895",
+   "node": "methodology",
+   "rule": "BRD-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "No birds were recorded during the survey.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "absence",
+   "species_group": "",
+   "source_file_id": "",
+   "start_offset": -1,
+   "end_offset": -1,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "contradicted",
+   "reasoning": "The claim states that 'No birds were recorded during the survey.' However, observation B1 records Turdus merula (Blackbird) during survey visit V1. Therefore, the claim is contradicted by the observation records.",
+   "evidence_for": [
+    "DOC-p1"
+   ],
+   "evidence_against": [
+    "B1"
+   ],
+   "missing": [
+    "More detailed check of observation data against the report text"
+   ],
+   "safer_wording": "Birds such as the blackbird were recorded during the survey."
+  }
+ },
+ "statuses": {
+  "adversarial_review": "ran",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "not_applicable",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "ran",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

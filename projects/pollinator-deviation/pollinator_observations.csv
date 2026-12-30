@@ -1,0 +1,2 @@
+observation_id,visit_id,species,count,datetime,count_type,substrate,observer
+P1,V1,Bombus terrestris,5,2026-10-15T11:00,individuals,Crataegus monogyna,A Person

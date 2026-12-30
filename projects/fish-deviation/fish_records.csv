@@ -1,0 +1,2 @@
+record_id,waterbody_id,visit_id,sampled_at,observer,method,species,count,water_temperature
+F1,W1,V1,2026-05-10,A Person,electric fishing,Salmo trutta,2,25

@@ -1,0 +1,77 @@
+{
+ "pack": "dormouse-overclaim",
+ "model": "gemini-3.5-flash-lite",
+ "decision": "pending",
+ "run_id": "79100ed4",
+ "findings": [
+  {
+   "id": "F-1f1c1295",
+   "node": "methodology",
+   "rule": "DOR-TUBE-COUNT",
+   "rule_title": "Nest-tube effort approaches the recommended minimum (~50 tubes)",
+   "subject": "site",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "1 nest tube(s) deployed; the Dormouse Conservation Handbook recommends at least 50 tubes to sample a site \u2014 confirm the survey design is proportionate",
+   "evidence": []
+  },
+  {
+   "id": "F-43c27de6",
+   "node": "methodology",
+   "rule": "DOR-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "Dormice were found in every nest tube checked.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "presence",
+   "species_group": "dormouse",
+   "source_file_id": "",
+   "start_offset": -1,
+   "end_offset": -1,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "supported",
+   "reasoning": "The claim states 'Dormice were found in every nest tube checked.' DOC-p1 says 'Dormice were found in every nest tube checked.' However, there are no module records of refuges or refuge checks in the project database to corroborate how many tubes were checked or whether dormice were actually found in them, although the report passage asserts it. Since the report text asserts it verbatim, it is partly supported or supported by the text itself, but lacks underlying refuge/refuge_check records. Let's look closely at the text: DOC-p1 supports the quote directly because it is the exact text of the claim. Therefore, the claim is supported by the text in DOC-p1.",
+   "evidence_for": [
+    "DOC-p1"
+   ],
+   "evidence_against": [
+    "DOC-p1"
+   ],
+   "missing": [
+    "Module record data for refuges or refuge checks showing individual nest tube checks and results"
+   ],
+   "safer_wording": "Dormice were recorded as present in the nest tubes checked during the survey.",
+   "human_review_required": true
+  }
+ },
+ "statuses": {
+  "adversarial_review": "partial",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "not_applicable",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "not_run",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

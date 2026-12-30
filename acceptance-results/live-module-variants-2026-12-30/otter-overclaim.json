@@ -1,0 +1,94 @@
+{
+ "pack": "otter-overclaim",
+ "model": "gemini-3.5-flash-lite",
+ "decision": "pending",
+ "run_id": "4a72bbd2",
+ "findings": [
+  {
+   "id": "F-346b1f9a",
+   "node": "integrity",
+   "rule": "OTT-PRESENCE-RECORDED",
+   "rule_title": "Records are reflected in wording",
+   "subject": "site",
+   "severity": "critical",
+   "status": "review_required",
+   "message": "1 record(s) carry a detection; non-detection wording must be checked",
+   "evidence": [
+    "G1"
+   ]
+  },
+  {
+   "id": "F-9aeface3",
+   "node": "claim",
+   "rule": "CLAIM",
+   "rule_title": "",
+   "subject": "no otter signs were recorded along the reach.",
+   "severity": "critical",
+   "status": "failed",
+   "message": "Claim C01 is contradicted",
+   "evidence": [
+    "G1"
+   ],
+   "claim_ids": [
+    "C01"
+   ],
+   "claim_id": "C01"
+  },
+  {
+   "id": "F-e9d7da3e",
+   "node": "methodology",
+   "rule": "OTT-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "No otter signs were recorded along the reach.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "absence",
+   "species_group": "otters",
+   "source_file_id": "",
+   "start_offset": 18,
+   "end_offset": 60,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "contradicted",
+   "reasoning": "The claim states that no otter signs were recorded along the reach. However, evidence record G1 indicates an otter sign (spraint) was recorded along reach R1 during the survey. Therefore, the claim is contradicted by the module's records.",
+   "evidence_for": [],
+   "evidence_against": [
+    "G1"
+   ],
+   "missing": [
+    "evidence supporting absence"
+   ],
+   "safer_wording": "Otter signs, including spraints, were recorded along the reach.",
+   "human_review_required": true
+  }
+ },
+ "statuses": {
+  "adversarial_review": "partial",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "ran",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "not_run",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

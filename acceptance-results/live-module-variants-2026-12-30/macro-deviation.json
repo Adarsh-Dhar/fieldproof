@@ -1,0 +1,89 @@
+{
+ "pack": "macro-deviation",
+ "model": "gemini-3.5-flash-lite",
+ "decision": "pending",
+ "run_id": "d977ce4f",
+ "findings": [
+  {
+   "id": "F-7eadbfab",
+   "node": "methodology",
+   "rule": "MAC-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  },
+  {
+   "id": "F-b0cf89b6",
+   "node": "integrity",
+   "rule": "MAC-PRESENCE-RECORDED",
+   "rule_title": "Records are reflected in wording",
+   "subject": "site",
+   "severity": "critical",
+   "status": "review_required",
+   "message": "1 taxon record(s) exist; non-detection wording must be checked",
+   "evidence": [
+    "I1"
+   ]
+  },
+  {
+   "id": "F-be22a17b",
+   "node": "methodology",
+   "rule": "MAC-SEASON",
+   "rule_title": "Visits outside the winter non-recommended period (Dec-Feb)",
+   "subject": "V1",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "V1: winter visit; RIVPACS reference data do not adequately represent winter sampling \u2014 confirm the survey purpose allows it",
+   "evidence": [
+    "V1"
+   ]
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "Macroinvertebrates were identified from the samples.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "presence",
+   "species_group": "macroinvertebrates",
+   "source_file_id": "",
+   "start_offset": -1,
+   "end_offset": -1,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "supported",
+   "reasoning": "The claim states that macroinvertebrates were identified from the samples. This is supported by the report text (DOC-p1) and the presence of identification records (I1).",
+   "evidence_for": [
+    "DOC-p1",
+    "I1"
+   ],
+   "evidence_against": [],
+   "missing": [],
+   "safer_wording": "Macroinvertebrates were identified from the samples.",
+   "human_review_required": true
+  }
+ },
+ "statuses": {
+  "adversarial_review": "partial",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "ran",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "not_run",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

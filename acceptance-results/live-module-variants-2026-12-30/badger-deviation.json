@@ -1,0 +1,88 @@
+{
+ "pack": "badger-deviation",
+ "model": "gemini-3.1-flash-lite",
+ "decision": "pending",
+ "run_id": "0916562b",
+ "findings": [
+  {
+   "id": "F-5e82e090",
+   "node": "integrity",
+   "rule": "BDG-PRESENCE-RECORDED",
+   "rule_title": "Records are reflected in wording",
+   "subject": "site",
+   "severity": "critical",
+   "status": "review_required",
+   "message": "1 record(s) carry a detection; non-detection wording must be checked",
+   "evidence": [
+    "C1"
+   ]
+  },
+  {
+   "id": "F-d1330984",
+   "node": "timing",
+   "rule": "BDG-BAIT-MARKING-WINDOW",
+   "rule_title": "Bait-marking visits fall within the published windows (Feb-Apr or Oct-Nov)",
+   "subject": "V1",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "V1: bait-marking visit outside the published windows (Feb-Apr or Oct-Nov, NE standing advice)",
+   "evidence": [
+    "V1"
+   ]
+  },
+  {
+   "id": "F-ef577790",
+   "node": "methodology",
+   "rule": "BDG-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "Badger field signs were recorded at the sett.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "presence",
+   "species_group": "badger",
+   "source_file_id": "",
+   "start_offset": -1,
+   "end_offset": -1,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "supported",
+   "reasoning": "The report claims badger field signs were recorded at the sett. A review of the survey records shows that a 'sett_check' (C1) was conducted at sett S1 on 2026-05-10, and it identifies 'spoil heap' as the recorded 'sign_type'. A spoil heap is a recognized badger field sign in the context of this module. Therefore, the claim is supported by the record.",
+   "evidence_for": [
+    "C1"
+   ],
+   "evidence_against": [],
+   "missing": [],
+   "safer_wording": "",
+   "human_review_required": true
+  }
+ },
+ "statuses": {
+  "adversarial_review": "partial",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "ran",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "not_run",
+  "timing_check": "ran",
+  "timing_explanation": "ran"
+ }
+}

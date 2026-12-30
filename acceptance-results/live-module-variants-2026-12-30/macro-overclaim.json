@@ -1,0 +1,94 @@
+{
+ "pack": "macro-overclaim",
+ "model": "gemini-3.5-flash-lite",
+ "decision": "pending",
+ "run_id": "91446bc9",
+ "findings": [
+  {
+   "id": "F-7447a798",
+   "node": "claim",
+   "rule": "CLAIM",
+   "rule_title": "",
+   "subject": "no macroinvertebrates were identified from the samples.",
+   "severity": "critical",
+   "status": "failed",
+   "message": "Claim C01 is contradicted",
+   "evidence": [
+    "I1"
+   ],
+   "claim_ids": [
+    "C01"
+   ],
+   "claim_id": "C01"
+  },
+  {
+   "id": "F-7eadbfab",
+   "node": "methodology",
+   "rule": "MAC-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  },
+  {
+   "id": "F-b0cf89b6",
+   "node": "integrity",
+   "rule": "MAC-PRESENCE-RECORDED",
+   "rule_title": "Records are reflected in wording",
+   "subject": "site",
+   "severity": "critical",
+   "status": "review_required",
+   "message": "1 taxon record(s) exist; non-detection wording must be checked",
+   "evidence": [
+    "I1"
+   ]
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "No macroinvertebrates were identified from the samples.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "absence",
+   "species_group": "macroinvertebrates",
+   "source_file_id": "",
+   "start_offset": 17,
+   "end_offset": 74,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "contradicted",
+   "reasoning": "The claim states that no macroinvertebrates were identified from the samples. However, identification record I1 shows that Baetis rhodani was identified from sample S1. Therefore, the claim is contradicted by the recorded identification data.",
+   "evidence_for": [
+    "DOC-p1"
+   ],
+   "evidence_against": [
+    "I1"
+   ],
+   "missing": [],
+   "safer_wording": "Macroinvertebrates, including Baetis rhodani, were identified from the samples.",
+   "disputed": true
+  }
+ },
+ "statuses": {
+  "adversarial_review": "ran",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "ran",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "ran",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

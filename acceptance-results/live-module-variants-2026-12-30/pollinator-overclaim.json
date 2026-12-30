@@ -1,0 +1,91 @@
+{
+ "pack": "pollinator-overclaim",
+ "model": "gemini-3.5-flash-lite",
+ "decision": "pending",
+ "run_id": "97cdf5da",
+ "findings": [
+  {
+   "id": "F-44f476de",
+   "node": "integrity",
+   "rule": "POL-PRESENCE-RECORDED",
+   "rule_title": "Records are reflected in wording",
+   "subject": "site",
+   "severity": "critical",
+   "status": "review_required",
+   "message": "1 record(s) carry a detection; non-detection wording must be checked",
+   "evidence": [
+    "P1"
+   ]
+  },
+  {
+   "id": "F-6f68bbb0",
+   "node": "claim",
+   "rule": "CLAIM",
+   "rule_title": "",
+   "subject": "no pollinators were recorded on the flowers.",
+   "severity": "critical",
+   "status": "failed",
+   "message": "Claim C01 is contradicted",
+   "evidence": [
+    "P1"
+   ],
+   "claim_ids": [
+    "C01"
+   ],
+   "claim_id": "C01"
+  },
+  {
+   "id": "F-b7040557",
+   "node": "methodology",
+   "rule": "POL-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "No pollinators were recorded on the flowers.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "absence",
+   "species_group": "pollinators",
+   "source_file_id": "",
+   "start_offset": -1,
+   "end_offset": -1,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "contradicted",
+   "reasoning": "The claim states 'No pollinators were recorded on the flowers.' However, observation record P1 documents 5 individuals of Bombus terrestris (buff-tailed bumblebee) recorded on Crataegus monogyna flowers during visit V1. Therefore, the claim is contradicted by the survey data.",
+   "evidence_for": [],
+   "evidence_against": [
+    "P1"
+   ],
+   "missing": [],
+   "safer_wording": "Pollinators such as Bombus terrestris were recorded on the flowers."
+  }
+ },
+ "statuses": {
+  "adversarial_review": "ran",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "ran",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "not_run",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

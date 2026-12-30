@@ -1,0 +1,2 @@
+observation_id,visit_id,species_scientific_name,count,count_type,datetime,lat,lon
+B1,V1,Turdus merula,1,individuals,2026-12-01T06:00,52.0,-1.5

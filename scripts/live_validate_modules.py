@@ -8,6 +8,7 @@ writes one snapshot per module to runs/live_modules/<pack>.json.
 """
 import asyncio
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -31,7 +32,7 @@ PACKS = {
     "macro": "england.macroinvertebrate_survey",
 }
 
-MODEL = "gemini-3.1-flash-lite"
+MODEL = os.getenv("FIELDPROOF_LIVE_MODEL", "gemini-3.1-flash-lite")
 OUT = Path("runs/live_modules")
 DEADLINE = time.time() + 6 * 3600
 
@@ -62,7 +63,7 @@ def snapshot(run_id, pack, model, decision):
     }
 
 
-async def one(pack):
+async def one(pack, variant="clean"):
     return await cli.audit(pack, offline=False, model=MODEL, decide=None)
 
 
@@ -71,32 +72,38 @@ def main():
 
     OUT.mkdir(parents=True, exist_ok=True)
     config.PROJECTS = (Path(__file__).resolve().parents[1] / "projects").resolve()
-    wanted = sys.argv[1:] or sorted(PACKS)
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    variant = "clean"
+    for a in sys.argv[1:]:
+        if a.startswith("--variant="):
+            variant = a.split("=", 1)[1]
+    wanted = args or sorted(PACKS)
     for name in wanted:
         module_id = PACKS[name]
         if module_id not in MODULES:
             log(f"{name}: {module_id} not registered — skipped")
             continue
-        packs.make(name)
+        project = packs.make(name, variant=variant)
         done = False
         while not done and time.time() < DEADLINE:
             try:
-                log(f"{name} ({module_id}): live run model={MODEL}")
-                out = asyncio.run(one(name))
+                log(f"{name}/{variant} ({module_id}): live run model={MODEL}")
+                out = asyncio.run(one(project, variant))
                 rid = out.get("run_id") if isinstance(out, dict) else None
                 if usable(rid):
-                    snap = snapshot(rid, name, MODEL, out.get("decision"))
-                    (OUT / f"{name}.json").write_text(
+                    snap = snapshot(rid, f"{name}-{variant}", MODEL,
+                                    out.get("decision"))
+                    (OUT / f"{name}-{variant}.json").write_text(
                         json.dumps(snap, indent=1, default=str))
-                    log(f"{name}: DONE run={rid} "
+                    log(f"{name}/{variant}: DONE run={rid} "
                         f"findings={len(snap['findings'])} "
                         f"decision={out.get('decision')}")
                     done = True
                 else:
-                    log(f"{name}: unusable result — retrying in 120s")
+                    log(f"{name}/{variant}: unusable result — retrying in 120s")
                     time.sleep(120)
             except Exception as e:  # noqa: BLE001 - keep the batch alive
-                log(f"{name}: error {e!r} — retrying in 120s")
+                log(f"{name}/{variant}: error {e!r} — retrying in 120s")
                 time.sleep(120)
         if not done:
             log(f"{name}: gave up before deadline")

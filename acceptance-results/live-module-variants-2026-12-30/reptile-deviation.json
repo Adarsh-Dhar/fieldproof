@@ -1,0 +1,95 @@
+{
+ "pack": "reptile-deviation",
+ "model": "gemini-3.5-flash-lite",
+ "decision": "pending",
+ "run_id": "28b4f1a7",
+ "findings": [
+  {
+   "id": "F-333f5da0",
+   "node": "claim",
+   "rule": "CLAIM",
+   "rule_title": "",
+   "subject": "no reptiles were recorded during the visits.",
+   "severity": "critical",
+   "status": "failed",
+   "message": "Claim C01 is not supported",
+   "evidence": [],
+   "claim_ids": [
+    "C01"
+   ],
+   "claim_id": "C01"
+  },
+  {
+   "id": "F-67a58d2a",
+   "node": "methodology",
+   "rule": "REP-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  },
+  {
+   "id": "F-b85e54d3",
+   "node": "timing",
+   "rule": "REP-REFUGE-BEDDING",
+   "rule_title": "Refuges are left undisturbed for about two weeks before checking",
+   "subject": "C1",
+   "severity": "high",
+   "status": "failed",
+   "message": "C1: refuge checked less than 14 days after deployment; guidance expects refuges left undisturbed for about two weeks first",
+   "evidence": [
+    "C1",
+    "F1"
+   ]
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "No reptiles were recorded during the visits.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "absence",
+   "species_group": "reptiles",
+   "source_file_id": "",
+   "start_offset": 18,
+   "end_offset": 60,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "not_supported",
+   "reasoning": "The claim states that no reptiles were recorded during the visits. Module records and observations show no reptile species were recorded during the survey visits (visit V1, refuge check C1). However, instructions specify that an absolute species-absence claim can never be supported, and missing records or non-detections do not prove absence. Therefore, the claim is contradicted or cannot be supported as an absolute absence statement. Wait, let's look at the instruction: 'An absolute species-absence claim can never be supported.' and 'Never state that a species is present or absent on the basis of missing records'. Thus, the verdict should be contradicted or not_supported. Let's use contradicted or not_supported. Since no reptiles were recorded in the dataset records, the statement is factually consistent with the recorded data that none were logged, but as an absolute absence claim it cannot be supported and is contradicted by the rule against absolute absence claims based on missing records. Let's check the verdicts available: supported, partly_supported, not_supported, contradicted, cannot_assess. 'contradicted' or 'not_supported' fits well; let's use 'not_supported' or 'contradicted' (absolute species-absence claim can never be supported). Let's use 'not_supported' with reasoning.",
+   "evidence_for": [
+    "DOC-p1",
+    "V1",
+    "C1",
+    "F1"
+   ],
+   "evidence_against": [],
+   "missing": [
+    "Observations showing reptile species were found during the survey visits"
+   ],
+   "safer_wording": "No reptiles were recorded during the survey visits conducted to date."
+  }
+ },
+ "statuses": {
+  "adversarial_review": "ran",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "not_applicable",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "ran",
+  "timing_check": "ran",
+  "timing_explanation": "ran"
+ }
+}

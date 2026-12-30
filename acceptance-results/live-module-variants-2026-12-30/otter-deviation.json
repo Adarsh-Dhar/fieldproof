@@ -1,0 +1,86 @@
+{
+ "pack": "otter-deviation",
+ "model": "gemini-3.5-flash-lite",
+ "decision": "pending",
+ "run_id": "01fdbde1",
+ "findings": [
+  {
+   "id": "F-346b1f9a",
+   "node": "integrity",
+   "rule": "OTT-PRESENCE-RECORDED",
+   "rule_title": "Records are reflected in wording",
+   "subject": "site",
+   "severity": "critical",
+   "status": "review_required",
+   "message": "1 record(s) carry a detection; non-detection wording must be checked",
+   "evidence": [
+    "G1"
+   ]
+  },
+  {
+   "id": "F-ccbe7401",
+   "node": "methodology",
+   "rule": "OTT-WEATHER-DOC",
+   "rule_title": "Survey conditions are documented (otter sign surveys need good weather/visibility)",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "No survey conditions are recorded; otter sign surveys should document weather (guidance: avoid post-heavy-rain, flood, frost or snow)",
+   "evidence": []
+  },
+  {
+   "id": "F-e9d7da3e",
+   "node": "methodology",
+   "rule": "OTT-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "Otter signs were recorded along the reach.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "presence",
+   "species_group": "otter",
+   "source_file_id": "",
+   "start_offset": 16,
+   "end_offset": 58,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "supported",
+   "reasoning": "The claim states that otter signs were recorded along the reach. Evidence DOC-p1 in the report text supports this statement, and field sign record G1 confirms that an otter field sign (spraint) was recorded along reach R1. Therefore, the claim is supported by the evidence.",
+   "evidence_for": [
+    "DOC-p1",
+    "G1"
+   ],
+   "evidence_against": [],
+   "missing": [],
+   "safer_wording": "Otter signs were recorded along the reach."
+  }
+ },
+ "statuses": {
+  "adversarial_review": "ran",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "ran",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "not_run",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

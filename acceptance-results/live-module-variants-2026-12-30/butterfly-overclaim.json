@@ -1,0 +1,91 @@
+{
+ "pack": "butterfly-overclaim",
+ "model": "gemini-3.5-flash-lite",
+ "decision": "pending",
+ "run_id": "b133c7b5",
+ "findings": [
+  {
+   "id": "F-825b47c8",
+   "node": "integrity",
+   "rule": "BFT-PRESENCE-RECORDED",
+   "rule_title": "Records are reflected in wording",
+   "subject": "site",
+   "severity": "critical",
+   "status": "review_required",
+   "message": "1 record(s) carry a detection; non-detection wording must be checked",
+   "evidence": [
+    "T1"
+   ]
+  },
+  {
+   "id": "F-a773ede2",
+   "node": "methodology",
+   "rule": "BFT-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  },
+  {
+   "id": "F-b0580e1c",
+   "node": "claim",
+   "rule": "CLAIM",
+   "rule_title": "",
+   "subject": "no butterflies were recorded along the transect.",
+   "severity": "critical",
+   "status": "failed",
+   "message": "Claim C01 is contradicted",
+   "evidence": [
+    "T1"
+   ],
+   "claim_ids": [
+    "C01"
+   ],
+   "claim_id": "C01"
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "No butterflies were recorded along the transect.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "absence",
+   "species_group": "butterflies",
+   "source_file_id": "",
+   "start_offset": 18,
+   "end_offset": 64,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "contradicted",
+   "reasoning": "The claim states that no butterflies were recorded along the transect. However, record T1 shows that 3 individuals of Maniola jurtina were recorded during the survey visit V1. Therefore, the claim is contradicted by the evidence.",
+   "evidence_for": [],
+   "evidence_against": [
+    "T1"
+   ],
+   "missing": [],
+   "safer_wording": "Butterflies, including Meadow Brown (Maniola jurtina), were recorded along the transect."
+  }
+ },
+ "statuses": {
+  "adversarial_review": "ran",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "ran",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "ran",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

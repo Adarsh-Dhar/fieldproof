@@ -1,0 +1,88 @@
+{
+ "pack": "pollinator-deviation",
+ "model": "gemini-3.5-flash-lite",
+ "decision": "pending",
+ "run_id": "409eb9fc",
+ "findings": [
+  {
+   "id": "F-205d7489",
+   "node": "methodology",
+   "rule": "POL-FIT-WINDOW",
+   "rule_title": "Visits fall within the UK PoMS FIT count window (1 April - 30 September)",
+   "subject": "V1",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "V1: visit outside the UK PoMS FIT count window (1 April - 30 September); confirm the survey purpose allows it",
+   "evidence": [
+    "V1"
+   ]
+  },
+  {
+   "id": "F-44f476de",
+   "node": "integrity",
+   "rule": "POL-PRESENCE-RECORDED",
+   "rule_title": "Records are reflected in wording",
+   "subject": "site",
+   "severity": "critical",
+   "status": "review_required",
+   "message": "1 record(s) carry a detection; non-detection wording must be checked",
+   "evidence": [
+    "P1"
+   ]
+  },
+  {
+   "id": "F-b7040557",
+   "node": "methodology",
+   "rule": "POL-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "Pollinators were recorded on the flowers.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "presence",
+   "species_group": "",
+   "source_file_id": "",
+   "start_offset": -1,
+   "end_offset": -1,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "supported",
+   "reasoning": "The claim states that pollinators were recorded on the flowers. Observation record P1 documents Bombus terrestris (a pollinator) recorded on Crataegus monogyna (a flower substrate) during visit V1. This is directly supported by the survey evidence.",
+   "evidence_for": [
+    "DOC-p1",
+    "P1"
+   ],
+   "evidence_against": [],
+   "missing": [],
+   "safer_wording": "Pollinators were recorded on the flowers."
+  }
+ },
+ "statuses": {
+  "adversarial_review": "ran",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "ran",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "not_run",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

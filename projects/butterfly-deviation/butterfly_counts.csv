@@ -1,0 +1,2 @@
+count_id,visit_id,species,count,datetime,count_type,observer,method
+T1,V1,Maniola jurtina,3,2026-10-15T10:00,individuals,A Person,transect

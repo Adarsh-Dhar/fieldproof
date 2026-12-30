@@ -1,0 +1,79 @@
+{
+ "pack": "reptile-overclaim",
+ "model": "gemini-3.5-flash-lite",
+ "decision": "pending",
+ "run_id": "7d028333",
+ "findings": [
+  {
+   "id": "F-4cd7a044",
+   "node": "claim",
+   "rule": "CLAIM-ABSENCE-LIMIT",
+   "rule_title": "Absolute absence claims checked against observations",
+   "subject": "no reptiles are present anywhere on the site.",
+   "severity": "critical",
+   "status": "failed",
+   "message": "Claim C01 is contradicted",
+   "evidence": [],
+   "claim_ids": [
+    "C01"
+   ],
+   "claim_id": "C01"
+  },
+  {
+   "id": "F-67a58d2a",
+   "node": "methodology",
+   "rule": "REP-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "No reptiles are present anywhere on the site.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "species_absence",
+   "species_group": "reptile",
+   "source_file_id": "",
+   "start_offset": 17,
+   "end_offset": 62,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "contradicted",
+   "reasoning": "An absolute species-absence claim (\"No reptiles are present anywhere on the site.\") can never be supported. Furthermore, the survey records show only a single visit (V1) with one refuge check (C1) and no observations of reptiles, which does not constitute proof of absence. Therefore, the claim is contradicted by the absolute nature of the absence statement.",
+   "evidence_for": [],
+   "evidence_against": [],
+   "missing": [
+    "DOC-p1",
+    "V1",
+    "C1",
+    "F1"
+   ],
+   "safer_wording": "Reptiles were not detected during the survey visit, though further surveys may be required to confirm absence."
+  }
+ },
+ "statuses": {
+  "adversarial_review": "ran",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "not_applicable",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "ran",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

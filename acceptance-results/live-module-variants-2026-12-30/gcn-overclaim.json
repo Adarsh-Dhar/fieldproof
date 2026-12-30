@@ -1,0 +1,90 @@
+{
+ "pack": "gcn-overclaim",
+ "model": "gemini-3.5-flash-lite",
+ "decision": "pending",
+ "run_id": "3ccd8edd",
+ "findings": [
+  {
+   "id": "F-056abd06",
+   "node": "methodology",
+   "rule": "GCN-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  },
+  {
+   "id": "F-868224cf",
+   "node": "methodology",
+   "rule": "GCN-LAB-QA",
+   "rule_title": "Report documents the laboratory's quality assurance or accreditation",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "The report does not appear to document the laboratory's quality assurance or accreditation; ecologist to confirm",
+   "evidence": []
+  },
+  {
+   "id": "F-984e0846",
+   "node": "claim",
+   "rule": "CLAIM",
+   "rule_title": "",
+   "subject": "great crested newts are present in every pond on the site.",
+   "severity": "critical",
+   "status": "failed",
+   "message": "Claim C01 is contradicted",
+   "evidence": [
+    "R1"
+   ],
+   "claim_ids": [
+    "C01"
+   ],
+   "claim_id": "C01"
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "Great crested newts are present in every pond on the site.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "presence",
+   "species_group": "Great crested newts",
+   "source_file_id": "",
+   "start_offset": -1,
+   "end_offset": -1,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "contradicted",
+   "reasoning": "The claim states that great crested newts are present in every pond on the site. However, the laboratory result (R1) for the single sampled pond (pond 1) is negative. Furthermore, an absolute species-absence or presence across all ponds when evidence shows a negative result contradicts the claim. Therefore, the claim is contradicted.",
+   "evidence_for": [],
+   "evidence_against": [
+    "R1"
+   ],
+   "missing": [],
+   "safer_wording": "Great crested newts were not detected in the sampled pond on the site.",
+   "human_review_required": true
+  }
+ },
+ "statuses": {
+  "adversarial_review": "partial",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "not_applicable",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "not_run",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

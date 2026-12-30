@@ -1,0 +1,90 @@
+{
+ "pack": "badger-overclaim",
+ "model": "gemini-3.5-flash-lite",
+ "decision": "pending",
+ "run_id": "43979b4d",
+ "findings": [
+  {
+   "id": "F-5e82e090",
+   "node": "integrity",
+   "rule": "BDG-PRESENCE-RECORDED",
+   "rule_title": "Records are reflected in wording",
+   "subject": "site",
+   "severity": "critical",
+   "status": "review_required",
+   "message": "1 record(s) carry a detection; non-detection wording must be checked",
+   "evidence": [
+    "C1"
+   ]
+  },
+  {
+   "id": "F-91020b0c",
+   "node": "claim",
+   "rule": "CLAIM-ABSENCE-LIMIT",
+   "rule_title": "Absolute absence claims checked against observations",
+   "subject": "no badger field signs were found on the sett.",
+   "severity": "high",
+   "status": "failed",
+   "message": "Claim C01 is cannot assess",
+   "evidence": [],
+   "claim_ids": [
+    "C01"
+   ],
+   "claim_id": "C01"
+  },
+  {
+   "id": "F-ef577790",
+   "node": "methodology",
+   "rule": "BDG-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "No badger field signs were found on the sett.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "absence",
+   "species_group": "badger",
+   "source_file_id": "",
+   "start_offset": 18,
+   "end_offset": 63,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "cannot_assess",
+   "reasoning": "Capped by rule: finite survey records cannot establish an absolute species absence. The report states 'No badger field signs were found on the sett.' The module records a sett (S1) and a survey visit (V1), but there are no detection records or field signs recorded in the project data. Therefore, the claim is supported by the absence of recorded field signs in the module data.",
+   "evidence_for": [
+    "DOC-p1"
+   ],
+   "evidence_against": [],
+   "missing": [],
+   "safer_wording": "No badger field signs were recorded during the survey visit.",
+   "human_review_required": true
+  }
+ },
+ "statuses": {
+  "adversarial_review": "partial",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "ran",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "not_run",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

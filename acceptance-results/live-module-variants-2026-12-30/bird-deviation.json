@@ -1,0 +1,87 @@
+{
+ "pack": "bird-deviation",
+ "model": "gemini-3.1-flash-lite",
+ "decision": "pending",
+ "run_id": "508b2bb9",
+ "findings": [
+  {
+   "id": "F-143cb0b0",
+   "node": "methodology",
+   "rule": "BRD-SEASON",
+   "rule_title": "Visits within the typical breeding season (March-July)",
+   "subject": "V1",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "V1: visit outside the typical breeding season (March-July); confirm the survey objective allows it",
+   "evidence": [
+    "V1"
+   ]
+  },
+  {
+   "id": "F-3a7dec82",
+   "node": "methodology",
+   "rule": "BRD-VISIT-COUNT",
+   "rule_title": "Survey effort approaches the recommended six breeding-season visits",
+   "subject": "site",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "1 survey visit(s) recorded; Bird Survey Guidelines recommend six visits for breeding bird surveys \u2014 any shorter programme needs documented justification",
+   "evidence": [
+    "V1"
+   ]
+  },
+  {
+   "id": "F-8fcd8895",
+   "node": "methodology",
+   "rule": "BRD-PROTOCOL-NOT-ASSESSED",
+   "rule_title": "Protocol conditions are not assessed",
+   "subject": "report",
+   "severity": "medium",
+   "status": "review_required",
+   "message": "Season, effort and protocol conditions are not encoded for this prototype module and were NOT assessed; an ecologist must assess them",
+   "evidence": []
+  }
+ ],
+ "claims": {
+  "C01": {
+   "claim_id": "C01",
+   "quote": "A blackbird was recorded on the site.",
+   "page": 1,
+   "source_locator": "section 1",
+   "type": "presence",
+   "species_group": "bird",
+   "source_file_id": "",
+   "start_offset": -1,
+   "end_offset": -1,
+   "evidence_id": "DOC-p1"
+  }
+ },
+ "verdicts": {
+  "C01": {
+   "claim_id": "C01",
+   "verdict": "supported",
+   "reasoning": "The observation record B1 confirms the presence of Turdus merula (Blackbird) on the site during survey visit V1.",
+   "evidence_for": [
+    "B1"
+   ],
+   "evidence_against": [],
+   "missing": [],
+   "safer_wording": ""
+  }
+ },
+ "statuses": {
+  "adversarial_review": "ran",
+  "claim_audit": "ran",
+  "coverage_check": "ran",
+  "coverage_explanation": "not_applicable",
+  "ingestion": "ran",
+  "intake": "ran",
+  "integrity_check": "ran",
+  "integrity_explanation": "not_applicable",
+  "methodology_check": "ran",
+  "methodology_explanation": "ran",
+  "remediation": "ran",
+  "timing_check": "ran",
+  "timing_explanation": "not_applicable"
+ }
+}

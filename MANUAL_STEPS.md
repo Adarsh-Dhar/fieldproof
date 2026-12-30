@@ -618,9 +618,20 @@ requirement; un-encodable conditions remain `*-PROTOCOL-NOT-ASSESSED`.
 - Tests: `tests/surveys/test_taxonomy_and_variants.py` (14 tests);
   full suite 686 passed.
 
+### Live-Gemini variant runs ✅ (2026-12-30)
+- `scripts/live_validate_modules.py --variant=<v>` runs any pack
+  variant live (`FIELDPROOF_LIVE_MODEL` overrides the model; the
+  3.1-flash-lite free-tier daily quota was exhausted mid-batch so
+  3.5-flash-lite was used for most runs).
+- `deviation`: all 11 modules emitted their targeted methodology rule
+  live; all ended `pending`.
+- `overclaim`: 9/11 claims verdict `contradicted`, 1 `cannot_assess`,
+  1 `supported` (dormouse — known claim-audit miss, documented in the
+  archive README). All ended `pending`.
+- Archived: `acceptance-results/live-module-variants-2026-12-30/`.
+
 ### Still outstanding (honest scope)
-- Live-Gemini runs of the new variants (offline scorecards measure
-  plumbing/deterministic checks only — claim-judgement quality needs
-  live runs).
+- Live runs of `flawed`/`incomplete`/`injection` per module (deterministic
+  behaviour already proven offline; NBW injection proven live).
 - Frontend methodology-coverage display and rule-to-source traceability
   in exported reports.
