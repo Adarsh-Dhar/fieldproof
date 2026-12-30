@@ -60,15 +60,27 @@ _COORD_HEADER = re.compile(
 _COORD_PAIR = re.compile(
     r"-?\d{1,3}\.\d{3,}\s*[,;]\s*-?\d{1,3}\.\d{3,}")
 _COORD_PAIR_SPACE = re.compile(
-    r"-?\d{1,3}\.\d{3,}\s{1,3}-?\d{1,3}\.\d{3,}")
+    r"(?<![\d.])-?\d{1,3}\.\d{3,}[ \t]+"
+    r"-?\d{1,3}\.\d{3,}(?![\d.])"
+)
+_COORD_LABELLED_PAIR = re.compile(
+    r"(?i)\b(?:decimal_?latitude|latitude|lat)"
+    r"\s*[:=]?\s*-?\d{1,3}(?:\.\d+)?"
+    r"\s*(?:[,;]|[ \t]+)\s*"
+    r"(?:decimal_?longitude|longitude|lon|lng|long)"
+    r"\s*[:=]?\s*-?\d{1,3}(?:\.\d+)?"
+)
 # Well-known-text geometry, e.g. POINT (-1.123456 52.123456).
 _WKT_PATTERN = re.compile(
     r"(?i)\b(?:POINT|LINESTRING|POLYGON|MULTIPOINT|"
     r"MULTILINESTRING|MULTIPOLYGON|GEOMETRYCOLLECTION)"
     r"\s*(?:Z|M|ZM)?\s*\(")
 _COORD_WORD = re.compile(
-    r"(?i)\b(lat|latitude|lon|lng|longitude|easting|northing|"
-    r"grid_?ref|osgb|decimal_?lat|decimal_?lon)\b")
+    r"(?i)\b(?:lat(?:itude)?|lon(?:gitude)?|lng|long|"
+    r"easting|northing|grid_?ref|osgb|"
+    r"decimal_?latitude|decimal_?longitude|"
+    r"verbatimcoordinates|verbatimlatitude|"
+    r"verbatimlongitude)\b")
 
 
 def identity_allows_precise(identity: dict) -> bool:
@@ -236,19 +248,108 @@ def _json_has_coordinates(obj, _depth: int = 0) -> bool:
 
 
 def _text_has_coordinates(text: str) -> bool:
-    return bool(_COORD_WORD.search(text) or _COORD_PAIR.search(text))
+    """
+    Detect coordinate-bearing free text.
+
+    Detection includes:
+    - Coordinate field names.
+    - Comma-separated decimal pairs.
+    - Whitespace-separated decimal pairs.
+    - Labelled latitude/longitude pairs.
+    - WKT geometry.
+    """
+    if not isinstance(text, str) or not text:
+        return False
+
+    return bool(
+        _COORD_WORD.search(text)
+        or _COORD_PAIR.search(text)
+        or _COORD_PAIR_SPACE.search(text)
+        or _COORD_LABELLED_PAIR.search(text)
+        or _WKT_PATTERN.search(text)
+    )
+
+
+def _redact_wkt_geometries(text: str) -> str:
+    """
+    Replace WKT geometry coordinate payloads.
+
+    Uses balanced parentheses so POLYGON and nested geometry
+    expressions are handled without exposing coordinate values.
+    """
+    matches = list(_WKT_PATTERN.finditer(text))
+
+    for match in reversed(matches):
+        open_pos = match.end() - 1
+
+        if open_pos < 0 or text[open_pos] != "(":
+            text = (
+                text[:match.start()]
+                + "[precise geometry redacted]"
+            )
+            continue
+
+        depth = 0
+        close_pos = None
+
+        for index in range(open_pos, len(text)):
+            char = text[index]
+
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+
+                if depth == 0:
+                    close_pos = index
+                    break
+
+        geometry_type = text[match.start():open_pos].strip()
+
+        replacement = (
+            f"{geometry_type} "
+            "([precise geometry redacted])"
+        )
+
+        if close_pos is None:
+            # An incomplete geometry cannot be safely preserved.
+            text = (
+                text[:match.start()]
+                + "[precise geometry redacted]"
+            )
+        else:
+            text = (
+                text[:match.start()]
+                + replacement
+                + text[close_pos + 1:]
+            )
+
+    return text
 
 
 def redact_text(text: str) -> str:
-    """Coarsely remove coordinate pairs embedded in free-text narratives.
-
-    Structured coordinate fields are handled by ``redact``. This companion
-    protects quoted passages, model reasoning and reviewer notes that may
-    repeat a precise lat/lon pair as prose.
-    """
+    """Remove precise location information from free-text content."""
     if not isinstance(text, str):
         return text
-    return _COORD_PAIR.sub("[precise coordinates redacted]", text)
+
+    text = _redact_wkt_geometries(text)
+
+    text = _COORD_LABELLED_PAIR.sub(
+        "[precise coordinates redacted]",
+        text,
+    )
+
+    text = _COORD_PAIR.sub(
+        "[precise coordinates redacted]",
+        text,
+    )
+
+    text = _COORD_PAIR_SPACE.sub(
+        "[precise coordinates redacted]",
+        text,
+    )
+
+    return text
 
 
 def _pdf_has_coordinates(path) -> bool:

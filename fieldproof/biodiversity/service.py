@@ -63,10 +63,37 @@ def export(q: dict, commercial_use: bool = False) -> tuple[list[str], list[list]
 
 
 def record_permission_decision(decision: dict) -> dict:
-    """Persist an administrator-recorded provider permission decision."""
+    """Validate the referenced provider source and record."""
+
     source_id = decision.get("source_id")
-    if source_id and db.source_by_id(source_id) is None:
-        raise KeyError(f"unknown reference source: {source_id}")
+    record_id = decision.get("record_id")
+
+    source = db.source_by_id(source_id)
+
+    if source is None:
+        raise KeyError(
+            f"unknown reference source: {source_id}"
+        )
+
+    if record_id not in (None, "*"):
+        record = repository.get(record_id)
+
+        if record is None:
+            raise KeyError(
+                f"unknown reference record: {record_id}"
+            )
+
+        if record.get("source_id") != source_id:
+            raise ValueError(
+                "The record does not belong to the specified source."
+            )
+
+    if decision.get("decision") == "grant" and record_id is None:
+        raise ValueError(
+            "Commercial grants require a specific record ID "
+            "or an explicit source-wide '*' grant."
+        )
+
     return licensing.record_permission_decision(decision)
 
 
@@ -80,8 +107,10 @@ def permission_decisions(source_id: str = "", record_id: str = "",
         out = [d for d in out if d.get("record_id") == record_id]
     if scope:
         wanted = scope.strip().lower()
-        out = [d for d in out
-               if wanted in str(d.get("scope") or "").lower()]
+        out = [
+            d for d in out
+            if str(d.get("scope") or "").strip().lower() == wanted
+        ]
     return out
 
 

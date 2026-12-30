@@ -124,7 +124,8 @@ def test_verified_permission_grant_allows_pending_source():
         "source_id": "pending_src", "record_id": "r9",
         "decision": "grant", "decided_by": "licensing.officer",
         "scope": "commercial_use", "licence": "CC BY 4.0",
-        "reference": "provider-ticket-123"})
+        "reference": "provider-ticket-123",
+        "evidence": "permission-document-1"})
     assert grant["decided_at"]
     assert licensing.allows_record_commercial_use(record, src) is True
     # a grant for a different record does not apply
@@ -144,7 +145,9 @@ def test_permission_decision_revocation_latest_wins():
     r1 = {"record_id": "r1", "licence": "CC BY 4.0"}
     r2 = {"record_id": "r2", "licence": "CC BY 4.0"}
     base = {"source_id": "revoke_src", "decision": "grant",
-            "decided_by": "licensing.officer", "scope": "commercial_use"}
+            "decided_by": "licensing.officer", "scope": "commercial_use",
+            "licence": "CC BY 4.0", "reference": "provider-ref-1",
+            "evidence": "permission-document-1"}
     licensing.record_permission_decision(base | {"record_id": "*"})
     assert licensing.allows_record_commercial_use(r1, src) is True
     assert licensing.allows_record_commercial_use(r2, src) is True
@@ -158,6 +161,86 @@ def test_permission_decision_revocation_latest_wins():
         "record_id": "*", "decision": "deny"})
     assert licensing.allows_record_commercial_use(r1, src) is False
     assert licensing.allows_record_commercial_use(r2, src) is False
+
+
+def test_noncommercial_scope_is_not_commercial():
+    assert licensing._is_commercial_decision({
+        "scope": "commercial_use"
+    })
+
+    assert not licensing._is_commercial_decision({
+        "scope": "noncommercial_use"
+    })
+
+    assert not licensing._is_commercial_decision({
+        "scope": "not_commercial_use"
+    })
+
+    assert not licensing._is_commercial_decision({
+        "scope": "commercial_use_extra"
+    })
+
+
+def test_unknown_permission_scope_is_rejected():
+    with pytest.raises(ValueError):
+        licensing.record_permission_decision({
+            "source_id": "source-1",
+            "record_id": "record-1",
+            "decision": "grant",
+            "decided_by": "admin-1",
+            "scope": "noncommercial_use",
+            "licence": "CC BY 4.0",
+            "reference": "provider-ref-1",
+            "evidence": "permission-document-1",
+        })
+
+
+def test_grant_requires_provider_evidence():
+    with pytest.raises(ValueError):
+        licensing.record_permission_decision({
+            "source_id": "source-1",
+            "record_id": "record-1",
+            "decision": "grant",
+            "decided_by": "admin-1",
+            "scope": "commercial_use",
+            "licence": "CC BY 4.0",
+        })
+
+
+def test_corrupt_permission_history_is_not_overwritten(tmp_path):
+    path = tmp_path / "refdata" / "permission_decisions.json"
+    path.parent.mkdir(parents=True)
+
+    original = "{ this is not valid JSON"
+
+    path.write_text(original, encoding="utf-8")
+
+    with pytest.raises(
+        licensing.PermissionDecisionStoreError
+    ):
+        licensing.record_permission_decision({
+            "source_id": "source-1",
+            "record_id": "record-1",
+            "decision": "grant",
+            "decided_by": "admin-1",
+            "scope": "commercial_use",
+            "licence": "CC BY 4.0",
+            "reference": "provider-ref-1",
+            "evidence": "document-1",
+        })
+
+    assert path.read_text(encoding="utf-8") == original
+
+
+def test_corrupt_permission_history_cannot_authorise_grant(tmp_path):
+    path = tmp_path / "refdata" / "permission_decisions.json"
+    path.parent.mkdir(parents=True)
+    path.write_text("{broken", encoding="utf-8")
+
+    with pytest.raises(
+        licensing.PermissionDecisionStoreError
+    ):
+        licensing.permission_decisions()
 
 
 def test_explicit_false_flag_wins():

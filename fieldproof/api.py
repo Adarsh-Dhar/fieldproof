@@ -59,6 +59,7 @@ from starlette.background import BackgroundTask
 from starlette.responses import JSONResponse
 
 from . import cli, config, geo_privacy, observability, reliability, store
+from .biodiversity import licensing as biodiversity_licensing
 from .biodiversity import service as biodiversity
 from .biodiversity import privacy as biodiversity_privacy
 from .biodiversity import schemas as biodiversity_schemas
@@ -3197,6 +3198,14 @@ def biodiversity_permission_decision_create(
         raise HTTPException(404, str(exc))
     except ValueError as exc:
         raise HTTPException(422, str(exc))
+    except biodiversity_licensing.PermissionDecisionStoreError:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Permission history is unavailable. "
+                "No permission decision was recorded."
+            ),
+        )
 
 
 @app.get("/biodiversity/permission-decisions")
@@ -3204,8 +3213,17 @@ def biodiversity_permission_decision_list(
         source_id: str = "", record_id: str = "", scope: str = "",
         request: Request = None):
     _require(request, "biodiversity.permissions.manage")
-    return {"decisions": biodiversity.permission_decisions(
-        source_id=source_id, record_id=record_id, scope=scope)}
+    try:
+        return {"decisions": biodiversity.permission_decisions(
+            source_id=source_id, record_id=record_id, scope=scope)}
+    except biodiversity_licensing.PermissionDecisionStoreError:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Permission history is unavailable. "
+                "No permission decisions can be listed."
+            ),
+        )
 
 
 @app.get("/biodiversity/export.csv")
@@ -3239,6 +3257,14 @@ def biodiversity_export(request: Request = None,
                                          commercial_use=commercial)
     except PermissionError as exc:
         raise HTTPException(403, str(exc))
+    except biodiversity_licensing.PermissionDecisionStoreError:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Permission history is unavailable. "
+                "No records can be exported."
+            ),
+        )
     except FileNotFoundError:
         raise _bio_unavailable()
     precise = _precise_allowed(request)

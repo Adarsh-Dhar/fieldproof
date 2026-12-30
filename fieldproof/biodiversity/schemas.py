@@ -1,9 +1,9 @@
 """Pydantic schemas for the biodiversity reference-data API."""
 from __future__ import annotations
 
-from typing import Optional
+from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class RecordQuery(BaseModel):
@@ -107,14 +107,62 @@ class LinkOut(BaseModel):
 
 
 class PermissionDecisionIn(BaseModel):
-    source_id: str
-    record_id: Optional[str] = None
-    decision: str
-    scope: str = "commercial_use"
-    licence: Optional[str] = None
-    reference: Optional[str] = None
-    evidence: Optional[str] = None
+    source_id: str = Field(
+        min_length=1,
+        max_length=200,
+    )
+
+    record_id: Optional[str] = Field(
+        default=None,
+        max_length=300,
+    )
+
+    decision: Literal["grant", "deny"]
+
+    scope: Literal["commercial_use"] = "commercial_use"
+
+    licence: Optional[str] = Field(
+        default=None,
+        max_length=500,
+    )
+
+    reference: Optional[str] = Field(
+        default=None,
+        max_length=1000,
+    )
+
+    evidence: Optional[str] = Field(
+        default=None,
+        max_length=2000,
+    )
+
     expires_at: Optional[str] = None
+
+    @model_validator(mode="after")
+    def validate_permission_grant(self):
+        if self.decision == "grant":
+            if not self.record_id:
+                raise ValueError(
+                    "A grant must identify a record ID "
+                    "or explicitly use '*' for a source-wide grant."
+                )
+
+            if self.licence is None or not self.licence.strip():
+                raise ValueError(
+                    "A grant requires a licence."
+                )
+
+            if self.reference is None or not self.reference.strip():
+                raise ValueError(
+                    "A grant requires a provider permission reference."
+                )
+
+            if self.evidence is None or not self.evidence.strip():
+                raise ValueError(
+                    "A grant requires supporting evidence."
+                )
+
+        return self
 
 
 class NbnSearchIn(BaseModel):

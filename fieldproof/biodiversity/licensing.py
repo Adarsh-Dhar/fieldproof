@@ -8,6 +8,11 @@ imply unrestricted reuse.
 """
 from __future__ import annotations
 
+import json
+import os
+import tempfile
+import threading
+
 CLASSES = ("permissive", "attribution_required", "review_required", "restricted")
 
 _PERMISSIVE_MARKERS = (
@@ -55,6 +60,19 @@ from .. import config  # noqa: E402
 # (missing or unrecognised licence text) is blocked pending review — a
 # dataset-wide boolean can never substitute for an identifiable licence.
 _COMMERCIAL_OK_CLASSES = ("permissive", "attribution_required")
+
+COMMERCIAL_SCOPE = "commercial_use"
+
+ALLOWED_PERMISSION_SCOPES = {
+    COMMERCIAL_SCOPE,
+}
+
+
+class PermissionDecisionStoreError(RuntimeError):
+    """Permission history cannot be safely read or written."""
+
+
+_PERMISSION_DECISION_LOCK = threading.RLock()
 
 _PENDING_STATUSES = {
     "pending", "requested", "awaiting_provider_permission",
@@ -112,58 +130,186 @@ def _decisions_path():
     return config.REFERENCE_DATA_DIR / "permission_decisions.json"
 
 
+def _load_permission_decisions(path) -> list[dict]:
+    """
+    Read permission history without silently discarding corruption.
+
+    Missing file means there are no decisions yet.
+    Corrupt or unreadable file blocks permission changes and exports.
+    """
+
+    try:
+        raw = path.read_text(encoding="utf-8")
+
+    except FileNotFoundError:
+        return []
+
+    except (OSError, UnicodeError) as exc:
+        raise PermissionDecisionStoreError(
+            "Permission decision history is unreadable. "
+            "Permission operations are blocked."
+        ) from exc
+
+    try:
+        data = json.loads(raw)
+
+    except json.JSONDecodeError as exc:
+        raise PermissionDecisionStoreError(
+            "Permission decision history is corrupt. "
+            "Restore it from backup before continuing."
+        ) from exc
+
+    if not isinstance(data, list):
+        raise PermissionDecisionStoreError(
+            "Permission decision history must contain a JSON list."
+        )
+
+    for index, item in enumerate(data):
+        if not isinstance(item, dict):
+            raise PermissionDecisionStoreError(
+                f"Invalid permission decision at index {index}."
+            )
+
+        for key in (
+            "source_id",
+            "decision",
+            "decided_by",
+            "scope",
+        ):
+            if not item.get(key):
+                raise PermissionDecisionStoreError(
+                    f"Invalid permission decision at index "
+                    f"{index}: missing {key}."
+                )
+
+    return data
+
+
 def record_permission_decision(decision: dict) -> dict:
     """Append a licence/permission decision to the persisted record.
 
     Decisions are append-only: a later grant supersedes earlier ones by
     date, and revocations are recorded as new decisions rather than
     edits. Required fields: source_id, decision ("grant"/"deny"),
-    decided_by, scope (e.g. "commercial_use"). Optional: record_id,
-    licence, reference, evidence, expires_at.
+    decided_by, scope ("commercial_use"). Grants additionally require a
+    record_id (or explicit "*"), licence, reference and evidence.
     """
     from datetime import datetime, timezone
-    import json
-    for key in ("source_id", "decision", "decided_by", "scope"):
+
+    for key in (
+        "source_id",
+        "decision",
+        "decided_by",
+        "scope",
+    ):
         if not decision.get(key):
-            raise ValueError(f"permission decision missing '{key}'")
+            raise ValueError(
+                f"permission decision missing '{key}'"
+            )
+
+    scope = str(decision["scope"]).strip().lower()
+
+    if scope not in ALLOWED_PERMISSION_SCOPES:
+        raise ValueError(
+            f"Unsupported permission scope: {scope}"
+        )
+
     if decision["decision"] not in ("grant", "deny"):
-        raise ValueError("decision must be 'grant' or 'deny'")
+        raise ValueError(
+            "decision must be 'grant' or 'deny'"
+        )
+
+    if decision["decision"] == "grant":
+        if not decision.get("record_id"):
+            raise ValueError(
+                "Grant requires a record ID or explicit '*'."
+            )
+
+        for field in ("licence", "reference", "evidence"):
+            if not str(decision.get(field) or "").strip():
+                raise ValueError(
+                    f"Grant requires supporting {field}."
+                )
+
     if decision.get("expires_at"):
         try:
             datetime.fromisoformat(
-                str(decision["expires_at"]).replace("Z", "+00:00"))
+                str(decision["expires_at"]).replace(
+                    "Z", "+00:00"
+                )
+            )
         except ValueError as exc:
-            raise ValueError("expires_at must be ISO-8601") from exc
+            raise ValueError(
+                "expires_at must be ISO-8601"
+            ) from exc
+
     record = dict(decision)
+    record["scope"] = scope
     record.setdefault("record_id", None)
     record.setdefault("licence", None)
     record.setdefault("reference", None)
     record.setdefault("evidence", None)
     record.setdefault("expires_at", None)
-    record["decided_at"] = datetime.now(timezone.utc).isoformat()
+
+    record["decided_at"] = datetime.now(
+        timezone.utc
+    ).isoformat()
+
     path = _decisions_path()
-    try:
-        existing = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(existing, list):
-            existing = []
-    except (OSError, ValueError):
-        existing = []
-    existing.append(record)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(existing, indent=2), encoding="utf-8")
-    tmp.replace(path)
+
+    with _PERMISSION_DECISION_LOCK:
+        # Corrupt histories raise an error.
+        # Never overwrite them with an empty list.
+        existing = _load_permission_decisions(path)
+
+        new_history = existing + [record]
+
+        fd, temp_name = tempfile.mkstemp(
+            prefix=".permission-decisions-",
+            suffix=".tmp",
+            dir=path.parent,
+        )
+
+        try:
+            with os.fdopen(
+                fd,
+                "w",
+                encoding="utf-8",
+            ) as fh:
+                json.dump(
+                    new_history,
+                    fh,
+                    indent=2,
+                    ensure_ascii=False,
+                )
+
+                fh.write("\n")
+                fh.flush()
+                os.fsync(fh.fileno())
+
+            os.replace(temp_name, path)
+
+        except Exception as exc:
+            try:
+                os.unlink(temp_name)
+            except OSError:
+                pass
+
+            raise PermissionDecisionStoreError(
+                "Could not safely save permission history."
+            ) from exc
+
     return record
 
 
 def permission_decisions() -> list[dict]:
-    """All recorded permission decisions (oldest first)."""
-    import json
-    try:
-        data = json.loads(_decisions_path().read_text(encoding="utf-8"))
-        return data if isinstance(data, list) else []
-    except (OSError, ValueError):
-        return []
+    """Read all permission decisions, oldest first."""
+
+    path = _decisions_path()
+
+    with _PERMISSION_DECISION_LOCK:
+        return _load_permission_decisions(path)
 
 
 def _decision_expired(decision: dict) -> bool:
@@ -190,7 +336,10 @@ def _decision_record_key(decision: dict) -> str:
 
 
 def _is_commercial_decision(decision: dict) -> bool:
-    return "commercial" in _decision_scope(decision)
+    return (
+        _decision_scope(decision)
+        == COMMERCIAL_SCOPE
+    )
 
 
 def _decision_sort(decision: dict, position: int) -> tuple:
@@ -198,7 +347,28 @@ def _decision_sort(decision: dict, position: int) -> tuple:
 
 
 def _effective_grant(decision: dict) -> bool:
-    return decision.get("decision") == "grant" and not _decision_expired(decision)
+    if decision.get("decision") != "grant":
+        return False
+
+    required = (
+        "licence",
+        "reference",
+        "evidence",
+    )
+
+    for key in required:
+        value = decision.get(key)
+
+        if not isinstance(value, str) or not value.strip():
+            return False
+
+    if _decision_scope(decision) != COMMERCIAL_SCOPE:
+        return False
+
+    if _decision_record_key(decision) == "":
+        return False
+
+    return not _decision_expired(decision)
 
 
 def _effective_deny(decision: dict) -> bool:

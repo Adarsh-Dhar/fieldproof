@@ -479,3 +479,92 @@ def test_deeply_nested_json_coordinates_detected(tmp_path):
         doc = '{"a": ' + doc + "}"
     p = _write(tmp_path, "deep.json", doc.encode())
     assert _has(p) is True
+
+
+# ------------------------------------- free-text coordinate formats ----
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "Observed at 52.123456 -1.567890",
+        "POINT (-1.567890 52.123456)",
+        "latitude 52.123456 longitude -1.567890",
+        "POINT Z (-1.567890 52.123456 10)",
+        "Survey location: 52.123456\t-1.567890",
+        "LINESTRING (-1.567890 52.123456, -1.567000 52.124000)",
+        "decimal_latitude: 52.123456; decimal_longitude=-1.567890",
+    ],
+)
+def test_text_detects_additional_coordinate_formats(
+    tmp_path, content
+):
+    path = _write(
+        tmp_path,
+        "coordinates.txt",
+        content.encode("utf-8"),
+    )
+
+    assert geo_privacy.file_may_contain_coordinates(
+        path, ".txt"
+    ) is True
+
+
+def test_text_redaction_masks_whitespace_coordinate_pair():
+    text = "Observed at 52.123456 -1.567890"
+
+    result = geo_privacy.redact_text(text)
+
+    assert "52.123456" not in result
+    assert "-1.567890" not in result
+
+
+def test_text_redaction_masks_labelled_coordinate_pair():
+    text = "latitude 52.123456 longitude -1.567890"
+
+    result = geo_privacy.redact_text(text)
+
+    assert "52.123456" not in result
+    assert "-1.567890" not in result
+
+
+def test_text_redaction_masks_wkt_geometry():
+    text = (
+        "Survey geometry: "
+        "POINT (-1.567890 52.123456)"
+    )
+
+    result = geo_privacy.redact_text(text)
+
+    assert "-1.567890" not in result
+    assert "52.123456" not in result
+
+
+def test_text_redaction_masks_nested_wkt_geometry():
+    text = (
+        "POLYGON ((-1.567890 52.123456, "
+        "-1.568000 52.124000, "
+        "-1.567890 52.123456))"
+    )
+
+    result = geo_privacy.redact_text(text)
+
+    assert "-1.567890" not in result
+    assert "52.123456" not in result
+    assert "[precise geometry redacted]" in result
+
+
+def test_text_redaction_masks_multiline_wkt_geometry():
+    text = (
+        "Survey geometry:\n"
+        "LINESTRING (\n"
+        "  -1.567890 52.123456,\n"
+        "  -1.567000 52.124000\n"
+        ")\n"
+        "End of survey."
+    )
+
+    result = geo_privacy.redact_text(text)
+
+    assert "-1.567890" not in result
+    assert "52.123456" not in result
+    assert "End of survey." in result

@@ -191,6 +191,7 @@ def test_permission_decision_workflow_is_admin_only(ref_db, actors):
     c = _client()
     body = {"source_id": "nbn_atlas", "record_id": "nbn_atlas:1",
             "decision": "grant", "scope": "commercial_use",
+            "licence": "CC BY 4.0",
             "reference": "provider-ticket-1", "evidence": "email"}
     for who in ("pm", "eco", "ro"):
         r = c.post("/biodiversity/permission-decisions",
