@@ -1,33 +1,69 @@
-# Otter survey. Evidence-integrity rules only: no ecological thresholds.
+# Otter survey (England). Structured provenance schema.
+# Scope: walkover survey for field signs (spraints, footprints, holts) and
+# direct observation. Invasive inspection and camera-trap methods are NOT
+# covered by this rulebook.
 meta:
-  name: "FieldProof Otter survey rulebook v0.1 (prototype)"
+  name: "FieldProof Otter survey rulebook v0.2"
   module_id: england.otter_survey
   jurisdiction: England
   survey_type: Otter survey
+  method_ids: [walkover_sign_survey]
   product_role: evidence_audit
   verification_status: pending_ecologist_review
   verified_by: null
-  default_source: {organization: FieldProof, document: internal evidence-integrity check, section: null}
+  reviewer_status: pending_ecologist_review
+  test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  default_source:
+    publisher: FieldProof
+    document_title: internal evidence-integrity check
+    version_or_updated_date: null
+    section: null
+    url: null
+    source_status: internal
+  code_refs:
+    coverage: "fieldproof/surveys/prototype.py::coverage"
+    timing: "fieldproof/surveys/prototype.py::timing"
+    methodology: "fieldproof/surveys/prototype.py::methodology"
+    integrity: "fieldproof/surveys/prototype.py::integrity"
+    claim: "fieldproof/workflow.py::_is_absolute_absence"
   guidance: {organization: FieldProof, document: internal evidence-integrity checks, edition: null, amendment_date: null}
 rules:
-  - {id: OTT-EVIDENCE-PRESENT, title: "Required evidence tables contain records", rule_type: required_documentation}
-  - {id: OTT-LOCATION, title: "Survey units have usable locations within the site", rule_type: required_documentation}
-  - {id: OTT-UNIT-COVERAGE, title: "Each unit is checked or explicitly excluded", rule_type: required_documentation}
-  - {id: OTT-CHRONOLOGY, title: "Visit, record and analysis dates are consistent", rule_type: required_documentation}
-  - {id: OTT-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
-  - {id: OTT-RECORD-DOC, title: "Records carry the required documentation fields", rule_type: required_documentation}
-  - {id: OTT-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - {id: OTT-EVIDENCE-PRESENT, title: "Required evidence tables contain records", category: coverage, rule_type: deterministic, severity: high}
+  - {id: OTT-LOCATION, title: "Survey units have usable locations within the site", category: coverage, rule_type: deterministic, severity: medium}
+  - {id: OTT-UNIT-COVERAGE, title: "Each unit is checked or explicitly excluded", category: coverage, rule_type: review_required, severity: medium}
+  - {id: OTT-CHRONOLOGY, title: "Visit, record and analysis dates are consistent", category: timing, rule_type: deterministic, severity: high}
+  - {id: OTT-VISIT-DOC, title: "Visits record surveyor and method", category: methodology, rule_type: deterministic, severity: medium}
+  - {id: OTT-RECORD-DOC, title: "Records carry the required documentation fields", category: methodology, rule_type: deterministic, severity: medium}
+  - {id: OTT-REPORT-LIMITATIONS, title: "Report states survey limitations", category: methodology, rule_type: review_required, severity: medium}
   - id: OTT-WEATHER-DOC
-    title: "Survey conditions are documented (otter sign surveys need good weather/visibility)"
-    rule_type: required_documentation
-    source: {organization: "NatureScot", document: "Otter Survey Guidelines", section: "walkover survey"}
-  - {id: OTT-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
-  - {id: OTT-ID, title: "Record identifiers are unique", rule_type: required_documentation}
-  - {id: OTT-LINK, title: "Records link to their units and visits correctly", rule_type: required_documentation}
-  - {id: OTT-TAXON, title: "Taxon names are plausible", rule_type: required_documentation}
-  - {id: OTT-COUNT, title: "Counts are whole numbers", rule_type: required_documentation}
-  - {id: OTT-DUPLICATE, title: "Possible duplicate records", rule_type: required_documentation}
-  - {id: OTT-PRESENCE-RECORDED, title: "Records are reflected in wording", rule_type: required_documentation}
-  - {id: OTT-REPORT-EVIDENCE, title: "Report states the type of field sign recorded", rule_type: required_documentation}
-  - {id: COMMON-GEO, title: "Boundary geometry is readable", rule_type: required_documentation}
-  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
+    title: "Survey conditions are documented (otter sign surveys need good weather and visibility)"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [walkover_sign_survey], jurisdiction: England}
+    source:
+      publisher: Natural England
+      document_title: "Otters: advice for making planning decisions (standing advice)"
+      version_or_updated_date: "2025-04-07"
+      section: "survey considerations (exact section pending confirmation)"
+      url: "https://www.gov.uk/guidance/otters-advice-for-making-planning-decisions"
+      source_status: unresolved
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/otters.py::_weather_doc"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: OTT-PROTOCOL-NOT-ASSESSED
+    title: "Protocol conditions are not assessed"
+    category: methodology
+    rule_type: not_assessed
+    severity: medium
+    implementation: {status: not_encoded, code_ref: null, test_ref: null}
+  - {id: OTT-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
+  - {id: OTT-LINK, title: "Records link to their units and visits correctly", category: integrity, rule_type: deterministic, severity: high}
+  - {id: OTT-TAXON, title: "Taxon names are plausible", category: integrity, rule_type: review_required, severity: low}
+  - {id: OTT-COUNT, title: "Counts are whole numbers", category: integrity, rule_type: deterministic, severity: medium}
+  - {id: OTT-DUPLICATE, title: "Possible duplicate records", category: integrity, rule_type: review_required, severity: low}
+  - {id: OTT-PRESENCE-RECORDED, title: "Records are reflected in wording", category: integrity, rule_type: review_required, severity: critical}
+  - {id: OTT-REPORT-EVIDENCE, title: "Report states the type of field sign recorded", category: methodology, rule_type: review_required, severity: medium}
+  - {id: COMMON-GEO, title: "Boundary geometry is readable", category: coverage, rule_type: deterministic, severity: medium}
+  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", category: claim, rule_type: deterministic, severity: critical}

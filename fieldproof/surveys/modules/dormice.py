@@ -1,4 +1,9 @@
-"""England dormouse nest-tube survey: evidence-traceability prototype."""
+"""England dormouse nest-device survey: evidence-traceability prototype.
+
+Scope: checks of nest tubes / nest boxes as recorded in nest_boxes.csv.
+The device type must be distinguishable; footprint tunnels and nut
+searches are different methods and out of scope.
+"""
 from pathlib import Path
 
 from ... import checks
@@ -77,7 +82,7 @@ MODULE = SurveyModule(
     id="england.dormouse_nest_tube",
     display_name="Dormouse nest-tube survey",
     survey_type="DORMOUSE_NT",
-    method="Dormouse nest-tube checks and nut searches",
+    method="Dormouse nest-tube / nest-box device checks",
     taxa=("Muscardinus avellanarius",),
     rulebook_path=Path(__file__).parents[1] / "rules" / "dormice.yaml",
     tables=(UNIT, p.survey_table(), RECORD),

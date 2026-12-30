@@ -1,5 +1,9 @@
 """England freshwater macroinvertebrate survey.
 
+Scope: river sampling methods covered by EA LIT 11610 (e.g. kick
+sampling for RIVPACS). Pond/lake and other collection methods are out of
+scope until separately specified.
+
 Bespoke module (not built on surveys.prototype): samples and the taxa
 identified from them form a two-level chain — reach -> visit -> sample ->
 identification — so its checks are written directly against common.py.
@@ -156,7 +160,7 @@ MODULE = SurveyModule(
     id="england.macroinvertebrate_survey",
     display_name="Freshwater macroinvertebrate survey",
     survey_type="MACROINVERTEBRATE",
-    method="Freshwater macroinvertebrate sampling and identification",
+    method="River macroinvertebrate sampling (EA LIT 11610 scope, e.g. kick sampling)",
     taxa=("Macroinvertebrata",),
     rulebook_path=Path(__file__).parents[1] / "rules"
     / "macroinvertebrates.yaml",

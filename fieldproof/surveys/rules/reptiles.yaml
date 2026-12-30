@@ -1,34 +1,71 @@
-# Reptile presence/absence. Evidence-integrity rules only: no ecological thresholds.
+# Reptile presence/absence — artificial refuges and visual search
+# (England). Structured provenance schema.
+# Scope: artificial-refuge (ACO/refugia) checks plus walkabout visual
+# search. Other reptile survey methods (e.g. torch surveys for adder
+# hibernacula) are out of scope.
 meta:
-  name: "FieldProof Reptile presence/absence rulebook v0.1 (prototype)"
+  name: "FieldProof Reptile presence/absence rulebook v0.2"
   module_id: england.reptile_presence_absence
   jurisdiction: England
   survey_type: Reptile presence/absence
+  method_ids: [artificial_refuge, visual_search]
   product_role: evidence_audit
   verification_status: pending_ecologist_review
   verified_by: null
-  default_source: {organization: FieldProof, document: internal evidence-integrity check, section: null}
+  reviewer_status: pending_ecologist_review
+  test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  default_source:
+    publisher: FieldProof
+    document_title: internal evidence-integrity check
+    version_or_updated_date: null
+    section: null
+    url: null
+    source_status: internal
+  code_refs:
+    coverage: "fieldproof/surveys/modules/reptiles.py::coverage"
+    timing: "fieldproof/surveys/modules/reptiles.py::timing"
+    methodology: "fieldproof/surveys/modules/reptiles.py::methodology"
+    integrity: "fieldproof/surveys/modules/reptiles.py::integrity"
+    claim: "fieldproof/workflow.py::_is_absolute_absence"
   guidance: {organization: FieldProof, document: internal evidence-integrity checks, edition: null, amendment_date: null}
 rules:
-  - {id: REP-EVIDENCE-PRESENT, title: "Required evidence tables contain records", rule_type: required_documentation}
-  - {id: REP-REFUGE-LOCATION, title: "Refuges have usable locations within the site", rule_type: required_documentation}
-  - {id: REP-REFUGE-CHECKED, title: "Each refuge has a recorded check", rule_type: required_documentation}
-  - {id: REP-HABITAT-MAP, title: "Habitat map is supplied", rule_type: required_documentation}
-  - {id: REP-CHRONOLOGY, title: "Visit and check dates are consistent", rule_type: required_documentation}
-  - {id: REP-CHECK-BEFORE-DEPLOY, title: "Checks follow refuge deployment", rule_type: required_documentation}
+  - {id: REP-EVIDENCE-PRESENT, title: "Required evidence tables contain records", category: coverage, rule_type: deterministic, severity: high}
+  - {id: REP-REFUGE-LOCATION, title: "Refuges have usable locations within the site", category: coverage, rule_type: deterministic, severity: medium}
+  - {id: REP-REFUGE-CHECKED, title: "Each refuge has a recorded check", category: coverage, rule_type: review_required, severity: medium}
+  - {id: REP-HABITAT-MAP, title: "Habitat map is supplied", category: coverage, rule_type: deterministic, severity: medium}
+  - {id: REP-CHRONOLOGY, title: "Visit and check dates are consistent", category: timing, rule_type: deterministic, severity: high}
+  - {id: REP-CHECK-BEFORE-DEPLOY, title: "Checks follow refuge deployment", category: timing, rule_type: deterministic, severity: high}
   - id: REP-REFUGE-BEDDING
     title: "Refuges are left undisturbed for about two weeks before checking"
-    rule_type: guidance_condition
-    source: {organization: "Froglife / ARC", document: "Reptile Survey Booklet (Nov 2021) and partner survey methodologies", section: "refugia deployment"}
-  - {id: REP-DEPLOYMENT-DOC, title: "Refuge type and deployment date are recorded", rule_type: required_documentation}
-  - {id: REP-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
-  - {id: REP-WEATHER-DOC, title: "Survey conditions are recorded", rule_type: required_documentation}
-  - {id: REP-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
-  - {id: REP-REPORT-COMPETENCE, title: "Report states surveyor competence", rule_type: required_documentation}
-  - {id: REP-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
-  - {id: REP-ID, title: "Record identifiers are unique", rule_type: required_documentation}
-  - {id: REP-LINK, title: "Checks and observations link correctly", rule_type: required_documentation}
-  - {id: REP-TAXON, title: "Taxon names are plausible", rule_type: required_documentation}
-  - {id: REP-PRESENCE-RECORDED, title: "Records are reflected in wording", rule_type: required_documentation}
-  - {id: COMMON-GEO, title: "Boundary geometry is readable", rule_type: required_documentation}
-  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
+    category: timing
+    rule_type: deterministic
+    severity: high
+    applicability: {methods: [artificial_refuge], jurisdiction: England}
+    source:
+      publisher: Froglife
+      document_title: "Surveying for Reptiles: Tips, techniques and skills (Reptile Survey Booklet)"
+      version_or_updated_date: "2nd edition printed 2021"
+      section: "using refugia / bedding down"
+      url: "https://www.froglife.org/wp-content/uploads/2022/03/Reptile-Survey-Booklet-Nov-2021-Update.pdf"
+      source_status: verified
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/reptiles.py::timing"
+      test_ref: "tests/surveys/test_taxonomy_and_variants.py::test_reptile_bedding_period_flags_early_check"
+  - {id: REP-DEPLOYMENT-DOC, title: "Refuge type and deployment date are recorded", category: methodology, rule_type: deterministic, severity: medium}
+  - {id: REP-VISIT-DOC, title: "Visits record surveyor and method", category: methodology, rule_type: deterministic, severity: medium}
+  - {id: REP-WEATHER-DOC, title: "Survey conditions are recorded", category: methodology, rule_type: review_required, severity: medium}
+  - {id: REP-REPORT-LIMITATIONS, title: "Report states survey limitations", category: methodology, rule_type: review_required, severity: medium}
+  - {id: REP-REPORT-COMPETENCE, title: "Report states surveyor competence", category: methodology, rule_type: review_required, severity: medium}
+  - id: REP-PROTOCOL-NOT-ASSESSED
+    title: "Protocol conditions are not assessed (visit effort, season, weather limits)"
+    category: methodology
+    rule_type: not_assessed
+    severity: medium
+    implementation: {status: not_encoded, code_ref: null, test_ref: null}
+  - {id: REP-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
+  - {id: REP-LINK, title: "Checks and observations link correctly", category: integrity, rule_type: deterministic, severity: high}
+  - {id: REP-TAXON, title: "Taxon names are plausible", category: integrity, rule_type: review_required, severity: low}
+  - {id: REP-PRESENCE-RECORDED, title: "Records are reflected in wording", category: integrity, rule_type: review_required, severity: critical}
+  - {id: COMMON-GEO, title: "Boundary geometry is readable", category: coverage, rule_type: deterministic, severity: medium}
+  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", category: claim, rule_type: deterministic, severity: critical}

@@ -1,33 +1,72 @@
-# Badger sett survey. Evidence-integrity rules only: no ecological thresholds.
+# Badger sett and field-sign survey (England). Structured provenance schema.
+# Scope: sett walkover and field-sign recording. Territorial bait-marking
+# is a distinct method with its own timing rules and is only assessed when
+# the visit method explicitly selects it.
 meta:
-  name: "FieldProof Badger sett survey rulebook v0.1 (prototype)"
+  name: "FieldProof Badger sett survey rulebook v0.2"
   module_id: england.badger_sett_survey
   jurisdiction: England
   survey_type: Badger sett survey
+  method_ids: [sett_walkover, bait_marking]
   product_role: evidence_audit
   verification_status: pending_ecologist_review
   verified_by: null
-  default_source: {organization: FieldProof, document: internal evidence-integrity check, section: null}
+  reviewer_status: pending_ecologist_review
+  test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  default_source:
+    publisher: FieldProof
+    document_title: internal evidence-integrity check
+    version_or_updated_date: null
+    section: null
+    url: null
+    source_status: internal
+  code_refs:
+    coverage: "fieldproof/surveys/prototype.py::coverage"
+    timing: "fieldproof/surveys/prototype.py::timing"
+    methodology: "fieldproof/surveys/prototype.py::methodology"
+    integrity: "fieldproof/surveys/prototype.py::integrity"
+    claim: "fieldproof/workflow.py::_is_absolute_absence"
   guidance: {organization: FieldProof, document: internal evidence-integrity checks, edition: null, amendment_date: null}
 rules:
-  - {id: BDG-EVIDENCE-PRESENT, title: "Required evidence tables contain records", rule_type: required_documentation}
-  - {id: BDG-LOCATION, title: "Survey units have usable locations within the site", rule_type: required_documentation}
-  - {id: BDG-UNIT-COVERAGE, title: "Each unit is checked or explicitly excluded", rule_type: required_documentation}
-  - {id: BDG-CHRONOLOGY, title: "Visit, record and analysis dates are consistent", rule_type: required_documentation}
-  - {id: BDG-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
-  - {id: BDG-RECORD-DOC, title: "Records carry the required documentation fields", rule_type: required_documentation}
-  - {id: BDG-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - {id: BDG-EVIDENCE-PRESENT, title: "Required evidence tables contain records", category: coverage, rule_type: deterministic, severity: high}
+  - {id: BDG-LOCATION, title: "Survey units have usable locations within the site", category: coverage, rule_type: deterministic, severity: medium}
+  - {id: BDG-UNIT-COVERAGE, title: "Each unit is checked or explicitly excluded", category: coverage, rule_type: review_required, severity: medium}
+  - {id: BDG-CHRONOLOGY, title: "Visit, record and analysis dates are consistent", category: timing, rule_type: deterministic, severity: high}
+  - {id: BDG-VISIT-DOC, title: "Visits record surveyor and method", category: methodology, rule_type: deterministic, severity: medium}
+  - {id: BDG-RECORD-DOC, title: "Records carry the required documentation fields", category: methodology, rule_type: deterministic, severity: medium}
+  - {id: BDG-REPORT-LIMITATIONS, title: "Report states survey limitations", category: methodology, rule_type: review_required, severity: medium}
   - id: BDG-BAIT-MARKING-WINDOW
     title: "Bait-marking visits fall within the published windows (Feb-Apr or Oct-Nov)"
-    rule_type: guidance_condition
-    source: {organization: "Natural England", document: "Badgers: advice for making planning decisions (standing advice)", section: "survey timetable"}
-  - {id: BDG-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
-  - {id: BDG-ID, title: "Record identifiers are unique", rule_type: required_documentation}
-  - {id: BDG-LINK, title: "Records link to their units and visits correctly", rule_type: required_documentation}
-  - {id: BDG-TAXON, title: "Taxon names are plausible", rule_type: required_documentation}
-  - {id: BDG-COUNT, title: "Counts are whole numbers", rule_type: required_documentation}
-  - {id: BDG-DUPLICATE, title: "Possible duplicate records", rule_type: required_documentation}
-  - {id: BDG-PRESENCE-RECORDED, title: "Records are reflected in wording", rule_type: required_documentation}
-  - {id: BDG-REPORT-EVIDENCE, title: "Report states the type of field sign recorded", rule_type: required_documentation}
-  - {id: COMMON-GEO, title: "Boundary geometry is readable", rule_type: required_documentation}
-  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
+    category: timing
+    rule_type: review_required
+    severity: medium
+    applicability:
+      methods: [bait_marking]
+      taxa: [Meles meles]
+      jurisdiction: England
+    source:
+      publisher: Natural England
+      document_title: "Badgers: advice for making planning decisions (standing advice)"
+      version_or_updated_date: "unknown"
+      section: "survey timetable"
+      url: "https://www.gov.uk/guidance/badgers-advice-for-making-planning-decisions"
+      source_status: unresolved
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/badgers.py::_bait_marking_window"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: BDG-PROTOCOL-NOT-ASSESSED
+    title: "Protocol conditions are not assessed"
+    category: methodology
+    rule_type: not_assessed
+    severity: medium
+    implementation: {status: not_encoded, code_ref: null, test_ref: null}
+  - {id: BDG-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
+  - {id: BDG-LINK, title: "Records link to their units and visits correctly", category: integrity, rule_type: deterministic, severity: high}
+  - {id: BDG-TAXON, title: "Taxon names are plausible", category: integrity, rule_type: review_required, severity: low}
+  - {id: BDG-COUNT, title: "Counts are whole numbers", category: integrity, rule_type: deterministic, severity: medium}
+  - {id: BDG-DUPLICATE, title: "Possible duplicate records", category: integrity, rule_type: review_required, severity: low}
+  - {id: BDG-PRESENCE-RECORDED, title: "Records are reflected in wording", category: integrity, rule_type: review_required, severity: critical}
+  - {id: BDG-REPORT-EVIDENCE, title: "Report states the type of field sign recorded", category: methodology, rule_type: review_required, severity: medium}
+  - {id: COMMON-GEO, title: "Boundary geometry is readable", category: coverage, rule_type: deterministic, severity: medium}
+  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", category: claim, rule_type: deterministic, severity: critical}

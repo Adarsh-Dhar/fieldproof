@@ -1,37 +1,89 @@
-# Dormouse nest-tube survey. Evidence-integrity rules only: no ecological thresholds.
+# Dormouse nest-tube survey (England). Structured provenance schema.
+# Scope: checks of dormouse survey/monitoring devices (nest tubes and
+# nest boxes) as recorded in nest_boxes.csv. The two device types are NOT
+# interchangeable evidence; box_type must distinguish them. Footprint
+# tunnels and nut searches are different methods, out of scope pending
+# separate modules. Whether this module should be split by device type is
+# an open item for the ecologist reviewer (see RULEBOOK_SOURCE_AUDIT.md).
 meta:
-  name: "FieldProof Dormouse nest-tube survey rulebook v0.1 (prototype)"
+  name: "FieldProof Dormouse nest-tube rulebook v0.2"
   module_id: england.dormouse_nest_tube
   jurisdiction: England
   survey_type: Dormouse nest-tube survey
+  method_ids: [nest_tube, nest_box]
   product_role: evidence_audit
   verification_status: pending_ecologist_review
   verified_by: null
-  default_source: {organization: FieldProof, document: internal evidence-integrity check, section: null}
+  reviewer_status: pending_ecologist_review
+  test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  default_source:
+    publisher: FieldProof
+    document_title: internal evidence-integrity check
+    version_or_updated_date: null
+    section: null
+    url: null
+    source_status: internal
+  code_refs:
+    coverage: "fieldproof/surveys/prototype.py::coverage"
+    timing: "fieldproof/surveys/prototype.py::timing"
+    methodology: "fieldproof/surveys/prototype.py::methodology"
+    integrity: "fieldproof/surveys/prototype.py::integrity"
+    claim: "fieldproof/workflow.py::_is_absolute_absence"
   guidance: {organization: FieldProof, document: internal evidence-integrity checks, edition: null, amendment_date: null}
 rules:
-  - {id: DOR-EVIDENCE-PRESENT, title: "Required evidence tables contain records", rule_type: required_documentation}
-  - {id: DOR-LOCATION, title: "Survey units have usable locations within the site", rule_type: required_documentation}
-  - {id: DOR-UNIT-COVERAGE, title: "Each unit is checked or explicitly excluded", rule_type: required_documentation}
-  - {id: DOR-CHRONOLOGY, title: "Visit, record and analysis dates are consistent", rule_type: required_documentation}
-  - {id: DOR-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
-  - {id: DOR-RECORD-DOC, title: "Records carry the required documentation fields", rule_type: required_documentation}
-  - {id: DOR-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - {id: DOR-EVIDENCE-PRESENT, title: "Required evidence tables contain records", category: coverage, rule_type: deterministic, severity: high}
+  - {id: DOR-LOCATION, title: "Survey units have usable locations within the site", category: coverage, rule_type: deterministic, severity: medium}
+  - {id: DOR-UNIT-COVERAGE, title: "Each unit is checked or explicitly excluded", category: coverage, rule_type: review_required, severity: medium}
+  - {id: DOR-CHRONOLOGY, title: "Visit, record and analysis dates are consistent", category: timing, rule_type: deterministic, severity: high}
+  - {id: DOR-VISIT-DOC, title: "Visits record surveyor and method", category: methodology, rule_type: deterministic, severity: medium}
+  - {id: DOR-RECORD-DOC, title: "Records carry the required documentation fields", category: methodology, rule_type: deterministic, severity: medium}
+  - {id: DOR-REPORT-LIMITATIONS, title: "Report states survey limitations", category: methodology, rule_type: review_required, severity: medium}
   - id: DOR-ACTIVE-SEASON
     title: "Visits fall within the dormouse active season (May-October)"
-    rule_type: guidance_condition
-    source: {organization: "PTES", document: "Surveying dormice in different habitats / Dormouse Conservation Handbook (2025)", section: "survey season"}
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [nest_tube, nest_box], taxa: [Muscardinus avellanarius], jurisdiction: England}
+    source:
+      publisher: People's Trust for Endangered Species (PTES)
+      document_title: "Surveying dormice in different habitats"
+      version_or_updated_date: "unknown"
+      section: "survey season"
+      url: "https://ptes.org/campaigns/dormice/surveying-and-monitoring-hazel-dormice/surveying-dormice-in-different-habitats/"
+      source_status: unresolved
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/dormice.py::_active_season"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - id: DOR-TUBE-COUNT
     title: "Nest-tube effort approaches the recommended minimum (~50 tubes)"
-    rule_type: guidance_condition
-    source: {organization: "PTES", document: "Dormouse Conservation Handbook (2025)", section: "nest tubes"}
-  - {id: DOR-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
-  - {id: DOR-ID, title: "Record identifiers are unique", rule_type: required_documentation}
-  - {id: DOR-LINK, title: "Records link to their units and visits correctly", rule_type: required_documentation}
-  - {id: DOR-TAXON, title: "Taxon names are plausible", rule_type: required_documentation}
-  - {id: DOR-COUNT, title: "Counts are whole numbers", rule_type: required_documentation}
-  - {id: DOR-DUPLICATE, title: "Possible duplicate records", rule_type: required_documentation}
-  - {id: DOR-PRESENCE-RECORDED, title: "Records are reflected in wording", rule_type: required_documentation}
-  - {id: DOR-REPORT-NUTS, title: "Report states whether nut searches or other methods were used", rule_type: required_documentation}
-  - {id: COMMON-GEO, title: "Boundary geometry is readable", rule_type: required_documentation}
-  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [nest_tube], taxa: [Muscardinus avellanarius], jurisdiction: England}
+    source:
+      publisher: People's Trust for Endangered Species (PTES)
+      document_title: "Hazel Dormouse Conservation Handbook"
+      version_or_updated_date: "2025"
+      section: "nest tube survey methods (exact section pending confirmation)"
+      url: "https://ptes.org/campaigns/dormice/surveying-and-monitoring-hazel-dormice/hazel-dormice-nest-tubes/"
+      source_status: unresolved
+    implementation:
+      status: partially_encoded
+      code_ref: "fieldproof/surveys/modules/dormice.py::_tube_count"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: DOR-PROTOCOL-NOT-ASSESSED
+    title: "Protocol conditions are not assessed"
+    category: methodology
+    rule_type: not_assessed
+    severity: medium
+    implementation: {status: not_encoded, code_ref: null, test_ref: null}
+  - {id: DOR-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
+  - {id: DOR-LINK, title: "Records link to their units and visits correctly", category: integrity, rule_type: deterministic, severity: high}
+  - {id: DOR-TAXON, title: "Taxon names are plausible", category: integrity, rule_type: review_required, severity: low}
+  - {id: DOR-COUNT, title: "Counts are whole numbers", category: integrity, rule_type: deterministic, severity: medium}
+  - {id: DOR-DUPLICATE, title: "Possible duplicate records", category: integrity, rule_type: review_required, severity: low}
+  - {id: DOR-PRESENCE-RECORDED, title: "Records are reflected in wording", category: integrity, rule_type: review_required, severity: critical}
+  - {id: DOR-REPORT-NUTS, title: "Report states whether nut searches or other methods were used", category: methodology, rule_type: review_required, severity: medium}
+  - {id: COMMON-GEO, title: "Boundary geometry is readable", category: coverage, rule_type: deterministic, severity: medium}
+  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", category: claim, rule_type: deterministic, severity: critical}

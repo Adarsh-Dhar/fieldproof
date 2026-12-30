@@ -11,9 +11,12 @@ from .. import prototype as p
 def _weather_doc(run):
     """Otter sign surveys should record survey conditions.
 
-    Source: NatureScot Otter Survey Guidelines (surveys in good weather,
-    good visibility) and species planning advice (avoid periods after
-    heavy rain/flood or frost/snow when signs are washed out or hidden).
+    Source: Natural England 'Otters: advice for making planning decisions'
+    (England standing advice). Otter survey timing and conditions are
+    weather-dependent; the exact section is pending ecologist confirmation
+    (see otters.yaml OTT-WEATHER-DOC). NatureScot's otter survey guidance
+    applies to Scotland only and is deliberately not used for this
+    England module.
     """
     if records(run, "weather") or any(
             c.val(v, "conditions") or c.val(v, "weather_notes")
@@ -21,9 +24,10 @@ def _weather_doc(run):
         return []
     return [checks.review("methodology", "OTT-WEATHER-DOC", "report",
                           "medium",
-                          "No survey conditions are recorded; otter sign "
-                          "surveys should document weather (guidance: "
-                          "avoid post-heavy-rain, flood, frost or snow)")]
+                          "survey conditions are recorded; otter sign "
+                          "surveys should document weather (England "
+                          "standing advice: survey conditions matter for "
+                          "sign detection)")]
 
 
 CFG = {
@@ -82,8 +86,8 @@ MODULE = SurveyModule(
         "that occasion only; an unsigned reach is a non-detection, not "
         "proof otters are absent."),
     guidance_sources=(
-        {"title": "NatureScot: Otter Survey Guidelines",
-         "url": "https://www.nature.scot/doc/otter-survey-guidelines",
+        {"title": "Natural England: otters (standing advice, England)",
+         "url": "https://www.gov.uk/guidance/otters-advice-for-making-planning-decisions",
          "encoded": True},
         {"title": "PTES otter monitoring",
          "url": "https://ptes.org/",

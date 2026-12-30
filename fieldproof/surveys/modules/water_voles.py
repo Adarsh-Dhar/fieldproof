@@ -8,14 +8,27 @@ from ..base import SurveyModule
 from .. import prototype as p
 
 
+def _is_nwvmp(run_method: str) -> bool:
+    """True only when the recorded method is PTES NWVMP programme
+    monitoring — the 15 Apr-15 Jun window is programme-specific and must
+    not be applied to general development-survey water vole work."""
+    m = (run_method or "").lower()
+    return "nwvmp" in m or "monitoring programme" in m \
+        or "monitoring program" in m
+
+
 def _survey_window(run):
     """PTES NWVMP standard survey window: 15 April - 15 June.
 
-    Programme-specific window; flagged for review rather than failed
-    because non-NWVMP survey purposes may legitimately differ.
+    Programme-specific window; applies ONLY to visits whose recorded
+    method selects NWVMP monitoring. Other water vole survey purposes are
+    not window-restricted by this source (Natural England standing advice
+    gives mid-April to September for planning surveys).
     """
     out = []
     for v in records(run, "survey"):
+        if not _is_nwvmp(c.val(v, "method")):
+            continue
         day = c.parse_date(v.get("survey_date"))
         if day is None:
             continue
@@ -89,7 +102,11 @@ MODULE = SurveyModule(
         "shows use of that reach on that occasion only; an unsigned reach "
         "is a non-detection, not proof water voles are absent."),
     guidance_sources=(
-        {"title": "PTES National Water Vole Monitoring Programme",
+        {"title": "Natural England: water voles (standing advice)",
+         "url": "https://www.gov.uk/guidance/water-voles-advice-for-making-planning-decisions",
+         "encoded": False},
+        {"title": "PTES National Water Vole Monitoring Programme "
+                   "(programme-specific method only)",
          "url": "https://ptes.org/get-involved/surveys/countryside/national-water-vole-monitoring-programme/",
          "encoded": True},),
     generic_query_terms=frozenset({"water vole", "water voles",
