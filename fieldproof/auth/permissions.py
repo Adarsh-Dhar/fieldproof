@@ -20,6 +20,7 @@ ROLE_PERMISSIONS = {
         "reports.read", "reports.export",
         "biodiversity.read", "biodiversity.query",
         "biodiversity.link", "biodiversity.export",
+        "biodiversity.permissions.manage",
     },
     "project_manager": {
         "projects.manage", "projects.read",

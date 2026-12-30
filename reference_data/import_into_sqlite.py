@@ -28,11 +28,12 @@ TEXT_FIELDS = [
     "event_date_end", "occurrence_status", "basis_of_record", "verification_status", "quantity_type",
     "sampling_effort", "spatial_reference", "geometry_semantics", "grid_reference",
     "record_confidentiality", "access_permission_ref", "licence", "licence_url", "attribution",
-    "dataset_url", "record_url", "source_file", "raw_properties_json", "retrieved_at", "data_limitations"
+    "dataset_url", "record_url", "source_file", "raw_properties_json", "retrieved_at", "data_limitations",
+    "commercial_use_allowed", "dataset_commercial_use_allowed", "commercial_use_provenance"
 ]
 NUMERIC_FIELDS = ["quantity", "activity_index", "latitude", "longitude", "easting", "northing",
                   "coordinate_uncertainty_m", "spatial_resolution_m"]
-BOOL_FIELDS = ["not_project_survey_evidence", "is_preview_record", "commercial_use_allowed"]
+BOOL_FIELDS = ["not_project_survey_evidence", "is_preview_record"]
 
 # Columns added after the original schema; applied via ALTER TABLE when an
 # existing database predates them (CREATE TABLE IF NOT EXISTS alone cannot
@@ -44,6 +45,8 @@ MIGRATION_COLUMNS = {
         ("record_confidentiality", "TEXT"),
         ("access_permission_ref", "TEXT"),
         ("commercial_use_allowed", "TEXT"),
+        ("dataset_commercial_use_allowed", "TEXT"),
+        ("commercial_use_provenance", "TEXT"),
     ],
     "external_reference_datasets": [
         ("access_status", "TEXT"),
@@ -110,6 +113,8 @@ CREATE TABLE IF NOT EXISTS external_reference_records (
   record_confidentiality TEXT,
   access_permission_ref TEXT,
   commercial_use_allowed TEXT,
+  dataset_commercial_use_allowed TEXT,
+  commercial_use_provenance TEXT,
   spatial_reference TEXT,
   geometry_semantics TEXT,
   geometry_json TEXT,

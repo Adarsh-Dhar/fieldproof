@@ -3176,6 +3176,38 @@ def biodiversity_link_list(project: str = "", run_id: str = "",
     return {"links": links}
 
 
+@app.post("/biodiversity/permission-decisions", status_code=201)
+def biodiversity_permission_decision_create(
+        body: biodiversity_schemas.PermissionDecisionIn,
+        request: Request = None):
+    """Record or revoke a provider permission decision (grant/deny).
+
+    Decisions are append-only: a later ``deny`` revokes an earlier grant for
+    the same source/record/scope. Only authenticated administrators may make
+    these legal-reuse decisions; the service key cannot.
+    """
+    actor = _require(request, "biodiversity.permissions.manage")
+    decision = body.model_dump()
+    decision["decided_by"] = actor.get("user_id") or actor.get("full_name") \
+        or "administrator"
+    decision["decided_by_role"] = actor.get("role")
+    try:
+        return biodiversity.record_permission_decision(decision)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
+@app.get("/biodiversity/permission-decisions")
+def biodiversity_permission_decision_list(
+        source_id: str = "", record_id: str = "", scope: str = "",
+        request: Request = None):
+    _require(request, "biodiversity.permissions.manage")
+    return {"decisions": biodiversity.permission_decisions(
+        source_id=source_id, record_id=record_id, scope=scope)}
+
+
 @app.get("/biodiversity/export.csv")
 def biodiversity_export(request: Request = None,
                        scientific_name: str = "", taxon_group: str = "",

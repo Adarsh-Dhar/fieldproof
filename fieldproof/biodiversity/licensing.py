@@ -69,9 +69,9 @@ def _flag(value) -> bool | None:
         return bool(value)
     if isinstance(value, str):
         low = value.strip().lower()
-        if low == "true":
+        if low in ("true", "1"):
             return True
-        if low == "false":
+        if low in ("false", "0"):
             return False
     return None
 
@@ -128,6 +128,12 @@ def record_permission_decision(decision: dict) -> dict:
             raise ValueError(f"permission decision missing '{key}'")
     if decision["decision"] not in ("grant", "deny"):
         raise ValueError("decision must be 'grant' or 'deny'")
+    if decision.get("expires_at"):
+        try:
+            datetime.fromisoformat(
+                str(decision["expires_at"]).replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("expires_at must be ISO-8601") from exc
     record = dict(decision)
     record.setdefault("record_id", None)
     record.setdefault("licence", None)
@@ -174,32 +180,93 @@ def _decision_expired(decision: dict) -> bool:
         return True  # unparseable expiry cannot be relied on
 
 
+def _decision_scope(decision: dict) -> str:
+    return str(decision.get("scope") or "").strip().lower()
+
+
+def _decision_record_key(decision: dict) -> str:
+    rid = decision.get("record_id")
+    return "*" if rid in (None, "") else str(rid)
+
+
+def _is_commercial_decision(decision: dict) -> bool:
+    return "commercial" in _decision_scope(decision)
+
+
+def _decision_sort(decision: dict, position: int) -> tuple:
+    return (str(decision.get("decided_at") or ""), position)
+
+
+def _effective_grant(decision: dict) -> bool:
+    return decision.get("decision") == "grant" and not _decision_expired(decision)
+
+
+def _effective_deny(decision: dict) -> bool:
+    return decision.get("decision") == "deny" and not _decision_expired(decision)
+
+
+def _source_commercial_decisions(source_id: str,
+                                 decisions: list | None = None) -> list[dict]:
+    source_decisions = (permission_decisions() if decisions is None
+                        else decisions)
+    return [d for d in source_decisions or []
+            if isinstance(d, dict) and d.get("source_id") == source_id
+            and _is_commercial_decision(d)]
+
+
+def _latest_applicable_decisions(source_id: str, record_id,
+                                 decisions: list | None = None) -> list[dict]:
+    """Latest commercial decision per scope applicable to one record.
+
+    ``record_id`` may be a specific ID; wildcard decisions (missing/``*``)
+    apply to every record in the source. A later deny therefore revokes an
+    earlier grant for the same commercial scope, including wildcard grants.
+    """
+    wanted = "*" if record_id in (None, "") else str(record_id)
+    latest: dict[str, tuple] = {}
+    for pos, decision in enumerate(
+            _source_commercial_decisions(source_id, decisions)):
+        rid = _decision_record_key(decision)
+        if rid not in ("*", wanted):
+            continue
+        scope = _decision_scope(decision)
+        sort = _decision_sort(decision, pos)
+        if scope not in latest or sort >= latest[scope][0]:
+            latest[scope] = (sort, decision)
+    return [item[1] for item in latest.values()]
+
+
 def verified_commercial_grants(source_id: str,
                                record_id: str | None = None) -> list[dict]:
     """Verified, unexpired commercial-use grants for a source/record.
 
-    Latest decision per (record_id, scope) wins: a 'deny' or expired
-    grant removes earlier grants for the same scope.
+    When ``record_id`` is supplied, wildcard and record-specific decisions
+    are resolved to the latest applicable grant. Source-wide listings return
+    grants that are not overridden by a later wildcard deny for the same
+    scope; callers checking an individual record should pass ``record_id``
+    or use :func:`has_verified_commercial_grant` with the raw decisions.
     """
-    latest: dict = {}
-    for d in permission_decisions():
-        if d.get("source_id") != source_id:
-            continue
-        if "commercial" not in str(d.get("scope") or "").lower():
-            continue
-        key = (d.get("record_id"), str(d.get("scope")))
-        decided = str(d.get("decided_at") or "")
-        if key not in latest or decided >= str(
-                latest[key].get("decided_at") or ""):
-            latest[key] = d
+    decisions = _source_commercial_decisions(source_id)
+    if record_id is not None:
+        return [d for d in _latest_applicable_decisions(
+            source_id, record_id, decisions) if _effective_grant(d)]
+
+    latest: dict[tuple, tuple] = {}
+    for pos, decision in enumerate(decisions):
+        key = (_decision_record_key(decision), _decision_scope(decision))
+        sort = _decision_sort(decision, pos)
+        if key not in latest or sort >= latest[key][0]:
+            latest[key] = (sort, decision)
     out = []
-    for d in latest.values():
-        if d.get("decision") != "grant" or _decision_expired(d):
+    for (rid, _scope), (sort, decision) in latest.items():
+        if not _effective_grant(decision):
             continue
-        rid = d.get("record_id")
-        if record_id is None or rid in (None, "", "*") \
-                or rid == record_id:
-            out.append(d)
+        if rid != "*":
+            wildcard = latest.get(("*", _scope))
+            if wildcard and _effective_deny(wildcard[1]) \
+                    and wildcard[0] > sort:
+                continue
+        out.append(decision)
     return out
 
 
@@ -211,31 +278,35 @@ def separate_permission_required(source: dict) -> bool:
     return bool(source.get("requires_permission")) or _permission_pending(source)
 
 
+_RECORD_PERMISSION_PROVENANCE = {
+    "record", "source_record", "provider_record", "adapter",
+}
+
+
 def has_verified_commercial_grant(source: dict, record: dict,
                                   permission_grants: list | None = None
                                   ) -> bool:
-    """Whether a verified permission decision covers this record's
-    commercial reuse.
+    """Whether verified permission covers this record's commercial reuse.
 
-    A persisted grant/deny decision record is the authoritative source.
-    A provider-issued licence flag on the record itself
-    (``commercial_use_allowed=True`` with a recognised non-restricted
-    licence) also counts as the applicable permission — but never a
-    dataset-wide flag and never a pending-permission source without a
-    matching grant.
+    Persisted grant/deny decisions are authoritative: the latest applicable
+    decision per commercial scope wins, so a deny revokes an earlier grant.
+    A provider-issued record flag (``commercial_use_allowed=True`` with a
+    recognised non-restricted licence) also counts ONLY when
+    ``commercial_use_provenance`` establishes that it came from the record
+    itself — never from a dataset-wide manifest flag.
     """
     source_id = (source or {}).get("id") or (source or {}).get("source_id")
     record_id = (record or {}).get("record_id")
-    grants = (permission_grants if permission_grants is not None
-              else verified_commercial_grants(source_id, record_id))
-    for g in grants or []:
-        rid = g.get("record_id")
-        if rid in (None, "", "*") or rid == record_id:
+    decisions = (permission_grants if permission_grants is not None
+                 else permission_decisions())
+    for decision in _latest_applicable_decisions(
+            source_id, record_id, decisions):
+        if _effective_grant(decision):
             return True
-    # Provider-issued per-record permission: the record's own licence
-    # was already validated by the caller; an explicit record-level
-    # commercial flag is the provider's grant for that record.
-    if _flag((record or {}).get("commercial_use_allowed")) is True:
+    provenance = str((record or {}).get("commercial_use_provenance")
+                     or "").strip().lower()
+    if _flag((record or {}).get("commercial_use_allowed")) is True \
+            and provenance in _RECORD_PERMISSION_PROVENANCE:
         rec_class = classify((record or {}).get("licence")
                              or (record or {}).get("license"))
         if rec_class in _COMMERCIAL_OK_CLASSES:

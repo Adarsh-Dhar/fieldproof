@@ -25,7 +25,8 @@ RECORD_COLUMNS = (
     "sampling_effort", "latitude", "longitude", "easting", "northing",
     "coordinate_uncertainty_m", "spatial_resolution_m", "grid_reference",
     "record_confidentiality", "access_permission_ref",
-    "commercial_use_allowed", "spatial_reference", "geometry_semantics",
+    "commercial_use_allowed", "dataset_commercial_use_allowed",
+    "commercial_use_provenance", "spatial_reference", "geometry_semantics",
     "geometry_json", "licence", "licence_url", "attribution", "dataset_url",
     "record_url", "source_file", "source_row", "retrieved_at",
     "data_limitations", "is_preview_record",
@@ -353,17 +354,18 @@ def export_rows(q: dict, commercial_use: bool = False) -> tuple[list[str], list[
     result = query({**q, "limit": MAX_LIMIT})
     if commercial_use:
         by_id = {s.get("id"): s for s in db.manifest().get("sources", [])}
-        grants_cache: dict = {}
+        all_decisions = licensing.permission_decisions()
+        decisions_cache: dict = {}
         blocked = []
         for r in result["records"]:
             source = by_id.get(r.get("source_id"))
             source_id = r.get("source_id")
-            if source_id not in grants_cache:
-                grants_cache[source_id] = (
-                    licensing.verified_commercial_grants(source_id)
-                    if source_id else [])
+            if source_id not in decisions_cache:
+                decisions_cache[source_id] = [
+                    d for d in all_decisions
+                    if d.get("source_id") == source_id] if source_id else []
             if not licensing.allows_record_commercial_use(
-                    r, source, grants_cache.get(source_id)):
+                    r, source, decisions_cache.get(source_id)):
                 blocked.append(r.get("record_id"))
         if blocked:
             shown = ", ".join(str(b) for b in blocked[:10])

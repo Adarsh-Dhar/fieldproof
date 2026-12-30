@@ -21,7 +21,8 @@ FIELDS = [
     "activity_index", "sampling_effort", "latitude", "longitude", "easting", "northing",
     "coordinate_uncertainty_m", "spatial_resolution_m", "grid_reference", "spatial_reference",
     "geometry_semantics", "geometry_json", "record_confidentiality", "access_permission_ref",
-    "commercial_use_allowed", "licence", "licence_url", "attribution", "dataset_url", "record_url",
+    "commercial_use_allowed", "dataset_commercial_use_allowed", "commercial_use_provenance",
+    "licence", "licence_url", "attribution", "dataset_url", "record_url",
     "source_file", "source_row", "raw_properties_json", "retrieved_at", "data_limitations",
     "not_project_survey_evidence", "is_preview_record",
 ]
@@ -48,6 +49,7 @@ ALIASES = {
     "sampling_effort": ["sampling_effort", "survey_effort", "effort", "n_boxes", "boxes_checked", "n_visits", "visits", "transect_length_m", "survey_length_m", "transect_length", "effort_description"],
     "confidentiality": ["confidentiality", "sensitivity", "sensitive", "data_sensitivity", "sensitive_species_flag"],
     "permission_ref": ["access_permission_ref", "permissionref", "licence_reference", "data_request_ref", "permission_reference", "data_owner"],
+    "commercial_use_allowed": ["commercial_use_allowed", "commercialuseallowed", "commercial_use", "commercial_permission", "commercialpermission", "commercial_license", "commerciallicence", "commercial_rights", "commercialrights"],
 }
 
 # Verification values are preserved verbatim (lower-cased) — a source that says
@@ -175,14 +177,31 @@ def grid_reference_to_coordinates(grid_ref):
     }
 
 
+def _bool_text(value):
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    low = str(value).strip().lower()
+    if low in ("true", "1", "yes"):
+        return "true"
+    if low in ("false", "0", "no", ""):
+        return "false"
+    return str(value)
+
+
 def source_meta(src):
-    commercial = src.get("commercial_use_allowed")
+    dataset_commercial = src.get("commercial_use_allowed")
     return {
         "source_id": src["id"], "source_provider": src["provider"], "dataset_title": src["title"],
         "licence": src.get("license", ""), "licence_url": src.get("license_url", ""), "attribution": src.get("attribution", ""),
         "dataset_url": src.get("landing_url", ""), "retrieved_at": datetime.now(timezone.utc).date().isoformat(),
         "data_limitations": "; ".join(src.get("caveats", [])), "not_project_survey_evidence": True,
-        "commercial_use_allowed": "" if commercial is None else ("true" if commercial else "false"),
+        # Dataset-level permission stays dataset-scoped. commercial_use_allowed
+        # is reserved for record-level/provider-issued permission only.
+        "dataset_commercial_use_allowed": _bool_text(dataset_commercial),
+        "commercial_use_allowed": "",
+        "commercial_use_provenance": "",
         "access_permission_ref": src.get("access_permission_ref", ""),
     }
 
@@ -237,7 +256,14 @@ def make_row(src, raw, source_file, source_row, record_kind=None, geometry=None,
         "raw_properties_json": json.dumps(raw, ensure_ascii=False, separators=(",", ":"), default=str),
         "is_preview_record": False,
     })
+    record_commercial = pick(raw, "commercial_use_allowed")
+    if record_commercial not in (None, ""):
+        out["commercial_use_allowed"] = _bool_text(record_commercial)
+        out["commercial_use_provenance"] = "source_record"
     out.update({k: v for k, v in overrides.items() if k in out})
+    if "commercial_use_allowed" in overrides:
+        out["commercial_use_provenance"] = \
+            overrides.get("commercial_use_provenance") or "adapter"
     return out
 
 

@@ -33,7 +33,8 @@ def test_atlas_is_distribution_summary_not_count():
     assert rec["quantity_type"] == "detection_or_distribution"
     # A detection flag must not become an animal count.
     assert rec["quantity"] in ("", None)
-    assert rec["commercial_use_allowed"] == "false"
+    assert rec["dataset_commercial_use_allowed"] == "false"
+    assert rec["commercial_use_allowed"] == ""
 
 
 def test_atlas_non_distribution_members_skipped():

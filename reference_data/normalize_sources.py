@@ -192,7 +192,7 @@ def iter_nbn_adapter_rows(src):
         for i, row in enumerate(csv.DictReader(f), start=2):
             out = {k: "" for k in FIELDS}
             out.update(meta)
-            for key in ("record_id", "source_id", "source_record_id", "source_provider", "dataset_title", "record_kind", "taxon_group", "scientific_name", "common_name", "event_date", "occurrence_status", "basis_of_record", "verification_status", "latitude", "longitude", "coordinate_uncertainty_m", "licence", "licence_url", "attribution", "dataset_url", "record_url", "retrieved_at", "raw_properties_json", "not_project_survey_evidence"):
+            for key in ("record_id", "source_id", "source_record_id", "source_provider", "dataset_title", "record_kind", "taxon_group", "scientific_name", "common_name", "event_date", "occurrence_status", "basis_of_record", "verification_status", "latitude", "longitude", "coordinate_uncertainty_m", "licence", "licence_url", "attribution", "dataset_url", "record_url", "retrieved_at", "raw_properties_json", "commercial_use_allowed", "commercial_use_provenance", "not_project_survey_evidence"):
                 if row.get(key) not in (None, ""):
                     out[key] = row[key]
             out["is_preview_record"] = False

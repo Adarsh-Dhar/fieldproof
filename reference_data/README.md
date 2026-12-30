@@ -95,6 +95,12 @@ After running the normalizer and SQLite importer, the package provides:
 
 The SQLite importer preserves raw source properties, licence/attribution, source record IDs, record coordinates/geometry semantics, retrieval dates, and preview flags.
 
+## Commercial-use permission bookkeeping
+
+`commercial_use_allowed` on an imported record is reserved for record-level or provider-issued permission. The dataset-level `commercial_use_allowed` flag in `sources.json` is stored separately as `dataset_commercial_use_allowed` and never satisfies a record grant by itself. A record-level flag only counts when `commercial_use_provenance` shows where it came from (`source_record`, `provider_record`, `adapter` or `record`).
+
+Administrators can append provider permission decisions through `POST /biodiversity/permission-decisions` (permission `biodiversity.permissions.manage`) and inspect them with `GET /biodiversity/permission-decisions`. Decisions are stored in `FIELDPROOF_REFERENCE_DATA_DIR/permission_decisions.json`; the latest decision wins, `record_id: "*"` applies source-wide until superseded, and a newer source-wide `deny` revokes earlier record-level grants.
+
 ## Current FieldProof integration boundary
 
 The current FieldProof application is still configured for England Night-time Bat Walkover (NBW) audits. This pack does **not** change that scope and does not insert external records into a bat project's `observations.csv`. Instead, it provides an `ExternalReferenceRecord` layer that should be connected to a future Biodiversity Intelligence feature or survey-module architecture.

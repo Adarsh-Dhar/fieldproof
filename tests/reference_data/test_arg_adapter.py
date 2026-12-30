@@ -62,9 +62,11 @@ def test_exact_coordinates_win_over_grid():
     assert rec["spatial_resolution_m"] != 1000.0 or rec["grid_reference"] == "SP 5138"
 
 
-def test_commercial_flag_from_manifest():
+def test_dataset_commercial_flag_stays_dataset_scoped():
     rec = _map({"RECORD_ID": "RP-004", "SCIENTIFIC_NAME": "Anguis fragilis"})
-    assert rec["commercial_use_allowed"] == "false"
+    assert rec["dataset_commercial_use_allowed"] == "false"
+    assert rec["commercial_use_allowed"] == ""
+    assert rec["commercial_use_provenance"] == ""
 
 
 def test_original_source_row_marker_is_used_and_removed():

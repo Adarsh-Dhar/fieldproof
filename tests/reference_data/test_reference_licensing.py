@@ -5,8 +5,11 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+PACK = Path(__file__).resolve().parents[2] / "reference_data"
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(PACK))
 
+from adapters import common  # noqa: E402
 from fieldproof import config  # noqa: E402
 from fieldproof.biodiversity import licensing  # noqa: E402
 
@@ -69,18 +72,47 @@ def test_mixed_nbn_style_source_requires_record_checks():
                requires_permission=True, commercial_use_allowed=True,
                permission_status="pending")
     assert licensing.allows_commercial_use(src) is False
-    # record-level decisions
+    # record-level decisions: the provider flag counts only with provenance
     good = {"record_id": "r1", "licence": "CC BY 4.0",
-            "commercial_use_allowed": True}
+            "commercial_use_allowed": True,
+            "commercial_use_provenance": "source_record"}
+    inherited_flag = {"record_id": "r1b", "licence": "CC BY 4.0",
+                      "commercial_use_allowed": True}
     nc = {"record_id": "r2", "licence": "CC BY-NC 4.0"}
     unlicensed = {"record_id": "r3", "licence": ""}
     unknown_src_record = {"record_id": "r4", "licence": "CC BY 4.0"}
-    # per-record provider licence is the applicable permission here
     assert licensing.allows_record_commercial_use(good, src) is True
+    # A bare flag with no record-level provenance is not a provider grant.
+    assert licensing.allows_record_commercial_use(inherited_flag, src) is False
     assert licensing.allows_record_commercial_use(nc, src) is False
     assert licensing.allows_record_commercial_use(unlicensed, src) is False
     assert licensing.allows_record_commercial_use(
         unknown_src_record, None) is False
+
+
+def test_dataset_commercial_flag_is_not_inherited_as_record_grant():
+    src = _src(id="nbn_bird_occurrence_search", provider="NBN Atlas",
+               title="NBN bird occurrences",
+               license="Per-record licences vary (CC0, CC BY, OGL, CC BY-NC)",
+               requires_permission=True, commercial_use_allowed=True,
+               permission_status="pending")
+    meta = common.source_meta(src)
+    assert meta["dataset_commercial_use_allowed"] == "true"
+    assert meta["commercial_use_allowed"] == ""
+    assert meta["commercial_use_provenance"] == ""
+    record = {"record_id": "nbn:1", "licence": "CC BY 4.0",
+              "commercial_use_allowed": meta["commercial_use_allowed"],
+              "dataset_commercial_use_allowed":
+                  meta["dataset_commercial_use_allowed"],
+              "commercial_use_provenance": meta["commercial_use_provenance"]}
+    assert licensing.allows_record_commercial_use(record, src, []) is False
+
+    row = common.make_row(src, {"scientific_name": "Turdus merula",
+                                "commercial_use_allowed": "true"},
+                          "nbn.csv", 2)
+    assert row["dataset_commercial_use_allowed"] == "true"
+    assert row["commercial_use_allowed"] == "true"
+    assert row["commercial_use_provenance"] == "source_record"
 
 
 def test_verified_permission_grant_allows_pending_source():
@@ -104,6 +136,28 @@ def test_verified_permission_grant_allows_pending_source():
         "decision": "deny", "decided_by": "licensing.officer",
         "scope": "commercial_use"})
     assert licensing.allows_record_commercial_use(other, src) is False
+
+
+def test_permission_decision_revocation_latest_wins():
+    src = _src(id="revoke_src", requires_permission=True,
+               permission_status="pending")
+    r1 = {"record_id": "r1", "licence": "CC BY 4.0"}
+    r2 = {"record_id": "r2", "licence": "CC BY 4.0"}
+    base = {"source_id": "revoke_src", "decision": "grant",
+            "decided_by": "licensing.officer", "scope": "commercial_use"}
+    licensing.record_permission_decision(base | {"record_id": "*"})
+    assert licensing.allows_record_commercial_use(r1, src) is True
+    assert licensing.allows_record_commercial_use(r2, src) is True
+
+    licensing.record_permission_decision(base | {
+        "record_id": "r1", "decision": "deny"})
+    assert licensing.allows_record_commercial_use(r1, src) is False
+    assert licensing.allows_record_commercial_use(r2, src) is True
+
+    licensing.record_permission_decision(base | {
+        "record_id": "*", "decision": "deny"})
+    assert licensing.allows_record_commercial_use(r1, src) is False
+    assert licensing.allows_record_commercial_use(r2, src) is False
 
 
 def test_explicit_false_flag_wins():

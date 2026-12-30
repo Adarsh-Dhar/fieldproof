@@ -50,6 +50,8 @@ class RecordOut(BaseModel):
     record_confidentiality: Optional[str] = None
     access_permission_ref: Optional[str] = None
     commercial_use_allowed: Optional[str] = None
+    dataset_commercial_use_allowed: Optional[str] = None
+    commercial_use_provenance: Optional[str] = None
     licence: Optional[str] = None
     licence_url: Optional[str] = None
     attribution: Optional[str] = None
@@ -102,6 +104,17 @@ class LinkOut(BaseModel):
     query_context: dict = Field(default_factory=dict)
     created_by: Optional[str] = None
     created_at: str
+
+
+class PermissionDecisionIn(BaseModel):
+    source_id: str
+    record_id: Optional[str] = None
+    decision: str
+    scope: str = "commercial_use"
+    licence: Optional[str] = None
+    reference: Optional[str] = None
+    evidence: Optional[str] = None
+    expires_at: Optional[str] = None
 
 
 class NbnSearchIn(BaseModel):

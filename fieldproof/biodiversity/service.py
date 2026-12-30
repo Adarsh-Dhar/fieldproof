@@ -62,6 +62,29 @@ def export(q: dict, commercial_use: bool = False) -> tuple[list[str], list[list]
     return repository.export_rows(q, commercial_use=commercial_use)
 
 
+def record_permission_decision(decision: dict) -> dict:
+    """Persist an administrator-recorded provider permission decision."""
+    source_id = decision.get("source_id")
+    if source_id and db.source_by_id(source_id) is None:
+        raise KeyError(f"unknown reference source: {source_id}")
+    return licensing.record_permission_decision(decision)
+
+
+def permission_decisions(source_id: str = "", record_id: str = "",
+                         scope: str = "") -> list[dict]:
+    """Recorded provider permission decisions, oldest first."""
+    out = licensing.permission_decisions()
+    if source_id:
+        out = [d for d in out if d.get("source_id") == source_id]
+    if record_id:
+        out = [d for d in out if d.get("record_id") == record_id]
+    if scope:
+        wanted = scope.strip().lower()
+        out = [d for d in out
+               if wanted in str(d.get("scope") or "").lower()]
+    return out
+
+
 def nbn_search(body: dict) -> dict:
     """Live NBN Atlas lookup. Never persisted; always carries the disclaimer.
 

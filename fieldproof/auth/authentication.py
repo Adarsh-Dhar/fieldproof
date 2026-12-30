@@ -39,7 +39,8 @@ ANONYMOUS_IDENTITY = {
 # sessions.
 SERVICE_PERMISSIONS = perms.permissions_for("administrator") - {
     "users.manage", "users.read", "findings.review", "audits.approve",
-    "remediation.update", "evidence.precise_locations"}
+    "remediation.update", "evidence.precise_locations",
+    "biodiversity.permissions.manage"}
 
 SERVICE_IDENTITY = {
     "user_id": "service", "full_name": "Service / API key", "email": "",

@@ -187,6 +187,44 @@ def test_geojson_geometry_cannot_bypass_sanitization(ref_db, actors):
     assert "coordinates" not in json.dumps(rec)
 
 
+def test_permission_decision_workflow_is_admin_only(ref_db, actors):
+    c = _client()
+    body = {"source_id": "nbn_atlas", "record_id": "nbn_atlas:1",
+            "decision": "grant", "scope": "commercial_use",
+            "reference": "provider-ticket-1", "evidence": "email"}
+    for who in ("pm", "eco", "ro"):
+        r = c.post("/biodiversity/permission-decisions",
+                   json=body, headers=_h(actors[who]))
+        assert r.status_code == 403, (who, r.status_code, r.text)
+    r = c.post("/biodiversity/permission-decisions", json=body,
+               headers={"X-API-Key": API_KEY})
+    assert r.status_code == 403
+
+    r = c.post("/biodiversity/permission-decisions", json=body,
+               headers=_h(actors["admin"]))
+    assert r.status_code == 201, r.text
+    saved = r.json()
+    assert saved["decision"] == "grant"
+    assert saved["decided_by"] != "admin"  # identity comes from session
+    assert saved["reference"] == "provider-ticket-1"
+
+    listed = c.get("/biodiversity/permission-decisions",
+                   params={"source_id": "nbn_atlas"},
+                   headers=_h(actors["admin"])).json()["decisions"]
+    assert listed[-1]["record_id"] == "nbn_atlas:1"
+    assert c.get("/biodiversity/permission-decisions",
+                 headers=_h(actors["ro"])).status_code == 403
+
+    r = c.post("/biodiversity/permission-decisions",
+               json=body | {"decision": "deny"},
+               headers=_h(actors["admin"]))
+    assert r.status_code == 201
+    listed = c.get("/biodiversity/permission-decisions",
+                   params={"source_id": "nbn_atlas"},
+                   headers=_h(actors["admin"])).json()["decisions"]
+    assert listed[-1]["decision"] == "deny"
+
+
 def test_nbn_live_search_is_sanitized(ref_db, actors, monkeypatch):
     import fieldproof.biodiversity.nbn_client as nbn
     monkeypatch.setattr(config, "NBN_ENABLED", True)

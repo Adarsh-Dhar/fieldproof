@@ -390,6 +390,18 @@ export const api = {
     }
     return req<{ links: BioLink[] }>(`/biodiversity/links?${p}`);
   },
+  bioPermissionDecisions: (
+      q: { source_id?: string; record_id?: string; scope?: string } = {}) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) {
+      if (v) p.set(k, v);
+    }
+    return req<{ decisions: BioPermissionDecision[] }>(
+      `/biodiversity/permission-decisions?${p}`);
+  },
+  bioPermissionDecisionCreate: (body: BioPermissionDecisionIn) =>
+    req<BioPermissionDecision>("/biodiversity/permission-decisions",
+      { method: "POST", body: JSON.stringify(body) }),
   bioExport: (q: BioQuery) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries(q)) {
@@ -1335,6 +1347,8 @@ export interface BioRecord {
   record_confidentiality?: string;
   access_permission_ref?: string;
   commercial_use_allowed?: string;
+  dataset_commercial_use_allowed?: string;
+  commercial_use_provenance?: string;
   data_limitations?: string;
   latitude?: number;
   longitude?: number;
@@ -1417,6 +1431,23 @@ export interface BioLink {
   query_context: Record<string, any>;
   created_by?: string;
   created_at: string;
+}
+
+export interface BioPermissionDecisionIn {
+  source_id: string;
+  record_id?: string;
+  decision: "grant" | "deny";
+  scope?: string;
+  licence?: string;
+  reference?: string;
+  evidence?: string;
+  expires_at?: string;
+}
+
+export interface BioPermissionDecision extends BioPermissionDecisionIn {
+  decision_id: string;
+  decided_by?: string;
+  decided_at: string;
 }
 
 export interface BioRunContext {
