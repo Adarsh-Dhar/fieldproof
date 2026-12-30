@@ -162,15 +162,19 @@ def integrity(cfg):
             out += c.links(run, f"{P}-LINK", child, fk, parent)
         taxon = cfg.get("taxon")
         if taxon and taxon.get("field"):
-            known = {t.lower() for t in taxon.get("known", ())}
+            from . import taxonomy
+            accepted = taxon.get("known")
             field = taxon["field"]
             for r in records(run, rec["kind"]):
                 name = c.val(r, field)
                 if not name:
                     continue
-                plausible = (name.lower() in known if taxon["mode"] == "known"
-                             else bool(BINOMIAL.fullmatch(name)))
-                if not plausible:
+                res = taxonomy.resolve(
+                    name, accepted if taxon["mode"] == "known" else None)
+                bad = (res["status"] == "malformed"
+                       or (taxon["mode"] == "known"
+                           and res["status"] == "unresolved"))
+                if bad:
                     out.append(checks.review(
                         "integrity", f"{P}-TAXON", r["id"], "low",
                         f"{r['id']}: taxon is unrecognised; ecologist to "

@@ -1,9 +1,11 @@
 """England reptile presence/absence: evidence-traceability prototype."""
+from datetime import timedelta
 from pathlib import Path
 
 from ... import checks, store
 from ...ingest import records
 from .. import common as c
+from .. import taxonomy
 from ..base import SurveyModule, TableSpec
 
 # Plausibility only: a name match never proves a field identification.
@@ -40,6 +42,16 @@ def timing(run):
                        chk["id"], "high",
                        f"{chk['id']}: checked before the refuge was deployed",
                        [chk["id"], refuge["id"]]))
+        elif laid and seen and seen < laid + timedelta(days=14):
+            # Artificial refuges should be left undisturbed for about two
+            # weeks before checking so reptiles can find them (Froglife
+            # Reptile Survey Booklet, Nov 2021; ARC/ Natural England-based
+            # survey methodologies).
+            out.append(checks.finding(
+                "timing", "REP-REFUGE-BEDDING", chk["id"], "high",
+                f"{chk['id']}: refuge checked less than 14 days after "
+                "deployment; guidance expects refuges left undisturbed "
+                "for about two weeks first", [chk["id"], refuge["id"]]))
     return out
 
 
@@ -74,7 +86,8 @@ def integrity(run):
             if not name:
                 continue
             sightings.append(r["id"])
-            if name not in NATIVE:
+            if taxonomy.resolve(name, NATIVE)["status"] in (
+                    "malformed", "unresolved"):
                 out.append(checks.review("integrity", "REP-TAXON", r["id"], "low",
                            f"{r['id']}: taxon is unrecognised; ecologist to "
                            "verify", [r["id"]]))
@@ -128,8 +141,12 @@ MODULE = SurveyModule(
         "Evidence is refuges, visits, refuge checks and visual observations. "
         "There is no universal visit count. A check with no animal is a "
         "non-detection on that occasion only."),
-    guidance_sources=({"title": "Natural England: reptiles",
-                       "url": "https://www.gov.uk/guidance/reptiles-advice-for-making-planning-decisions",
-                       "encoded": False},),
+    guidance_sources=(
+        {"title": "Natural England: reptiles",
+         "url": "https://www.gov.uk/guidance/reptiles-advice-for-making-planning-decisions",
+         "encoded": False},
+        {"title": "Froglife: Reptile Survey Booklet (Nov 2021)",
+         "url": "https://www.froglife.org/wp-content/uploads/2022/03/Reptile-Survey-Booklet-Nov-2021-Update.pdf",
+         "encoded": True}),
     generic_query_terms=frozenset({"reptile", "reptiles"}),
 )

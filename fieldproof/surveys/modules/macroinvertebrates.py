@@ -9,6 +9,7 @@ from pathlib import Path
 from ... import checks
 from ...ingest import records
 from .. import common as c
+from .. import taxonomy
 from ..base import SurveyModule
 from .. import prototype as p
 
@@ -85,7 +86,7 @@ def integrity(run):
         if not taxon:
             continue
         taxon_hits.append(r["id"])
-        if not p.BINOMIAL.fullmatch(taxon):
+        if taxonomy.resolve(taxon)["status"] == "malformed":
             out.append(checks.review("integrity", "MAC-TAXON", r["id"], "low",
                        f"{r['id']}: taxon is not a scientific binomial; "
                        "ecologist to verify", [r["id"]]))

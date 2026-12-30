@@ -1,4 +1,5 @@
 """England great crested newt pond eDNA: evidence-traceability prototype."""
+from datetime import date
 from pathlib import Path
 
 from ... import checks
@@ -60,9 +61,37 @@ def methodology(run):
                        "medium", f"{r['id']}: no laboratory control result is "
                        "recorded; ecologist to confirm what the protocol "
                        "requires", [r["id"]]))
-    out += c.report_documents(run, {"GCN-REPORT-LIMITATIONS": (
-        "survey limitations", ("limitation", "constraint", "deviation"))})
+    out += c.report_documents(run, {
+        "GCN-REPORT-LIMITATIONS": (
+            "survey limitations", ("limitation", "constraint", "deviation")),
+        "GCN-LAB-QA": (
+            "the laboratory's quality assurance or accreditation",
+            ("accreditation", "quality assurance", "iso 17025", "ukas"))})
+    out += _sampling_window(run)
     return out + c.protocol_not_assessed("GCN-PROTOCOL-NOT-ASSESSED")
+
+
+def _in_edna_window(day: date) -> bool:
+    """Published eDNA sampling window: 15 April - 30 June.
+
+    Source: Natural England Technical Advice Note WC1067 / NECR476 evidence
+    review for GCN eDNA monitoring protocols.
+    """
+    return (day.month == 4 and day.day >= 15) or day.month == 5 \
+        or (day.month == 6 and day.day <= 30)
+
+
+def _sampling_window(run):
+    out = []
+    for s in records(run, "sample"):
+        day = c.parse_date(s.get("sample_date"))
+        if day is not None and not _in_edna_window(day):
+            out.append(checks.review(
+                "methodology", "GCN-SAMPLING-WINDOW", s["id"], "medium",
+                f"{s['id']}: sampled outside the published eDNA window "
+                "(15 April - 30 June, NE WC1067); ecologist to confirm "
+                "whether the survey purpose allows it", [s["id"]]))
+    return out
 
 
 def integrity(run):
@@ -144,7 +173,12 @@ MODULE = SurveyModule(
         "pond eDNA result concerns that sample from that pond only. It says "
         "nothing about population size, terrestrial habitat or other ponds. A "
         "missing result is not a negative result."),
-    guidance_sources=({"title": "Natural England: great crested newts",
-                       "url": "https://www.gov.uk/guidance/great-crested-newts-advice-for-making-planning-decisions",
-                       "encoded": False},),
+    guidance_sources=(
+        {"title": "Natural England: great crested newts",
+         "url": "https://www.gov.uk/guidance/great-crested-newts-advice-for-making-planning-decisions",
+         "encoded": False},
+        {"title": "Natural England Technical Advice Note WC1067 / NECR476 "
+                   "(GCN eDNA monitoring protocol)",
+         "url": "https://publications.naturalengland.org.uk/publication/6200035650568192",
+         "encoded": True}),
 )

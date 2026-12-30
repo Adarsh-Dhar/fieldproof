@@ -8,7 +8,7 @@
 - **Verification status:** `pending_ecologist_review`
 - **Rulebook version:** FieldProof Reptile presence/absence rulebook v0.1 (prototype)
 - **Rulebook file:** `fieldproof/surveys/rules/reptiles.yaml`
-- **Rulebook SHA-256:** `771b9eded8e3b86773c5cd2b50ab5b52f068a05ae98d6acbda7d15dafc76a714`
+- **Rulebook SHA-256:** `65431a853ed52d0f81bdcb2fb10472a1d4a95e1a4856bf5a9a2d13cc0f5312fe`
 - **Protocol rules encoded:** False
 
 ## 1. Rulebook YAML (verbatim)
@@ -32,6 +32,10 @@ rules:
   - {id: REP-HABITAT-MAP, title: "Habitat map is supplied", rule_type: required_documentation}
   - {id: REP-CHRONOLOGY, title: "Visit and check dates are consistent", rule_type: required_documentation}
   - {id: REP-CHECK-BEFORE-DEPLOY, title: "Checks follow refuge deployment", rule_type: required_documentation}
+  - id: REP-REFUGE-BEDDING
+    title: "Refuges are left undisturbed for about two weeks before checking"
+    rule_type: guidance_condition
+    source: {organization: "Froglife / ARC", document: "Reptile Survey Booklet (Nov 2021) and partner survey methodologies", section: "refugia deployment"}
   - {id: REP-DEPLOYMENT-DOC, title: "Refuge type and deployment date are recorded", rule_type: required_documentation}
   - {id: REP-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
   - {id: REP-WEATHER-DOC, title: "Survey conditions are recorded", rule_type: required_documentation}
@@ -46,7 +50,7 @@ rules:
   - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
 ```
 
-18 rules defined. Rule IDs declared in the YAML: 18.
+19 rules defined. Rule IDs declared in the YAML: 19.
 
 ## 2. Evidence schema
 
@@ -68,6 +72,7 @@ Rule IDs the module code can emit:
 ## 4. Guidance sources
 
 - Natural England: reptiles — https://www.gov.uk/guidance/reptiles-advice-for-making-planning-decisions (**listed only — not encoded into deterministic checks**)
+- Froglife: Reptile Survey Booklet (Nov 2021) — https://www.froglife.org/wp-content/uploads/2022/03/Reptile-Survey-Booklet-Nov-2021-Update.pdf (encoded into checks)
 
 ## 5. AI-agent constraints
 
@@ -157,7 +162,7 @@ Otherwise set accept=true.
 | Professional qualification / registration | |
 | Registration body & number | |
 | Rulebook file reviewed | `reptiles.yaml` |
-| Rulebook SHA-256 | `771b9eded8e3b86773c5cd2b50ab5b52f068a05ae98d6acbda7d15dafc76a714` |
+| Rulebook SHA-256 | `65431a853ed52d0f81bdcb2fb10472a1d4a95e1a4856bf5a9a2d13cc0f5312fe` |
 | Guidance documents reviewed | |
 | Approved conditions or required changes | |
 | Decision | approved / approved_with_conditions / changes_required |

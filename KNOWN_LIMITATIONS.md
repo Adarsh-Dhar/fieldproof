@@ -22,8 +22,13 @@ production use.
   macroinvertebrates) are registered as **experimental prototypes** under
   `fieldproof/surveys/`: their rulebooks are
   `pending_ecologist_review`, they are disabled for new projects unless
-  `FIELDPROOF_EXPERIMENTAL_MODULES=1`, and none encodes ecological
-  thresholds.
+  `FIELDPROOF_EXPERIMENTAL_MODULES=1`, and none encodes a complete
+  ecological methodology. Three modules now encode a small number of
+  sourced guidance conditions on top of evidence-integrity checks —
+  GCN eDNA sampling window and laboratory QA documentation (Natural
+  England WC1067/NECR476), reptile refuge bedding period (Froglife/ARC
+  methodology), and breeding-bird visit effort (Bird Survey Guidelines).
+  All other protocol conditions remain explicitly not assessed.
 
 ## Live model behaviour
 

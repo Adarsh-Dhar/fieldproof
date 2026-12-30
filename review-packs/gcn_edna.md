@@ -8,7 +8,7 @@
 - **Verification status:** `pending_ecologist_review`
 - **Rulebook version:** FieldProof GCN pond eDNA rulebook v0.1 (prototype)
 - **Rulebook file:** `fieldproof/surveys/rules/gcn_edna.yaml`
-- **Rulebook SHA-256:** `737f3d39c087fcb5ca7237a6d299a526a5e37e4c8c1ad7b12553b6ad762da63b`
+- **Rulebook SHA-256:** `e4419c9407bc67ccf71ce361b915c66f98cf025baa5621cfa5777862584a7742`
 - **Protocol rules encoded:** False
 
 ## 1. Rulebook YAML (verbatim)
@@ -34,6 +34,14 @@ rules:
   - {id: GCN-CUSTODY, title: "Samples record sampler and chain of custody", rule_type: required_documentation}
   - {id: GCN-LAB-DOC, title: "Results record laboratory and report reference", rule_type: required_documentation}
   - {id: GCN-LAB-CONTROLS, title: "Laboratory control results are available", rule_type: required_documentation}
+  - id: GCN-SAMPLING-WINDOW
+    title: "eDNA samples fall within the published sampling window (15 April - 30 June)"
+    rule_type: guidance_condition
+    source: {organization: "Natural England", document: "Technical Advice Note WC1067 / NECR476 evidence review for GCN eDNA monitoring protocols", section: "sampling window"}
+  - id: GCN-LAB-QA
+    title: "Report documents the laboratory's quality assurance or accreditation"
+    rule_type: required_documentation
+    source: {organization: "Natural England", document: "Technical Advice Note WC1067 / NECR476 evidence review for GCN eDNA monitoring protocols", section: "laboratory standard"}
   - {id: GCN-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
   - {id: GCN-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: GCN-ID, title: "Record identifiers are unique", rule_type: required_documentation}
@@ -46,7 +54,7 @@ rules:
   - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
 ```
 
-18 rules defined. Rule IDs declared in the YAML: 18.
+20 rules defined. Rule IDs declared in the YAML: 20.
 
 ## 2. Evidence schema
 
@@ -68,6 +76,7 @@ Rule IDs the module code can emit:
 ## 4. Guidance sources
 
 - Natural England: great crested newts — https://www.gov.uk/guidance/great-crested-newts-advice-for-making-planning-decisions (**listed only — not encoded into deterministic checks**)
+- Natural England Technical Advice Note WC1067 / NECR476 (GCN eDNA monitoring protocol) — https://publications.naturalengland.org.uk/publication/6200035650568192 (encoded into checks)
 
 ## 5. AI-agent constraints
 
@@ -157,7 +166,7 @@ Otherwise set accept=true.
 | Professional qualification / registration | |
 | Registration body & number | |
 | Rulebook file reviewed | `gcn_edna.yaml` |
-| Rulebook SHA-256 | `737f3d39c087fcb5ca7237a6d299a526a5e37e4c8c1ad7b12553b6ad762da63b` |
+| Rulebook SHA-256 | `e4419c9407bc67ccf71ce361b915c66f98cf025baa5621cfa5777862584a7742` |
 | Guidance documents reviewed | |
 | Approved conditions or required changes | |
 | Decision | approved / approved_with_conditions / changes_required |

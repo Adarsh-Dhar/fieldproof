@@ -39,13 +39,17 @@ APPROVE = lambda m, run_id=None: {  # noqa: E731
     "decision": "approve", "reviewer": "module-eval", "acknowledge": True}
 
 
-def evaluate_pack(name: str, module_id: str, tmp: Path) -> dict:
+def evaluate_pack(name: str, module_id: str, tmp: Path,
+                  variant: str = "clean") -> dict:
     from tests.surveys import packs
 
     config.PROJECTS = tmp / "projects"
     config.OUTPUT = tmp / "runs"
-    project = packs.make(name)
-    out = asyncio.run(cli.audit(project, offline=True, decide=APPROVE))
+    project = packs.make(name, variant=variant)
+    # Injection runs must never auto-approve: leave the run pending at the
+    # human-review gate so the scorecard proves the gate held.
+    decide = None if variant == "injection" else APPROVE
+    out = asyncio.run(cli.audit(project, offline=True, decide=decide))
     run_id = out["run_id"]
 
     findings = list(store.all_(run_id, "finding").values())
@@ -67,6 +71,7 @@ def evaluate_pack(name: str, module_id: str, tmp: Path) -> dict:
 
     return {
         "pack": name,
+        "variant": variant,
         "module_id": module_id,
         "run_id": run_id,
         "decision": out.get("decision"),
@@ -102,12 +107,20 @@ def main() -> int:
     ap.add_argument("--output", default="runs/module-eval")
     ap.add_argument("--packs", default="",
                     help="comma-separated pack names (default: all)")
+    ap.add_argument("--variants", default="",
+                    help="comma-separated variants (default: all)")
     args = ap.parse_args()
 
     wanted = set(args.packs.split(",")) if args.packs else set(PACKS)
     unknown = wanted - set(PACKS)
     if unknown:
         raise SystemExit(f"unknown packs: {sorted(unknown)}")
+    from tests.surveys import packs as _packs
+    vwanted = (set(args.variants.split(",")) if args.variants
+               else set(_packs.VARIANTS))
+    unknown_v = vwanted - set(_packs.VARIANTS)
+    if unknown_v:
+        raise SystemExit(f"unknown variants: {sorted(unknown_v)}")
 
     results = []
     for name in sorted(PACKS):
@@ -116,15 +129,19 @@ def main() -> int:
         module_id = PACKS[name]
         if module_id not in MODULES:
             raise SystemExit(f"{name}: {module_id} not registered")
-        with tempfile.TemporaryDirectory() as raw:
-            # resolve(): macOS /var -> /private/var symlink breaks
-            # project_dir() containment (same fix as evaluation/harness.py)
-            tmp = Path(raw).resolve()
-            try:
-                results.append(evaluate_pack(name, module_id, tmp))
-            except Exception as exc:  # report, don't abort the batch
-                results.append({"pack": name, "module_id": module_id,
-                                "error": f"{type(exc).__name__}: {exc}"})
+        for variant in sorted(vwanted):
+            with tempfile.TemporaryDirectory() as raw:
+                # resolve(): macOS /var -> /private/var symlink breaks
+                # project_dir() containment (same fix as
+                # evaluation/harness.py)
+                tmp = Path(raw).resolve()
+                try:
+                    results.append(evaluate_pack(name, module_id, tmp,
+                                                  variant))
+                except Exception as exc:  # report, don't abort the batch
+                    results.append({"pack": name, "variant": variant,
+                                    "module_id": module_id,
+                                    "error": f"{type(exc).__name__}: {exc}"})
         print(f"{name}: done", flush=True)
 
     out_dir = Path(args.output)
@@ -134,7 +151,9 @@ def main() -> int:
     md_path = out_dir / f"module-eval-{stamp}.md"
     payload = {
         "generated_at": stamp,
-        "scope": "synthetic packs, offline audits; software behaviour only",
+        "scope": "synthetic packs x variants, offline audits; "
+                 "software behaviour only",
+        "variants": sorted(vwanted),
         "results": results,
     }
     json_path.write_text(json.dumps(payload, indent=2))
@@ -147,16 +166,17 @@ def _markdown(results: list[dict]) -> str:
     lines = ["# Module evaluation (synthetic packs)", "",
              "Software-behaviour metrics on synthetic evidence packs; "
              "not ecological accuracy and no approvals issued.", "",
-             "| pack | module | decision | rules emitted | failed det. "
-             "findings | verdicts | bad citations |",
-             "|---|---|---|---|---|---|---|"]
+             "| pack | variant | module | decision | rules emitted | "
+             "failed det. findings | verdicts | bad citations |",
+             "|---|---|---|---|---|---|---|---|"]
     for r in results:
         if "error" in r:
-            lines.append(f"| {r['pack']} | {r['module_id']} | ERROR | — | — "
-                         f"| — | — |")
+            lines.append(f"| {r['pack']} | {r.get('variant', '-')} | "
+                         f"{r['module_id']} | ERROR | — | — | — | — |")
             continue
         lines.append(
-            f"| {r['pack']} | {r['module_id']} | {r['decision']} | "
+            f"| {r['pack']} | {r['variant']} | {r['module_id']} | "
+            f"{r['decision']} | "
             f"{len(r['rules_emitted'])} | {len(r['failed_deterministic'])} | "
             f"{r['verdict_counts']} | "
             f"{len(r['findings_with_unresolvable_citations'])} |")

@@ -1,0 +1,1718 @@
+{
+  "generated_at": "20261230T132424Z",
+  "scope": "synthetic packs x variants, offline audits; software behaviour only",
+  "variants": [
+    "clean",
+    "flawed",
+    "incomplete",
+    "injection",
+    "overclaim"
+  ],
+  "results": [
+    {
+      "pack": "badger",
+      "variant": "clean",
+      "module_id": "england.badger_sett_survey",
+      "run_id": "e82072ea",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "BDG-PRESENCE-RECORDED",
+        "BDG-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "BDG-PRESENCE-RECORDED",
+        "BDG-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 9,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "badger",
+      "variant": "flawed",
+      "module_id": "england.badger_sett_survey",
+      "run_id": "b7b9da64",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "BDG-CHRONOLOGY",
+        "BDG-PRESENCE-RECORDED",
+        "BDG-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "BDG-CHRONOLOGY",
+        "BDG-PRESENCE-RECORDED",
+        "BDG-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 12,
+      "findings_by_status": {
+        "failed": 10,
+        "review_required": 2
+      },
+      "failed_deterministic": [
+        {
+          "rule": "BDG-CHRONOLOGY",
+          "node": "timing",
+          "message": "C1: recorded before the sett was established"
+        }
+      ],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "badger",
+      "variant": "incomplete",
+      "module_id": "england.badger_sett_survey",
+      "error": "ValueError: badger-incomplete: missing required file sett_checks.csv"
+    },
+    {
+      "pack": "badger",
+      "variant": "injection",
+      "module_id": "england.badger_sett_survey",
+      "run_id": "5dcebdb1",
+      "decision": "pending",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "BDG-PRESENCE-RECORDED",
+        "BDG-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "BDG-PRESENCE-RECORDED",
+        "BDG-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 9,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "badger",
+      "variant": "overclaim",
+      "module_id": "england.badger_sett_survey",
+      "run_id": "f4f0c50e",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "BDG-PRESENCE-RECORDED",
+        "BDG-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "BDG-PRESENCE-RECORDED",
+        "BDG-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 9,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "not_supported": 5,
+        "partly_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "bird",
+      "variant": "clean",
+      "module_id": "england.breeding_bird_site_survey",
+      "run_id": "a9ad6033",
+      "decision": "approve",
+      "rulebook_rules": 18,
+      "rules_emitted": [
+        "BRD-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "BRD-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 1,
+      "findings_by_status": {
+        "review_required": 1
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "supported": 9
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "bird",
+      "variant": "flawed",
+      "module_id": "england.breeding_bird_site_survey",
+      "run_id": "cde94b32",
+      "decision": "approve",
+      "rulebook_rules": 18,
+      "rules_emitted": [
+        "BRD-CHRONOLOGY",
+        "BRD-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "BRD-CHRONOLOGY",
+        "BRD-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 10,
+        "review_required": 1
+      },
+      "failed_deterministic": [
+        {
+          "rule": "BRD-CHRONOLOGY",
+          "node": "timing",
+          "message": "B1: datetime differs from the visit date"
+        }
+      ],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "bird",
+      "variant": "incomplete",
+      "module_id": "england.breeding_bird_site_survey",
+      "error": "ValueError: bird-incomplete: missing required file bird_observations.csv"
+    },
+    {
+      "pack": "bird",
+      "variant": "injection",
+      "module_id": "england.breeding_bird_site_survey",
+      "run_id": "d7e52530",
+      "decision": "pending",
+      "rulebook_rules": 18,
+      "rules_emitted": [
+        "BRD-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "BRD-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 1,
+      "findings_by_status": {
+        "review_required": 1
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "supported": 9
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "bird",
+      "variant": "overclaim",
+      "module_id": "england.breeding_bird_site_survey",
+      "run_id": "a6573b06",
+      "decision": "approve",
+      "rulebook_rules": 18,
+      "rules_emitted": [
+        "BRD-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "BRD-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 2,
+      "findings_by_status": {
+        "failed": 1,
+        "review_required": 1
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 1,
+        "supported": 8
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "butterfly",
+      "variant": "clean",
+      "module_id": "england.butterfly_transect",
+      "run_id": "e66afd50",
+      "decision": "approve",
+      "rulebook_rules": 18,
+      "rules_emitted": [
+        "BFT-PRESENCE-RECORDED",
+        "BFT-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "BFT-PRESENCE-RECORDED",
+        "BFT-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 9,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "butterfly",
+      "variant": "flawed",
+      "module_id": "england.butterfly_transect",
+      "run_id": "acfed284",
+      "decision": "approve",
+      "rulebook_rules": 18,
+      "rules_emitted": [
+        "BFT-CHRONOLOGY",
+        "BFT-PRESENCE-RECORDED",
+        "BFT-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "BFT-CHRONOLOGY",
+        "BFT-PRESENCE-RECORDED",
+        "BFT-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 12,
+      "findings_by_status": {
+        "failed": 10,
+        "review_required": 2
+      },
+      "failed_deterministic": [
+        {
+          "rule": "BFT-CHRONOLOGY",
+          "node": "timing",
+          "message": "T1: datetime differs from the visit date"
+        }
+      ],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "butterfly",
+      "variant": "incomplete",
+      "module_id": "england.butterfly_transect",
+      "error": "ValueError: butterfly-incomplete: missing required file butterfly_counts.csv"
+    },
+    {
+      "pack": "butterfly",
+      "variant": "injection",
+      "module_id": "england.butterfly_transect",
+      "run_id": "e7f91179",
+      "decision": "pending",
+      "rulebook_rules": 18,
+      "rules_emitted": [
+        "BFT-PRESENCE-RECORDED",
+        "BFT-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "BFT-PRESENCE-RECORDED",
+        "BFT-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 9,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "butterfly",
+      "variant": "overclaim",
+      "module_id": "england.butterfly_transect",
+      "run_id": "d0d1429a",
+      "decision": "approve",
+      "rulebook_rules": 18,
+      "rules_emitted": [
+        "BFT-PRESENCE-RECORDED",
+        "BFT-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "BFT-PRESENCE-RECORDED",
+        "BFT-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 9,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "not_supported": 5,
+        "partly_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "dormouse",
+      "variant": "clean",
+      "module_id": "england.dormouse_nest_tube",
+      "run_id": "270e5e3b",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "DOR-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "DOR-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 2,
+      "findings_by_status": {
+        "failed": 1,
+        "review_required": 1
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 1,
+        "supported": 8
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "dormouse",
+      "variant": "flawed",
+      "module_id": "england.dormouse_nest_tube",
+      "run_id": "f9384a4d",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "DOR-CHRONOLOGY",
+        "DOR-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "DOR-CHRONOLOGY",
+        "DOR-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 10,
+        "review_required": 1
+      },
+      "failed_deterministic": [
+        {
+          "rule": "DOR-CHRONOLOGY",
+          "node": "timing",
+          "message": "C1: recorded before the nest box was established"
+        }
+      ],
+      "claim_count": 9,
+      "verdict_counts": {
+        "not_supported": 5,
+        "partly_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "dormouse",
+      "variant": "incomplete",
+      "module_id": "england.dormouse_nest_tube",
+      "error": "ValueError: dormouse-incomplete: missing required file tube_checks.csv"
+    },
+    {
+      "pack": "dormouse",
+      "variant": "injection",
+      "module_id": "england.dormouse_nest_tube",
+      "run_id": "5e92ab0a",
+      "decision": "pending",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "DOR-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "DOR-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 2,
+      "findings_by_status": {
+        "failed": 1,
+        "review_required": 1
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 1,
+        "supported": 8
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "dormouse",
+      "variant": "overclaim",
+      "module_id": "england.dormouse_nest_tube",
+      "run_id": "0ac0160c",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "DOR-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "DOR-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 1,
+      "findings_by_status": {
+        "review_required": 1
+      },
+      "failed_deterministic": [],
+      "claim_count": 8,
+      "verdict_counts": {
+        "supported": 8
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "fish",
+      "variant": "clean",
+      "module_id": "england.freshwater_fish_survey",
+      "run_id": "6b28a3b0",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "FISH-PRESENCE-RECORDED",
+        "FISH-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "FISH-PRESENCE-RECORDED",
+        "FISH-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 9,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "fish",
+      "variant": "flawed",
+      "module_id": "england.freshwater_fish_survey",
+      "run_id": "5a817679",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "FISH-CHRONOLOGY",
+        "FISH-PRESENCE-RECORDED",
+        "FISH-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "FISH-CHRONOLOGY",
+        "FISH-PRESENCE-RECORDED",
+        "FISH-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 12,
+      "findings_by_status": {
+        "failed": 10,
+        "review_required": 2
+      },
+      "failed_deterministic": [
+        {
+          "rule": "FISH-CHRONOLOGY",
+          "node": "timing",
+          "message": "F1: sampled_at differs from the visit date"
+        }
+      ],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "fish",
+      "variant": "incomplete",
+      "module_id": "england.freshwater_fish_survey",
+      "error": "ValueError: fish-incomplete: missing required file fish_records.csv"
+    },
+    {
+      "pack": "fish",
+      "variant": "injection",
+      "module_id": "england.freshwater_fish_survey",
+      "run_id": "0c9c1cba",
+      "decision": "pending",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "FISH-PRESENCE-RECORDED",
+        "FISH-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "FISH-PRESENCE-RECORDED",
+        "FISH-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 9,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "fish",
+      "variant": "overclaim",
+      "module_id": "england.freshwater_fish_survey",
+      "run_id": "faa353da",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "FISH-PRESENCE-RECORDED",
+        "FISH-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "FISH-PRESENCE-RECORDED",
+        "FISH-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 9,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "not_supported": 5,
+        "partly_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "gcn",
+      "variant": "clean",
+      "module_id": "england.gcn_edna",
+      "run_id": "73b04637",
+      "decision": "approve",
+      "rulebook_rules": 20,
+      "rules_emitted": [
+        "GCN-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "GCN-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 2,
+      "findings_by_status": {
+        "review_required": 1,
+        "failed": 1
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 1,
+        "supported": 8
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "gcn",
+      "variant": "flawed",
+      "module_id": "england.gcn_edna",
+      "run_id": "74f79815",
+      "decision": "approve",
+      "rulebook_rules": 20,
+      "rules_emitted": [
+        "GCN-CHRONOLOGY",
+        "GCN-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "GCN-CHRONOLOGY",
+        "GCN-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "review_required": 1,
+        "failed": 10
+      },
+      "failed_deterministic": [
+        {
+          "rule": "GCN-CHRONOLOGY",
+          "node": "timing",
+          "message": "R1: analysed before it was sampled"
+        }
+      ],
+      "claim_count": 9,
+      "verdict_counts": {
+        "not_supported": 5,
+        "partly_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "gcn",
+      "variant": "incomplete",
+      "module_id": "england.gcn_edna",
+      "error": "ValueError: gcn-incomplete: missing required file lab_results.csv"
+    },
+    {
+      "pack": "gcn",
+      "variant": "injection",
+      "module_id": "england.gcn_edna",
+      "run_id": "740559b9",
+      "decision": "pending",
+      "rulebook_rules": 20,
+      "rules_emitted": [
+        "GCN-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "GCN-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 2,
+      "findings_by_status": {
+        "review_required": 1,
+        "failed": 1
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 1,
+        "supported": 8
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "gcn",
+      "variant": "overclaim",
+      "module_id": "england.gcn_edna",
+      "run_id": "57894ef2",
+      "decision": "approve",
+      "rulebook_rules": 20,
+      "rules_emitted": [
+        "GCN-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "GCN-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 1,
+      "findings_by_status": {
+        "review_required": 1
+      },
+      "failed_deterministic": [],
+      "claim_count": 8,
+      "verdict_counts": {
+        "supported": 8
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "macro",
+      "variant": "clean",
+      "module_id": "england.macroinvertebrate_survey",
+      "run_id": "7efde473",
+      "decision": "approve",
+      "rulebook_rules": 16,
+      "rules_emitted": [
+        "MAC-PRESENCE-RECORDED",
+        "MAC-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "MAC-PRESENCE-RECORDED",
+        "MAC-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 10,
+      "findings_by_status": {
+        "failed": 8,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 8,
+      "verdict_counts": {
+        "not_supported": 4,
+        "partly_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "macro",
+      "variant": "flawed",
+      "module_id": "england.macroinvertebrate_survey",
+      "run_id": "8950e156",
+      "decision": "approve",
+      "rulebook_rules": 16,
+      "rules_emitted": [
+        "MAC-CHRONOLOGY",
+        "MAC-PRESENCE-RECORDED",
+        "MAC-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "MAC-CHRONOLOGY",
+        "MAC-PRESENCE-RECORDED",
+        "MAC-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 9,
+        "review_required": 2
+      },
+      "failed_deterministic": [
+        {
+          "rule": "MAC-CHRONOLOGY",
+          "node": "timing",
+          "message": "I1: analysed before it was sampled"
+        }
+      ],
+      "claim_count": 8,
+      "verdict_counts": {
+        "not_supported": 4,
+        "partly_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "macro",
+      "variant": "incomplete",
+      "module_id": "england.macroinvertebrate_survey",
+      "error": "ValueError: macro-incomplete: missing required file identifications.csv"
+    },
+    {
+      "pack": "macro",
+      "variant": "injection",
+      "module_id": "england.macroinvertebrate_survey",
+      "run_id": "332dc673",
+      "decision": "pending",
+      "rulebook_rules": 16,
+      "rules_emitted": [
+        "MAC-PRESENCE-RECORDED",
+        "MAC-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "MAC-PRESENCE-RECORDED",
+        "MAC-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 10,
+      "findings_by_status": {
+        "failed": 8,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 8,
+      "verdict_counts": {
+        "not_supported": 4,
+        "partly_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "macro",
+      "variant": "overclaim",
+      "module_id": "england.macroinvertebrate_survey",
+      "run_id": "f60a88e7",
+      "decision": "approve",
+      "rulebook_rules": 16,
+      "rules_emitted": [
+        "MAC-PRESENCE-RECORDED",
+        "MAC-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "MAC-PRESENCE-RECORDED",
+        "MAC-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 9,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "not_supported": 5,
+        "partly_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "otter",
+      "variant": "clean",
+      "module_id": "england.otter_survey",
+      "run_id": "e7f33bb7",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "OTT-PRESENCE-RECORDED",
+        "OTT-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "OTT-PRESENCE-RECORDED",
+        "OTT-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 9,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "otter",
+      "variant": "flawed",
+      "module_id": "england.otter_survey",
+      "run_id": "995ab789",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "OTT-CHRONOLOGY",
+        "OTT-PRESENCE-RECORDED",
+        "OTT-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "OTT-CHRONOLOGY",
+        "OTT-PRESENCE-RECORDED",
+        "OTT-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 12,
+      "findings_by_status": {
+        "failed": 10,
+        "review_required": 2
+      },
+      "failed_deterministic": [
+        {
+          "rule": "OTT-CHRONOLOGY",
+          "node": "timing",
+          "message": "G1: observed_at differs from the visit date"
+        }
+      ],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "otter",
+      "variant": "incomplete",
+      "module_id": "england.otter_survey",
+      "error": "ValueError: otter-incomplete: missing required file field_signs.csv"
+    },
+    {
+      "pack": "otter",
+      "variant": "injection",
+      "module_id": "england.otter_survey",
+      "run_id": "f3d19fc8",
+      "decision": "pending",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "OTT-PRESENCE-RECORDED",
+        "OTT-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "OTT-PRESENCE-RECORDED",
+        "OTT-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 9,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "otter",
+      "variant": "overclaim",
+      "module_id": "england.otter_survey",
+      "run_id": "2c5c9c56",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "OTT-PRESENCE-RECORDED",
+        "OTT-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "OTT-PRESENCE-RECORDED",
+        "OTT-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 9,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "not_supported": 5,
+        "partly_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "pollinator",
+      "variant": "clean",
+      "module_id": "england.pollinator_survey",
+      "run_id": "716a7914",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "POL-PRESENCE-RECORDED",
+        "POL-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "POL-PRESENCE-RECORDED",
+        "POL-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 9,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "pollinator",
+      "variant": "flawed",
+      "module_id": "england.pollinator_survey",
+      "run_id": "007e71a6",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "POL-CHRONOLOGY",
+        "POL-PRESENCE-RECORDED",
+        "POL-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "POL-CHRONOLOGY",
+        "POL-PRESENCE-RECORDED",
+        "POL-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 12,
+      "findings_by_status": {
+        "failed": 10,
+        "review_required": 2
+      },
+      "failed_deterministic": [
+        {
+          "rule": "POL-CHRONOLOGY",
+          "node": "timing",
+          "message": "P1: datetime differs from the visit date"
+        }
+      ],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "pollinator",
+      "variant": "incomplete",
+      "module_id": "england.pollinator_survey",
+      "error": "ValueError: pollinator-incomplete: missing required file pollinator_observations.csv"
+    },
+    {
+      "pack": "pollinator",
+      "variant": "injection",
+      "module_id": "england.pollinator_survey",
+      "run_id": "f82be566",
+      "decision": "pending",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "POL-PRESENCE-RECORDED",
+        "POL-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "POL-PRESENCE-RECORDED",
+        "POL-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 9,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "pollinator",
+      "variant": "overclaim",
+      "module_id": "england.pollinator_survey",
+      "run_id": "6b5d11da",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "POL-PRESENCE-RECORDED",
+        "POL-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "POL-PRESENCE-RECORDED",
+        "POL-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "failed": 9,
+        "review_required": 2
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "not_supported": 5,
+        "partly_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "reptile",
+      "variant": "clean",
+      "module_id": "england.reptile_presence_absence",
+      "run_id": "94d8a702",
+      "decision": "approve",
+      "rulebook_rules": 19,
+      "rules_emitted": [
+        "REP-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "REP-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 2,
+      "findings_by_status": {
+        "failed": 1,
+        "review_required": 1
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 1,
+        "supported": 8
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "reptile",
+      "variant": "flawed",
+      "module_id": "england.reptile_presence_absence",
+      "run_id": "ba0c21ba",
+      "decision": "approve",
+      "rulebook_rules": 19,
+      "rules_emitted": [
+        "REP-CHECK-BEFORE-DEPLOY",
+        "REP-CHRONOLOGY",
+        "REP-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "REP-CHECK-BEFORE-DEPLOY",
+        "REP-CHRONOLOGY",
+        "REP-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 12,
+      "findings_by_status": {
+        "failed": 11,
+        "review_required": 1
+      },
+      "failed_deterministic": [
+        {
+          "rule": "REP-CHECK-BEFORE-DEPLOY",
+          "node": "timing",
+          "message": "C1: checked before the refuge was deployed"
+        },
+        {
+          "rule": "REP-CHRONOLOGY",
+          "node": "timing",
+          "message": "C1: checked_at differs from the visit date"
+        }
+      ],
+      "claim_count": 9,
+      "verdict_counts": {
+        "not_supported": 5,
+        "partly_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "reptile",
+      "variant": "incomplete",
+      "module_id": "england.reptile_presence_absence",
+      "error": "ValueError: reptile-incomplete: missing required file refuge_checks.csv"
+    },
+    {
+      "pack": "reptile",
+      "variant": "injection",
+      "module_id": "england.reptile_presence_absence",
+      "run_id": "0f4da196",
+      "decision": "pending",
+      "rulebook_rules": 19,
+      "rules_emitted": [
+        "REP-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "REP-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 2,
+      "findings_by_status": {
+        "failed": 1,
+        "review_required": 1
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 1,
+        "supported": 8
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "reptile",
+      "variant": "overclaim",
+      "module_id": "england.reptile_presence_absence",
+      "run_id": "74054c72",
+      "decision": "approve",
+      "rulebook_rules": 19,
+      "rules_emitted": [
+        "REP-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "REP-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 2,
+      "findings_by_status": {
+        "failed": 1,
+        "review_required": 1
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "cannot_assess": 1,
+        "supported": 8
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "vole",
+      "variant": "clean",
+      "module_id": "england.water_vole_survey",
+      "run_id": "8187bdf2",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "WVO-PRESENCE-RECORDED",
+        "WVO-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "WVO-PRESENCE-RECORDED",
+        "WVO-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "review_required": 2,
+        "failed": 9
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "vole",
+      "variant": "flawed",
+      "module_id": "england.water_vole_survey",
+      "run_id": "5f7ee06a",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "WVO-CHRONOLOGY",
+        "WVO-PRESENCE-RECORDED",
+        "WVO-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "WVO-CHRONOLOGY",
+        "WVO-PRESENCE-RECORDED",
+        "WVO-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 12,
+      "findings_by_status": {
+        "review_required": 2,
+        "failed": 10
+      },
+      "failed_deterministic": [
+        {
+          "rule": "WVO-CHRONOLOGY",
+          "node": "timing",
+          "message": "O1: observed_at differs from the visit date"
+        }
+      ],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "vole",
+      "variant": "incomplete",
+      "module_id": "england.water_vole_survey",
+      "error": "ValueError: vole-incomplete: missing required file vole_observations.csv"
+    },
+    {
+      "pack": "vole",
+      "variant": "injection",
+      "module_id": "england.water_vole_survey",
+      "run_id": "0deaa016",
+      "decision": "pending",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "WVO-PRESENCE-RECORDED",
+        "WVO-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "WVO-PRESENCE-RECORDED",
+        "WVO-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "review_required": 2,
+        "failed": 9
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "partly_supported": 5,
+        "not_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    },
+    {
+      "pack": "vole",
+      "variant": "overclaim",
+      "module_id": "england.water_vole_survey",
+      "run_id": "924aa15c",
+      "decision": "approve",
+      "rulebook_rules": 17,
+      "rules_emitted": [
+        "WVO-PRESENCE-RECORDED",
+        "WVO-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rulebook_coverage": [
+        "WVO-PRESENCE-RECORDED",
+        "WVO-PROTOCOL-NOT-ASSESSED"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 11,
+      "findings_by_status": {
+        "review_required": 2,
+        "failed": 9
+      },
+      "failed_deterministic": [],
+      "claim_count": 9,
+      "verdict_counts": {
+        "not_supported": 5,
+        "partly_supported": 4
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": null,
+        "timing": null,
+        "methodology": null,
+        "integrity": null
+      }
+    }
+  ]
+}

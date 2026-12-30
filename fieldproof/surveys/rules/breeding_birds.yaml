@@ -18,6 +18,10 @@ rules:
   - {id: BRD-COUNT-TYPE, title: "Count type is explicit", rule_type: required_documentation}
   - {id: BRD-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
   - {id: BRD-REPORT-CODES, title: "Report states the source of behaviour codes", rule_type: required_documentation}
+  - id: BRD-VISIT-COUNT
+    title: "Survey effort approaches the recommended six breeding-season visits"
+    rule_type: guidance_condition
+    source: {organization: "Bird Survey Guidelines partnership (BTO/JNCC/NE/BSD)", document: "Bird Survey Guidelines - Survey methodology", section: "survey effort"}
   - {id: BRD-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: BRD-ID, title: "Record identifiers are unique", rule_type: required_documentation}
   - {id: BRD-LINK, title: "Observations link to visits", rule_type: required_documentation}

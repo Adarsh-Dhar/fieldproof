@@ -18,6 +18,14 @@ rules:
   - {id: GCN-CUSTODY, title: "Samples record sampler and chain of custody", rule_type: required_documentation}
   - {id: GCN-LAB-DOC, title: "Results record laboratory and report reference", rule_type: required_documentation}
   - {id: GCN-LAB-CONTROLS, title: "Laboratory control results are available", rule_type: required_documentation}
+  - id: GCN-SAMPLING-WINDOW
+    title: "eDNA samples fall within the published sampling window (15 April - 30 June)"
+    rule_type: guidance_condition
+    source: {organization: "Natural England", document: "Technical Advice Note WC1067 / NECR476 evidence review for GCN eDNA monitoring protocols", section: "sampling window"}
+  - id: GCN-LAB-QA
+    title: "Report documents the laboratory's quality assurance or accreditation"
+    rule_type: required_documentation
+    source: {organization: "Natural England", document: "Technical Advice Note WC1067 / NECR476 evidence review for GCN eDNA monitoring protocols", section: "laboratory standard"}
   - {id: GCN-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
   - {id: GCN-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: GCN-ID, title: "Record identifiers are unique", rule_type: required_documentation}

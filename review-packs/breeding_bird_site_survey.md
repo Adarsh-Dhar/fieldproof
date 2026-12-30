@@ -8,7 +8,7 @@
 - **Verification status:** `pending_ecologist_review`
 - **Rulebook version:** FieldProof Breeding bird site survey rulebook v0.1 (prototype)
 - **Rulebook file:** `fieldproof/surveys/rules/breeding_birds.yaml`
-- **Rulebook SHA-256:** `b9bea84319bee01675f818a1d955b7f390a7b527c49e1b02d8cf2ed2c4f5da5b`
+- **Rulebook SHA-256:** `89e684abed906480d0cbadbbb5b2752529b3d43b566893ac12d1935f9c63a6ed`
 - **Protocol rules encoded:** False
 
 ## 1. Rulebook YAML (verbatim)
@@ -34,6 +34,10 @@ rules:
   - {id: BRD-COUNT-TYPE, title: "Count type is explicit", rule_type: required_documentation}
   - {id: BRD-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
   - {id: BRD-REPORT-CODES, title: "Report states the source of behaviour codes", rule_type: required_documentation}
+  - id: BRD-VISIT-COUNT
+    title: "Survey effort approaches the recommended six breeding-season visits"
+    rule_type: guidance_condition
+    source: {organization: "Bird Survey Guidelines partnership (BTO/JNCC/NE/BSD)", document: "Bird Survey Guidelines - Survey methodology", section: "survey effort"}
   - {id: BRD-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: BRD-ID, title: "Record identifiers are unique", rule_type: required_documentation}
   - {id: BRD-LINK, title: "Observations link to visits", rule_type: required_documentation}
@@ -45,7 +49,7 @@ rules:
   - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
 ```
 
-17 rules defined. Rule IDs declared in the YAML: 17.
+18 rules defined. Rule IDs declared in the YAML: 18.
 
 ## 2. Evidence schema
 
@@ -64,7 +68,7 @@ Rule IDs the module code can emit:
 
 ## 4. Guidance sources
 
-- Bird Survey Guidelines — https://birdsurveyguidelines.org/introduction/ (**listed only — not encoded into deterministic checks**)
+- Bird Survey Guidelines - Survey methodology — https://birdsurveyguidelines.org/methods/survey-method/ (encoded into checks)
 
 ## 5. AI-agent constraints
 
@@ -154,7 +158,7 @@ Otherwise set accept=true.
 | Professional qualification / registration | |
 | Registration body & number | |
 | Rulebook file reviewed | `breeding_birds.yaml` |
-| Rulebook SHA-256 | `b9bea84319bee01675f818a1d955b7f390a7b527c49e1b02d8cf2ed2c4f5da5b` |
+| Rulebook SHA-256 | `89e684abed906480d0cbadbbb5b2752529b3d43b566893ac12d1935f9c63a6ed` |
 | Guidance documents reviewed | |
 | Approved conditions or required changes | |
 | Decision | approved / approved_with_conditions / changes_required |

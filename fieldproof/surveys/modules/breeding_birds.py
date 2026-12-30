@@ -3,15 +3,13 @@
 Deliberately not the BTO Breeding Bird Survey, which is a national
 population-monitoring scheme.
 """
-import re
 from pathlib import Path
 
 from ... import checks, store
 from ...ingest import records
 from .. import common as c
+from .. import taxonomy
 from ..base import SurveyModule, TableSpec
-
-BINOMIAL = re.compile(r"[A-Z][a-z]+ [a-z-]+")
 
 
 def coverage(run):
@@ -39,7 +37,32 @@ def methodology(run):
                                    ("limitation", "constraint", "deviation")),
         "BRD-REPORT-CODES": ("the source of breeding behaviour codes",
                              ("breeding code", "behaviour code", "evidence code"))})
+    out += _visit_effort(run)
     return out + c.protocol_not_assessed("BRD-PROTOCOL-NOT-ASSESSED")
+
+
+def _visit_effort(run):
+    """Bird Survey Guidelines recommend six breeding-season visits.
+
+    Source: birdsurveyguidelines.org, 'Survey methodology' — six visits is
+    the standard recommendation; fewer requires robust justification, so a
+    shortfall is a review item, never an automatic failure.
+    """
+    visits = {}
+    for v in records(run, "survey"):
+        day = c.parse_date(v.get("survey_date"))
+        if day is not None:
+            visits.setdefault(day, v["id"])
+    if not visits:
+        return []
+    if len(visits) < 6:
+        return [checks.review(
+            "methodology", "BRD-VISIT-COUNT", "site", "medium",
+            f"{len(visits)} survey visit(s) recorded; Bird Survey "
+            "Guidelines recommend six visits for breeding bird surveys "
+            "— any shorter programme needs documented justification",
+            sorted(visits.values()))]
+    return []
 
 
 def integrity(run):
@@ -51,7 +74,7 @@ def integrity(run):
         if count and not count.isdigit():
             out.append(checks.finding("integrity", "BRD-COUNT", o["id"], "medium",
                        f"{o['id']}: count is not a whole number", [o["id"]]))
-        if not BINOMIAL.fullmatch(c.val(o, "species")):
+        if taxonomy.resolve(c.val(o, "species"))["status"] == "malformed":
             out.append(checks.review("integrity", "BRD-TAXON", o["id"], "low",
                        f"{o['id']}: not a scientific binomial; ecologist to "
                        "verify", [o["id"]]))
@@ -105,8 +128,8 @@ MODULE = SurveyModule(
         "Evidence is visits and bird observations. Individuals, pairs and "
         "territories are different counts. A sighting alone does not show "
         "breeding. National monitoring schemes are not a site survey method."),
-    guidance_sources=({"title": "Bird Survey Guidelines",
-                       "url": "https://birdsurveyguidelines.org/introduction/",
-                       "encoded": False},),
+    guidance_sources=({"title": "Bird Survey Guidelines - Survey methodology",
+                       "url": "https://birdsurveyguidelines.org/methods/survey-method/",
+                       "encoded": True},),
     generic_query_terms=frozenset({"bird", "birds", "aves"}),
 )

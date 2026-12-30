@@ -16,6 +16,10 @@ rules:
   - {id: REP-HABITAT-MAP, title: "Habitat map is supplied", rule_type: required_documentation}
   - {id: REP-CHRONOLOGY, title: "Visit and check dates are consistent", rule_type: required_documentation}
   - {id: REP-CHECK-BEFORE-DEPLOY, title: "Checks follow refuge deployment", rule_type: required_documentation}
+  - id: REP-REFUGE-BEDDING
+    title: "Refuges are left undisturbed for about two weeks before checking"
+    rule_type: guidance_condition
+    source: {organization: "Froglife / ARC", document: "Reptile Survey Booklet (Nov 2021) and partner survey methodologies", section: "refugia deployment"}
   - {id: REP-DEPLOYMENT-DOC, title: "Refuge type and deployment date are recorded", rule_type: required_documentation}
   - {id: REP-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
   - {id: REP-WEATHER-DOC, title: "Survey conditions are recorded", rule_type: required_documentation}

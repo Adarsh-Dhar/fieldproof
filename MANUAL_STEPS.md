@@ -538,3 +538,54 @@ operator to perform them in the deployed environment.
 - Dedicated clean+flawed live fixture pairs per experimental module.
 - PTES/BTO private-data permissions only if richer data is ever needed;
   public substitutes already cover the demonstration.
+
+---
+
+## 10. Methodology depth + evaluation variants (2026-12-30, fifth pass)
+
+### Taxonomy resolver ✅
+- New `fieldproof/surveys/taxonomy.py`: `resolve()` classifies recorded
+  names as accepted / synonym / unresolved / malformed against a module's
+  accepted list plus a small curated `SYNONYMS` table (reptiles,
+  amphibians, water vole, Lepidoptera). It resolves names only — never
+  identifications; unresolved names remain ecologist-review items.
+- Wired into `prototype.py` taxon checks, `reptiles.py` (NATIVE set),
+  `breeding_birds.py` and `macroinvertebrates.py` (malformed-only, as
+  before — a binomial is still not a verified identification).
+
+### First encoded guidance conditions (3 priority modules) ✅
+Sourced rules only; everything else stays `PROTOCOL-NOT-ASSESSED` and
+`protocol_rules_encoded` remains False (absence claims are still capped).
+- **GCN eDNA** — `GCN-SAMPLING-WINDOW`: sample_date outside 15 Apr–30 Jun
+  flagged for review (Natural England WC1067/NECR476); `GCN-LAB-QA`:
+  report must document laboratory accreditation/QA.
+- **Reptiles** — `REP-REFUGE-BEDDING`: refuge checked <14 days after
+  deployment is a failed deterministic finding (Froglife Reptile Survey
+  Booklet Nov 2021; ~2-week bedding period).
+- **Breeding birds** — `BRD-VISIT-COUNT`: fewer than six survey visits is
+  a review item (Bird Survey Guidelines recommend six; deviation needs
+  justification).
+- Rulebook YAMLs updated with per-rule `source` citations; module
+  `guidance_sources` mark these documents `encoded: true`.
+- Review packs regenerated (`review-packs/`, new SHA-256s).
+
+### Evaluation variants ✅
+- `tests/surveys/packs.py`: `make(name, variant=...)` now supports
+  `clean`, `flawed` (one deliberate data defect per pack, anchor-checked),
+  `overclaim` (contradictory/absolute claim), `incomplete` (required file
+  dropped → explicit ingestion failure) and `injection` (report-embedded
+  instruction).
+- `scripts/evaluate_modules.py --variants ...` runs the matrix and emits
+  per-variant scorecards. Injection runs use `decide=None` so they must
+  stop pending at the human-review gate.
+- Tests: `tests/surveys/test_taxonomy_and_variants.py` (14 tests).
+
+### Still outstanding (honest scope)
+- Methodology engines for the other 8 modules (badger, dormouse, otter,
+  water vole, butterfly, pollinator, fish, macro) — need the same
+  sourced-guidance treatment; not yet encoded.
+- `methodology deviation` scenario variant and live-Gemini runs of the
+  new variants (offline scorecards measure plumbing/deterministic checks
+  only — claim-judgement quality needs live runs).
+- Frontend methodology-coverage display and rule-to-source traceability
+  in exported reports.
