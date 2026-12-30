@@ -23,11 +23,17 @@ production use.
   `fieldproof/surveys/`: their rulebooks are
   `pending_ecologist_review`, they are disabled for new projects unless
   `FIELDPROOF_EXPERIMENTAL_MODULES=1`, and none encodes a complete
-  ecological methodology. Three modules now encode a small number of
-  sourced guidance conditions on top of evidence-integrity checks —
-  GCN eDNA sampling window and laboratory QA documentation (Natural
-  England WC1067/NECR476), reptile refuge bedding period (Froglife/ARC
-  methodology), and breeding-bird visit effort (Bird Survey Guidelines).
+  ecological methodology. All eleven encode sourced guidance conditions
+  and optional structured evidence schemas on top of evidence-integrity
+  checks — e.g. GCN eDNA sampling window and laboratory QA (Natural
+  England WC1067/NECR476), reptile refuge bedding and sunrise-relative
+  timing (Froglife/ARC), breeding-bird playback and sunrise timing,
+  badger territory mapping, dormouse handling events, otter sign ageing
+  and holt checks, water vole bank habitat, butterfly transect sections,
+  pollinator FIT patches, freshwater-fish electrofishing settings and
+  macroinvertebrate sample effort — but encoded coverage is partial and
+  `protocol_rules_encoded` is derived from actual rulebook coverage, so
+  it reports `false` for every prototype module.
   All other protocol conditions remain explicitly not assessed.
 
 ## Live model behaviour

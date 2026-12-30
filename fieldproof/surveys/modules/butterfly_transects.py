@@ -93,17 +93,103 @@ def _weather(run):
     return out
 
 
+def _sections(run):
+    """Per-section transect recording.
+
+    UKBMS-style transects are walked in sections; the schema now records
+    each section and links counts to it. Order, contiguity, width units
+    and per-visit section coverage are checked; whether the section
+    design satisfies the method remains professional judgement.
+    """
+    out = []
+    sections = records(run, "transect_section")
+    by_transect = {}
+    for s in sections:
+        by_transect.setdefault(c.val(s, "transect_id"), []).append(s)
+    for tid, rows in by_transect.items():
+        orders = {}
+        for s in rows:
+            raw = c.val(s, "section_order")
+            if raw:
+                n = checks.number(raw)
+                if n is None or n != int(n) or n < 1:
+                    out.append(checks.finding(
+                        "methodology", "BFT-SECTION-ORDER", s["id"],
+                        "medium",
+                        f"{s['id']}: section_order {raw!r} is not a "
+                        "positive whole number", [s["id"]]))
+                    continue
+                if int(n) in orders:
+                    out.append(checks.finding(
+                        "methodology", "BFT-SECTION-ORDER", s["id"],
+                        "high",
+                        f"{s['id']}: section_order {int(n)} is reused "
+                        f"within transect {tid!r}",
+                        [s["id"], orders[int(n)]]))
+                orders.setdefault(int(n), s["id"])
+        if orders and sorted(orders) != list(range(1, len(orders) + 1)):
+            out.append(checks.review(
+                "methodology", "BFT-SECTION-ORDER", tid or "site",
+                "medium",
+                f"Transect {tid!r} section orders {sorted(orders)} are "
+                "not contiguous from 1; confirm the recorded route",
+                list(orders.values())))
+    counts = records(run, "count")
+    for s in sections:
+        width = c.val(s, "recording_width_m")
+        if width:
+            n = checks.number(width)
+            if n is None or n <= 0:
+                out.append(checks.finding(
+                    "methodology", "BFT-SECTION-DATA",
+                    f"{s['id']}:recording_width_m", "medium",
+                    f"{s['id']}: recording_width_m {width!r} is not a "
+                    "positive number (unit: metres)", [s["id"]]))
+        if not (c.val(s, "start_grid_reference")
+                or c.val(s, "end_grid_reference")
+                or c.val(s, "section_name")):
+            out.append(checks.review(
+                "methodology", "BFT-SECTION-DATA", s["id"], "medium",
+                f"{s['id']}: section has no name or grid references; "
+                "its position on the transect cannot be verified",
+                [s["id"]]))
+    if counts and not any(c.val(r, "section_id") for r in counts):
+        out.append(checks.review(
+            "methodology", "BFT-SECTION-DATA", "site", "medium",
+            "Counts are recorded per visit but not per transect section; "
+            "which sections were completed or skipped is unknown",
+            [r["id"] for r in counts[:5]]))
+    return out
+
+
+def _section_links(run):
+    """Counts that name a section must reference a real section row.
+
+    section_id is optional, so blank values are skipped — only a
+    non-empty reference that resolves to nothing is a broken link.
+    """
+    known = {c.val(s, "id") for s in records(run, "transect_section")}
+    return [checks.finding("integrity", "BFT-LINK", r["id"], "high",
+                           f"{r['id']}: section_id "
+                           f"{c.val(r, 'section_id')!r} does not match "
+                           "any transect section", [r["id"]])
+            for r in records(run, "count")
+            if c.val(r, "section_id") and c.val(r, "section_id") not in known]
+
+
 def _methodology(run):
     return _season(run) + _visit_frequency(run) + _weather(run) \
-        + c.conditions_recorded(run, "BFT-WEATHER")
+        + _sections(run) + c.conditions_recorded(run, "BFT-WEATHER")
 
 
 CFG = {
     "prefix": "BFT",
-    "extra_checks": {"methodology": _methodology},
-    "not_assessed": ("BFT-PROTOCOL-NOT-ASSESSED: per-section counts and "
-                     "the transect recording width are not recorded per "
-                     "visit in the evidence schema"),
+    "extra_checks": {"methodology": _methodology,
+                     "integrity": _section_links},
+    "not_assessed": ("BFT-PROTOCOL-NOT-ASSESSED: whether the recorded "
+                     "section design and recording width satisfy the "
+                     "UKBMS method is professional judgement; no width "
+                     "threshold is encoded"),
     "survey": True,
     "record": {
         "kind": "count", "filename": "butterfly_counts.csv",
@@ -111,7 +197,7 @@ CFG = {
         "count_field": "count",
         "dedupe": True,
         "dedupe_fields": ("visit_id", "species", "datetime", "count",
-                          "count_type"),
+                          "count_type", "section_id"),
         "doc_fields": ("count_type", "observer", "method"),
         "doc_severity": "high",
     },
@@ -137,7 +223,26 @@ RECORD = p.table("count", "butterfly_counts.csv",
                      "datetime": ("datetime", "observed_at", "date_time"),
                      "count_type": ("count_type", "count_category"),
                      "observer": ("observer", "surveyor", "observer_id"),
-                     "method": ("method", "survey_method")})
+                     "method": ("method", "survey_method"),
+                     "section_id": ("section_id", "transect_section_id",
+                                    "section")})
+
+TRANSECT_SECTION = p.table(
+    "transect_section", "transect_sections.csv",
+    {"id", "transect_id"}, {
+        "id": ("section_id", "id"),
+        "transect_id": ("transect_id", "route_id"),
+        "section_order": ("section_order", "order", "section_number"),
+        "section_name": ("section_name", "name", "section"),
+        "habitat_type": ("habitat_type", "habitat"),
+        "start_grid_reference": ("start_grid_reference",
+                                 "start_grid_ref", "start_ref"),
+        "end_grid_reference": ("end_grid_reference", "end_grid_ref",
+                               "end_ref"),
+        "recording_width_m": ("recording_width_m", "recording_width",
+                              "width_m"),
+        "section_length_m": ("section_length_m", "section_length",
+                             "length_m")}, optional=True)
 
 MODULE = SurveyModule(
     id="england.butterfly_transect",
@@ -147,7 +252,7 @@ MODULE = SurveyModule(
     taxa=("Lepidoptera",),
     rulebook_path=Path(__file__).parents[1] / "rules"
     / "butterfly_transects.yaml",
-    tables=(p.survey_table(), RECORD),
+    tables=(p.survey_table(), RECORD, TRANSECT_SECTION),
     check_functions=p.checks_for(CFG),
     validation_status="ecologist_review_pending",
     protocol_rules_encoded=True,

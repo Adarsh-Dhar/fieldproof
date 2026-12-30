@@ -1,4 +1,4 @@
-"""England badger sett survey: evidence-traceability prototype."""
+"""England badger sett survey: evidence-audit prototype (sourced checks, pending ecologist review)."""
 from pathlib import Path
 
 from ... import checks
@@ -64,15 +64,77 @@ def _sett_classification(run):
             for s in records(run, "sett") if not c.val(s, "sett_type")]
 
 
+def _territory_mapping(run):
+    """Bait-marking territory mapping effort.
+
+    NE standing advice bait-marking surveys map bait-station / trapping
+    locations across the territory. The schema now records each mapping
+    event; internal consistency (links, chronology, counts, provenance)
+    is checked deterministically. Whether the mapping was *adequate* for
+    the territory remains professional judgement — never automated.
+    """
+    out = []
+    mappings = records(run, "territory_mapping")
+    bait_visits = [v for v in records(run, "survey")
+                   if "bait" in c.val(v, "method").lower()]
+    if bait_visits and not mappings:
+        out.append(checks.review(
+            "methodology", "BDG-MAPPING-EFFORT", "site", "medium",
+            "Bait-marking visits are recorded but no territory mapping "
+            "records exist; confirm mapping effort was documented",
+            [v["id"] for v in bait_visits]))
+    for m in mappings:
+        start = c.parse_dt(m.get("mapping_start"))
+        end = c.parse_dt(m.get("mapping_end"))
+        if start and end and end < start:
+            out.append(checks.finding(
+                "methodology", "BDG-MAPPING-CHRONOLOGY", m["id"], "high",
+                f"{m['id']}: mapping_end precedes mapping_start",
+                [m["id"]]))
+        for field in ("station_count_planned", "station_count_checked"):
+            raw = c.val(m, field)
+            if raw:
+                n = checks.number(raw)
+                if n is None or n < 0 or n != int(n):
+                    out.append(checks.finding(
+                        "methodology", "BDG-MAPPING-COUNT",
+                        f"{m['id']}:{field}", "medium",
+                        f"{m['id']}: {field} {raw!r} is not a "
+                        "non-negative whole number", [m["id"]]))
+        planned = checks.number(m.get("station_count_planned"))
+        checked = checks.number(m.get("station_count_checked"))
+        if planned is not None and checked is not None \
+                and checked > planned:
+            out.append(checks.finding(
+                "methodology", "BDG-MAPPING-COUNT",
+                f"{m['id']}:totals", "medium",
+                f"{m['id']}: checked stations ({checked:g}) exceed "
+                f"planned ({planned:g})", [m["id"]]))
+        missing = [f for f in ("route_file_ref", "map_file_ref")
+                   if not c.val(m, f)]
+        if missing:
+            out.append(checks.review(
+                "methodology", "BDG-MAPPING-EFFORT", m["id"], "medium",
+                f"{m['id']}: mapping provenance incomplete "
+                f"({', '.join(missing)} not recorded); route/map "
+                "references should be retained", [m["id"]]))
+    return out
+
+
 CFG = {
     "prefix": "BDG",
     "extra_checks": {"timing": _bait_marking_window,
                      "methodology": (
                          lambda run: _method_scope(run)
-                         + _sett_classification(run))},
-    "not_assessed": ("BDG-PROTOCOL-NOT-ASSESSED: bait-marking territory "
-                     "mapping effort detail is not recorded in the "
-                     "evidence schema"),
+                         + _sett_classification(run)
+                         + _territory_mapping(run))},
+    "extra_links": (("territory_mapping", "sett_id", "sett"),
+                    ("territory_mapping", "visit_id", "survey"),
+                    ("bait_station", "mapping_id", "territory_mapping")),
+    "not_assessed": ("BDG-PROTOCOL-NOT-ASSESSED: whether the recorded "
+                     "bait-marking territory mapping was adequate for "
+                     "the sett's territory is a professional judgement "
+                     "not automated by FieldProof"),
     "unit": {"kind": "sett", "label": "sett", "established": "established_at"},
     "record": {
         "kind": "sett_check", "filename": "sett_checks.csv",
@@ -108,6 +170,36 @@ RECORD = p.table("sett_check", "sett_checks.csv",
                      "sign_type": ("sign_type", "signs_recorded",
                                    "evidence_type", "sign")})
 
+TERRITORY_MAPPING = p.table(
+    "territory_mapping", "territory_mappings.csv",
+    {"id", "sett_id", "visit_id"}, {
+        "id": ("mapping_id", "id"),
+        "sett_id": ("sett_id", "settlement_id"),
+        "visit_id": ("visit_id", "survey_id"),
+        "mapping_method": ("mapping_method", "method"),
+        "mapping_start": ("mapping_start", "start", "started_at"),
+        "mapping_end": ("mapping_end", "end", "finished_at"),
+        "mapper": ("mapper", "surveyor", "observer_id"),
+        "station_count_planned": ("station_count_planned",
+                                  "stations_planned", "planned_count"),
+        "station_count_checked": ("station_count_checked",
+                                  "stations_checked", "checked_count"),
+        "route_file_ref": ("route_file_ref", "route_file", "track_file"),
+        "map_file_ref": ("map_file_ref", "map_file", "map_ref"),
+        "notes": ("notes", "note")}, optional=True)
+
+BAIT_STATION = p.table(
+    "bait_station", "bait_stations.csv", {"id", "mapping_id"}, {
+        "id": ("station_id", "id"),
+        "mapping_id": ("mapping_id", "territory_mapping_id"),
+        "lat": ("lat", "latitude"),
+        "lon": ("lon", "longitude", "lng"),
+        "grid_reference": ("grid_reference", "grid_ref"),
+        "station_status": ("station_status", "status"),
+        "checked_at": ("checked_at", "checked_date", "date"),
+        "field_evidence_ref": ("field_evidence_ref", "evidence_ref",
+                               "photo_ref")}, optional=True)
+
 MODULE = SurveyModule(
     id="england.badger_sett_survey",
     display_name="Badger sett survey",
@@ -115,7 +207,7 @@ MODULE = SurveyModule(
     method="Badger sett survey and field-sign recording",
     taxa=("Meles meles",),
     rulebook_path=Path(__file__).parents[1] / "rules" / "badgers.yaml",
-    tables=(UNIT, p.survey_table(), RECORD),
+    tables=(UNIT, p.survey_table(), RECORD, TERRITORY_MAPPING, BAIT_STATION),
     check_functions=p.checks_for(CFG),
     validation_status="ecologist_review_pending",
     protocol_rules_encoded=True,

@@ -76,6 +76,23 @@ rules:
   - {id: MAC-EFFORT, title: "Sample records carry effort fields (habitats, microhabitats, subsamples)", category: methodology, rule_type: review_required, severity: medium}
   - {id: MAC-REPORT-EFFORT, title: "Report states sample effort (habitats sampled, microhabitats, subsamples)", category: methodology, rule_type: review_required, severity: medium}
   - {id: MAC-REPORT-INDICES, title: "Report states the biological quality indices used (e.g. BMWP, ASPT or RIVPACS)", category: methodology, rule_type: review_required, severity: medium}
+  - id: MAC-EFFORT-VALUES
+    title: "Typed effort values are numeric, non-negative and internally coherent"
+    category: methodology
+    rule_type: deterministic
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/macroinvertebrates.py::_typed_effort"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - id: MAC-METHOD-SCOPE
     title: "Samples record a method within the rulebook scope (river kick sampling for RIVPACS)"
     category: methodology
@@ -94,14 +111,16 @@ rules:
       code_ref: "fieldproof/surveys/modules/macroinvertebrates.py::_method_scope"
       test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - id: MAC-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed (kick-sampling effort, fixed-count duration, tolerance detail)"
+    title: "Protocol conditions are not assessed (effort-regime adequacy judgement)"
     category: methodology
     rule_type: not_assessed
     severity: medium
     note: >-
-      samples.csv records effort only as free text; quantitative effort
-      units, fixed-count duration and subsample tolerance cannot be
-      verified deterministically and remain an ecologist judgement.
+      sample_effort.csv now records typed quantitative effort and
+      replicate design, and the checks verify numeric validity,
+      replicate coherence, subsample fractions and method scope.
+      Whether the effort regime satisfies the selected LIT 11610
+      method remains an ecologist judgement.
     implementation: {status: not_encoded, code_ref: null, test_ref: null}
   - {id: MAC-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
   - {id: MAC-LINK, title: "Samples and identifications link correctly", category: integrity, rule_type: deterministic, severity: high}

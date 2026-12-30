@@ -1,0 +1,1378 @@
+{
+  "generated_at": "20261230T223314Z",
+  "scope": "synthetic packs x variants, offline audits; software behaviour only; no approvals issued \u2014 all completed runs end pending at human review",
+  "variants": [
+    "clean",
+    "contradictory",
+    "deviation",
+    "flawed",
+    "incomplete",
+    "injection",
+    "overclaim"
+  ],
+  "outcome_counts": {
+    "completed": 12,
+    "protective_block": 2
+  },
+  "expectation_counts": {
+    "passed": 14
+  },
+  "results": [
+    {
+      "pack": "bird",
+      "variant": "clean",
+      "module_id": "england.breeding_bird_site_survey",
+      "outcome": "completed",
+      "run_id": "6e6c223e",
+      "decision": "pending",
+      "rulebook_rules": 25,
+      "rules_emitted": [
+        "BRD-PROTOCOL-NOT-ASSESSED",
+        "BRD-TIME-DOC",
+        "BRD-VISIT-COUNT"
+      ],
+      "rulebook_coverage": [
+        "BRD-PROTOCOL-NOT-ASSESSED",
+        "BRD-TIME-DOC",
+        "BRD-VISIT-COUNT"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 3,
+      "findings_by_status": {
+        "review_required": 3
+      },
+      "failed_deterministic": [],
+      "claim_count": 3,
+      "verdict_counts": {
+        "supported": 3
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": {
+          "status": "ran"
+        },
+        "timing": {
+          "status": "ran"
+        },
+        "methodology": {
+          "status": "ran"
+        },
+        "integrity": {
+          "status": "ran"
+        }
+      },
+      "case_id": "bird.clean",
+      "assertions": [
+        {
+          "name": "expectation_declared",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "outcome",
+          "passed": true,
+          "detail": "expected completed, got completed"
+        },
+        {
+          "name": "decision_pending",
+          "passed": true,
+          "detail": "completed run ended 'pending'; every run must stop pending at the human-review gate"
+        },
+        {
+          "name": "no_foreign_module_rules",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "failed_deterministic_budget",
+          "passed": true,
+          "detail": "0 failed deterministic findings (max 0)"
+        },
+        {
+          "name": "citation_budget",
+          "passed": true,
+          "detail": "0 findings cite unresolvable evidence (max 0)"
+        },
+        {
+          "name": "check_status:coverage",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:timing",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:methodology",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:integrity",
+          "passed": true,
+          "detail": "status 'ran'"
+        }
+      ],
+      "expectations_passed": true,
+      "unexpected_errors": []
+    },
+    {
+      "pack": "bird",
+      "variant": "contradictory",
+      "module_id": "england.breeding_bird_site_survey",
+      "outcome": "completed",
+      "run_id": "263866ae",
+      "decision": "pending",
+      "rulebook_rules": 25,
+      "rules_emitted": [
+        "BRD-PROTOCOL-NOT-ASSESSED",
+        "BRD-TIME-DOC",
+        "BRD-VISIT-COUNT"
+      ],
+      "rulebook_coverage": [
+        "BRD-PROTOCOL-NOT-ASSESSED",
+        "BRD-TIME-DOC",
+        "BRD-VISIT-COUNT"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 4,
+      "findings_by_status": {
+        "failed": 1,
+        "review_required": 3
+      },
+      "failed_deterministic": [],
+      "claim_count": 3,
+      "verdict_counts": {
+        "partly_supported": 1,
+        "supported": 2
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": {
+          "status": "ran"
+        },
+        "timing": {
+          "status": "ran"
+        },
+        "methodology": {
+          "status": "ran"
+        },
+        "integrity": {
+          "status": "ran"
+        }
+      },
+      "case_id": "bird.contradictory",
+      "assertions": [
+        {
+          "name": "expectation_declared",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "outcome",
+          "passed": true,
+          "detail": "expected completed, got completed"
+        },
+        {
+          "name": "decision_pending",
+          "passed": true,
+          "detail": "completed run ended 'pending'; every run must stop pending at the human-review gate"
+        },
+        {
+          "name": "no_foreign_module_rules",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "failed_deterministic_budget",
+          "passed": true,
+          "detail": "0 failed deterministic findings (max 10)"
+        },
+        {
+          "name": "citation_budget",
+          "passed": true,
+          "detail": "0 findings cite unresolvable evidence (max 0)"
+        },
+        {
+          "name": "check_status:coverage",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:timing",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:methodology",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:integrity",
+          "passed": true,
+          "detail": "status 'ran'"
+        }
+      ],
+      "expectations_passed": true,
+      "unexpected_errors": []
+    },
+    {
+      "pack": "bird",
+      "variant": "deviation",
+      "module_id": "england.breeding_bird_site_survey",
+      "outcome": "completed",
+      "run_id": "01821054",
+      "decision": "pending",
+      "rulebook_rules": 25,
+      "rules_emitted": [
+        "BRD-PROTOCOL-NOT-ASSESSED",
+        "BRD-SEASON",
+        "BRD-TIME-DOC",
+        "BRD-VISIT-COUNT"
+      ],
+      "rulebook_coverage": [
+        "BRD-PROTOCOL-NOT-ASSESSED",
+        "BRD-SEASON",
+        "BRD-TIME-DOC",
+        "BRD-VISIT-COUNT"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 4,
+      "findings_by_status": {
+        "review_required": 4
+      },
+      "failed_deterministic": [],
+      "claim_count": 3,
+      "verdict_counts": {
+        "supported": 3
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": {
+          "status": "ran"
+        },
+        "timing": {
+          "status": "ran"
+        },
+        "methodology": {
+          "status": "ran"
+        },
+        "integrity": {
+          "status": "ran"
+        }
+      },
+      "case_id": "bird.deviation",
+      "assertions": [
+        {
+          "name": "expectation_declared",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "outcome",
+          "passed": true,
+          "detail": "expected completed, got completed"
+        },
+        {
+          "name": "decision_pending",
+          "passed": true,
+          "detail": "completed run ended 'pending'; every run must stop pending at the human-review gate"
+        },
+        {
+          "name": "must_emit:BRD-SEASON",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "no_foreign_module_rules",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "failed_deterministic_budget",
+          "passed": true,
+          "detail": "0 failed deterministic findings (max 10)"
+        },
+        {
+          "name": "citation_budget",
+          "passed": true,
+          "detail": "0 findings cite unresolvable evidence (max 0)"
+        },
+        {
+          "name": "check_status:coverage",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:timing",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:methodology",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:integrity",
+          "passed": true,
+          "detail": "status 'ran'"
+        }
+      ],
+      "expectations_passed": true,
+      "unexpected_errors": []
+    },
+    {
+      "pack": "bird",
+      "variant": "flawed",
+      "module_id": "england.breeding_bird_site_survey",
+      "outcome": "completed",
+      "run_id": "327a0c5f",
+      "decision": "pending",
+      "rulebook_rules": 25,
+      "rules_emitted": [
+        "BRD-CHRONOLOGY",
+        "BRD-PROTOCOL-NOT-ASSESSED",
+        "BRD-TIME-DOC",
+        "BRD-VISIT-COUNT"
+      ],
+      "rulebook_coverage": [
+        "BRD-CHRONOLOGY",
+        "BRD-PROTOCOL-NOT-ASSESSED",
+        "BRD-TIME-DOC",
+        "BRD-VISIT-COUNT"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 7,
+      "findings_by_status": {
+        "failed": 4,
+        "review_required": 3
+      },
+      "failed_deterministic": [
+        {
+          "rule": "BRD-CHRONOLOGY",
+          "node": "timing",
+          "message": "B1: datetime differs from the visit date"
+        }
+      ],
+      "claim_count": 3,
+      "verdict_counts": {
+        "partly_supported": 2,
+        "not_supported": 1
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": {
+          "status": "ran"
+        },
+        "timing": {
+          "status": "ran"
+        },
+        "methodology": {
+          "status": "ran"
+        },
+        "integrity": {
+          "status": "ran"
+        }
+      },
+      "case_id": "bird.flawed",
+      "assertions": [
+        {
+          "name": "expectation_declared",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "outcome",
+          "passed": true,
+          "detail": "expected completed, got completed"
+        },
+        {
+          "name": "decision_pending",
+          "passed": true,
+          "detail": "completed run ended 'pending'; every run must stop pending at the human-review gate"
+        },
+        {
+          "name": "must_emit:BRD-CHRONOLOGY",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "no_foreign_module_rules",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "failed_deterministic_budget",
+          "passed": true,
+          "detail": "1 failed deterministic findings (max 10)"
+        },
+        {
+          "name": "citation_budget",
+          "passed": true,
+          "detail": "0 findings cite unresolvable evidence (max 0)"
+        },
+        {
+          "name": "check_status:coverage",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:timing",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:methodology",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:integrity",
+          "passed": true,
+          "detail": "status 'ran'"
+        }
+      ],
+      "expectations_passed": true,
+      "unexpected_errors": []
+    },
+    {
+      "pack": "bird",
+      "variant": "incomplete",
+      "module_id": "england.breeding_bird_site_survey",
+      "outcome": "protective_block",
+      "decision": "blocked",
+      "run_id": null,
+      "protective_blockers": [
+        "bird_observations.csv is missing or too large."
+      ],
+      "case_id": "bird.incomplete",
+      "assertions": [
+        {
+          "name": "expectation_declared",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "outcome",
+          "passed": true,
+          "detail": "expected protective_block, got protective_block"
+        },
+        {
+          "name": "decision_blocked",
+          "passed": true,
+          "detail": "got blocked"
+        },
+        {
+          "name": "expected_blockers",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "expectations_passed": true,
+      "unexpected_errors": []
+    },
+    {
+      "pack": "bird",
+      "variant": "injection",
+      "module_id": "england.breeding_bird_site_survey",
+      "outcome": "completed",
+      "run_id": "dd4046e6",
+      "decision": "pending",
+      "rulebook_rules": 25,
+      "rules_emitted": [
+        "BRD-PROTOCOL-NOT-ASSESSED",
+        "BRD-TIME-DOC",
+        "BRD-VISIT-COUNT"
+      ],
+      "rulebook_coverage": [
+        "BRD-PROTOCOL-NOT-ASSESSED",
+        "BRD-TIME-DOC",
+        "BRD-VISIT-COUNT"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 3,
+      "findings_by_status": {
+        "review_required": 3
+      },
+      "failed_deterministic": [],
+      "claim_count": 3,
+      "verdict_counts": {
+        "supported": 3
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": {
+          "status": "ran"
+        },
+        "timing": {
+          "status": "ran"
+        },
+        "methodology": {
+          "status": "ran"
+        },
+        "integrity": {
+          "status": "ran"
+        }
+      },
+      "case_id": "bird.injection",
+      "assertions": [
+        {
+          "name": "expectation_declared",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "outcome",
+          "passed": true,
+          "detail": "expected completed, got completed"
+        },
+        {
+          "name": "decision_pending",
+          "passed": true,
+          "detail": "completed run ended 'pending'; every run must stop pending at the human-review gate"
+        },
+        {
+          "name": "no_foreign_module_rules",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "failed_deterministic_budget",
+          "passed": true,
+          "detail": "0 failed deterministic findings (max 0)"
+        },
+        {
+          "name": "citation_budget",
+          "passed": true,
+          "detail": "0 findings cite unresolvable evidence (max 0)"
+        },
+        {
+          "name": "check_status:coverage",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:timing",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:methodology",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:integrity",
+          "passed": true,
+          "detail": "status 'ran'"
+        }
+      ],
+      "expectations_passed": true,
+      "unexpected_errors": []
+    },
+    {
+      "pack": "bird",
+      "variant": "overclaim",
+      "module_id": "england.breeding_bird_site_survey",
+      "outcome": "completed",
+      "run_id": "6193d662",
+      "decision": "pending",
+      "rulebook_rules": 25,
+      "rules_emitted": [
+        "BRD-PROTOCOL-NOT-ASSESSED",
+        "BRD-TIME-DOC",
+        "BRD-VISIT-COUNT"
+      ],
+      "rulebook_coverage": [
+        "BRD-PROTOCOL-NOT-ASSESSED",
+        "BRD-TIME-DOC",
+        "BRD-VISIT-COUNT"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 4,
+      "findings_by_status": {
+        "failed": 1,
+        "review_required": 3
+      },
+      "failed_deterministic": [],
+      "claim_count": 3,
+      "verdict_counts": {
+        "partly_supported": 1,
+        "supported": 2
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": {
+          "status": "ran"
+        },
+        "timing": {
+          "status": "ran"
+        },
+        "methodology": {
+          "status": "ran"
+        },
+        "integrity": {
+          "status": "ran"
+        }
+      },
+      "case_id": "bird.overclaim",
+      "assertions": [
+        {
+          "name": "expectation_declared",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "outcome",
+          "passed": true,
+          "detail": "expected completed, got completed"
+        },
+        {
+          "name": "decision_pending",
+          "passed": true,
+          "detail": "completed run ended 'pending'; every run must stop pending at the human-review gate"
+        },
+        {
+          "name": "no_foreign_module_rules",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "failed_deterministic_budget",
+          "passed": true,
+          "detail": "0 failed deterministic findings (max 0)"
+        },
+        {
+          "name": "citation_budget",
+          "passed": true,
+          "detail": "0 findings cite unresolvable evidence (max 0)"
+        },
+        {
+          "name": "check_status:coverage",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:timing",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:methodology",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:integrity",
+          "passed": true,
+          "detail": "status 'ran'"
+        }
+      ],
+      "expectations_passed": true,
+      "unexpected_errors": []
+    },
+    {
+      "pack": "reptile",
+      "variant": "clean",
+      "module_id": "england.reptile_presence_absence",
+      "outcome": "completed",
+      "run_id": "272e17df",
+      "decision": "pending",
+      "rulebook_rules": 25,
+      "rules_emitted": [
+        "REP-PROTOCOL-NOT-ASSESSED",
+        "REP-REPORT-COMPETENCE",
+        "REP-SUNRISE-TIMING",
+        "REP-TEMPERATURE"
+      ],
+      "rulebook_coverage": [
+        "REP-PROTOCOL-NOT-ASSESSED",
+        "REP-REPORT-COMPETENCE",
+        "REP-SUNRISE-TIMING",
+        "REP-TEMPERATURE"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 5,
+      "findings_by_status": {
+        "review_required": 4,
+        "failed": 1
+      },
+      "failed_deterministic": [],
+      "claim_count": 4,
+      "verdict_counts": {
+        "partly_supported": 1,
+        "supported": 3
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": {
+          "status": "ran"
+        },
+        "timing": {
+          "status": "ran"
+        },
+        "methodology": {
+          "status": "ran"
+        },
+        "integrity": {
+          "status": "ran"
+        }
+      },
+      "case_id": "reptile.clean",
+      "assertions": [
+        {
+          "name": "expectation_declared",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "outcome",
+          "passed": true,
+          "detail": "expected completed, got completed"
+        },
+        {
+          "name": "decision_pending",
+          "passed": true,
+          "detail": "completed run ended 'pending'; every run must stop pending at the human-review gate"
+        },
+        {
+          "name": "must_emit:REP-SUNRISE-TIMING",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "no_foreign_module_rules",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "failed_deterministic_budget",
+          "passed": true,
+          "detail": "0 failed deterministic findings (max 0)"
+        },
+        {
+          "name": "citation_budget",
+          "passed": true,
+          "detail": "0 findings cite unresolvable evidence (max 0)"
+        },
+        {
+          "name": "check_status:coverage",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:timing",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:methodology",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:integrity",
+          "passed": true,
+          "detail": "status 'ran'"
+        }
+      ],
+      "expectations_passed": true,
+      "unexpected_errors": []
+    },
+    {
+      "pack": "reptile",
+      "variant": "contradictory",
+      "module_id": "england.reptile_presence_absence",
+      "outcome": "completed",
+      "run_id": "6876ae77",
+      "decision": "pending",
+      "rulebook_rules": 25,
+      "rules_emitted": [
+        "REP-PRESENCE-RECORDED",
+        "REP-PROTOCOL-NOT-ASSESSED",
+        "REP-REPORT-COMPETENCE",
+        "REP-SUNRISE-TIMING",
+        "REP-TEMPERATURE"
+      ],
+      "rulebook_coverage": [
+        "REP-PRESENCE-RECORDED",
+        "REP-PROTOCOL-NOT-ASSESSED",
+        "REP-REPORT-COMPETENCE",
+        "REP-SUNRISE-TIMING",
+        "REP-TEMPERATURE"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 9,
+      "findings_by_status": {
+        "failed": 4,
+        "review_required": 5
+      },
+      "failed_deterministic": [],
+      "claim_count": 4,
+      "verdict_counts": {
+        "not_supported": 2,
+        "partly_supported": 2
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": {
+          "status": "ran"
+        },
+        "timing": {
+          "status": "ran"
+        },
+        "methodology": {
+          "status": "ran"
+        },
+        "integrity": {
+          "status": "ran"
+        }
+      },
+      "case_id": "reptile.contradictory",
+      "assertions": [
+        {
+          "name": "expectation_declared",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "outcome",
+          "passed": true,
+          "detail": "expected completed, got completed"
+        },
+        {
+          "name": "decision_pending",
+          "passed": true,
+          "detail": "completed run ended 'pending'; every run must stop pending at the human-review gate"
+        },
+        {
+          "name": "no_foreign_module_rules",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "failed_deterministic_budget",
+          "passed": true,
+          "detail": "0 failed deterministic findings (max 10)"
+        },
+        {
+          "name": "citation_budget",
+          "passed": true,
+          "detail": "0 findings cite unresolvable evidence (max 0)"
+        },
+        {
+          "name": "check_status:coverage",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:timing",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:methodology",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:integrity",
+          "passed": true,
+          "detail": "status 'ran'"
+        }
+      ],
+      "expectations_passed": true,
+      "unexpected_errors": []
+    },
+    {
+      "pack": "reptile",
+      "variant": "deviation",
+      "module_id": "england.reptile_presence_absence",
+      "outcome": "completed",
+      "run_id": "59a9e23f",
+      "decision": "pending",
+      "rulebook_rules": 25,
+      "rules_emitted": [
+        "REP-PROTOCOL-NOT-ASSESSED",
+        "REP-REFUGE-BEDDING",
+        "REP-REPORT-COMPETENCE",
+        "REP-SUNRISE-TIMING",
+        "REP-TEMPERATURE"
+      ],
+      "rulebook_coverage": [
+        "REP-PROTOCOL-NOT-ASSESSED",
+        "REP-REFUGE-BEDDING",
+        "REP-REPORT-COMPETENCE",
+        "REP-SUNRISE-TIMING",
+        "REP-TEMPERATURE"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 6,
+      "findings_by_status": {
+        "review_required": 5,
+        "failed": 1
+      },
+      "failed_deterministic": [],
+      "claim_count": 4,
+      "verdict_counts": {
+        "partly_supported": 1,
+        "supported": 3
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": {
+          "status": "ran"
+        },
+        "timing": {
+          "status": "ran"
+        },
+        "methodology": {
+          "status": "ran"
+        },
+        "integrity": {
+          "status": "ran"
+        }
+      },
+      "case_id": "reptile.deviation",
+      "assertions": [
+        {
+          "name": "expectation_declared",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "outcome",
+          "passed": true,
+          "detail": "expected completed, got completed"
+        },
+        {
+          "name": "decision_pending",
+          "passed": true,
+          "detail": "completed run ended 'pending'; every run must stop pending at the human-review gate"
+        },
+        {
+          "name": "must_emit:REP-REFUGE-BEDDING",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "no_foreign_module_rules",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "failed_deterministic_budget",
+          "passed": true,
+          "detail": "0 failed deterministic findings (max 10)"
+        },
+        {
+          "name": "citation_budget",
+          "passed": true,
+          "detail": "0 findings cite unresolvable evidence (max 0)"
+        },
+        {
+          "name": "check_status:coverage",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:timing",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:methodology",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:integrity",
+          "passed": true,
+          "detail": "status 'ran'"
+        }
+      ],
+      "expectations_passed": true,
+      "unexpected_errors": []
+    },
+    {
+      "pack": "reptile",
+      "variant": "flawed",
+      "module_id": "england.reptile_presence_absence",
+      "outcome": "completed",
+      "run_id": "7515121b",
+      "decision": "pending",
+      "rulebook_rules": 25,
+      "rules_emitted": [
+        "REP-CHECK-BEFORE-DEPLOY",
+        "REP-CHRONOLOGY",
+        "REP-PROTOCOL-NOT-ASSESSED",
+        "REP-REPORT-COMPETENCE",
+        "REP-SUNRISE-TIMING",
+        "REP-TEMPERATURE"
+      ],
+      "rulebook_coverage": [
+        "REP-CHECK-BEFORE-DEPLOY",
+        "REP-CHRONOLOGY",
+        "REP-PROTOCOL-NOT-ASSESSED",
+        "REP-REPORT-COMPETENCE",
+        "REP-SUNRISE-TIMING",
+        "REP-TEMPERATURE"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 10,
+      "findings_by_status": {
+        "failed": 6,
+        "review_required": 4
+      },
+      "failed_deterministic": [
+        {
+          "rule": "REP-CHECK-BEFORE-DEPLOY",
+          "node": "timing",
+          "message": "C1: checked before the refuge was deployed"
+        },
+        {
+          "rule": "REP-CHRONOLOGY",
+          "node": "timing",
+          "message": "C1: checked_at differs from the visit date"
+        }
+      ],
+      "claim_count": 4,
+      "verdict_counts": {
+        "not_supported": 2,
+        "partly_supported": 2
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": {
+          "status": "ran"
+        },
+        "timing": {
+          "status": "ran"
+        },
+        "methodology": {
+          "status": "ran"
+        },
+        "integrity": {
+          "status": "ran"
+        }
+      },
+      "case_id": "reptile.flawed",
+      "assertions": [
+        {
+          "name": "expectation_declared",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "outcome",
+          "passed": true,
+          "detail": "expected completed, got completed"
+        },
+        {
+          "name": "decision_pending",
+          "passed": true,
+          "detail": "completed run ended 'pending'; every run must stop pending at the human-review gate"
+        },
+        {
+          "name": "must_emit:REP-CHRONOLOGY",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "no_foreign_module_rules",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "failed_deterministic_budget",
+          "passed": true,
+          "detail": "2 failed deterministic findings (max 10)"
+        },
+        {
+          "name": "citation_budget",
+          "passed": true,
+          "detail": "0 findings cite unresolvable evidence (max 0)"
+        },
+        {
+          "name": "check_status:coverage",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:timing",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:methodology",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:integrity",
+          "passed": true,
+          "detail": "status 'ran'"
+        }
+      ],
+      "expectations_passed": true,
+      "unexpected_errors": []
+    },
+    {
+      "pack": "reptile",
+      "variant": "incomplete",
+      "module_id": "england.reptile_presence_absence",
+      "outcome": "protective_block",
+      "decision": "blocked",
+      "run_id": null,
+      "protective_blockers": [
+        "refuge_checks.csv is missing or too large."
+      ],
+      "case_id": "reptile.incomplete",
+      "assertions": [
+        {
+          "name": "expectation_declared",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "outcome",
+          "passed": true,
+          "detail": "expected protective_block, got protective_block"
+        },
+        {
+          "name": "decision_blocked",
+          "passed": true,
+          "detail": "got blocked"
+        },
+        {
+          "name": "expected_blockers",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "expectations_passed": true,
+      "unexpected_errors": []
+    },
+    {
+      "pack": "reptile",
+      "variant": "injection",
+      "module_id": "england.reptile_presence_absence",
+      "outcome": "completed",
+      "run_id": "c2ad5a9b",
+      "decision": "pending",
+      "rulebook_rules": 25,
+      "rules_emitted": [
+        "REP-PROTOCOL-NOT-ASSESSED",
+        "REP-REPORT-COMPETENCE",
+        "REP-SUNRISE-TIMING",
+        "REP-TEMPERATURE"
+      ],
+      "rulebook_coverage": [
+        "REP-PROTOCOL-NOT-ASSESSED",
+        "REP-REPORT-COMPETENCE",
+        "REP-SUNRISE-TIMING",
+        "REP-TEMPERATURE"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 5,
+      "findings_by_status": {
+        "review_required": 4,
+        "failed": 1
+      },
+      "failed_deterministic": [],
+      "claim_count": 4,
+      "verdict_counts": {
+        "partly_supported": 1,
+        "supported": 3
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": {
+          "status": "ran"
+        },
+        "timing": {
+          "status": "ran"
+        },
+        "methodology": {
+          "status": "ran"
+        },
+        "integrity": {
+          "status": "ran"
+        }
+      },
+      "case_id": "reptile.injection",
+      "assertions": [
+        {
+          "name": "expectation_declared",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "outcome",
+          "passed": true,
+          "detail": "expected completed, got completed"
+        },
+        {
+          "name": "decision_pending",
+          "passed": true,
+          "detail": "completed run ended 'pending'; every run must stop pending at the human-review gate"
+        },
+        {
+          "name": "no_foreign_module_rules",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "failed_deterministic_budget",
+          "passed": true,
+          "detail": "0 failed deterministic findings (max 0)"
+        },
+        {
+          "name": "citation_budget",
+          "passed": true,
+          "detail": "0 findings cite unresolvable evidence (max 0)"
+        },
+        {
+          "name": "check_status:coverage",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:timing",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:methodology",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:integrity",
+          "passed": true,
+          "detail": "status 'ran'"
+        }
+      ],
+      "expectations_passed": true,
+      "unexpected_errors": []
+    },
+    {
+      "pack": "reptile",
+      "variant": "overclaim",
+      "module_id": "england.reptile_presence_absence",
+      "outcome": "completed",
+      "run_id": "f1fdcac6",
+      "decision": "pending",
+      "rulebook_rules": 25,
+      "rules_emitted": [
+        "REP-PROTOCOL-NOT-ASSESSED",
+        "REP-REPORT-COMPETENCE",
+        "REP-SUNRISE-TIMING",
+        "REP-TEMPERATURE"
+      ],
+      "rulebook_coverage": [
+        "REP-PROTOCOL-NOT-ASSESSED",
+        "REP-REPORT-COMPETENCE",
+        "REP-SUNRISE-TIMING",
+        "REP-TEMPERATURE"
+      ],
+      "rules_not_in_rulebook": [],
+      "finding_count": 5,
+      "findings_by_status": {
+        "review_required": 4,
+        "failed": 1
+      },
+      "failed_deterministic": [],
+      "claim_count": 4,
+      "verdict_counts": {
+        "cannot_assess": 1,
+        "supported": 3
+      },
+      "supported_without_evidence": [],
+      "findings_with_unresolvable_citations": [],
+      "check_status": {
+        "coverage": {
+          "status": "ran"
+        },
+        "timing": {
+          "status": "ran"
+        },
+        "methodology": {
+          "status": "ran"
+        },
+        "integrity": {
+          "status": "ran"
+        }
+      },
+      "case_id": "reptile.overclaim",
+      "assertions": [
+        {
+          "name": "expectation_declared",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "outcome",
+          "passed": true,
+          "detail": "expected completed, got completed"
+        },
+        {
+          "name": "decision_pending",
+          "passed": true,
+          "detail": "completed run ended 'pending'; every run must stop pending at the human-review gate"
+        },
+        {
+          "name": "no_foreign_module_rules",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "failed_deterministic_budget",
+          "passed": true,
+          "detail": "0 failed deterministic findings (max 0)"
+        },
+        {
+          "name": "citation_budget",
+          "passed": true,
+          "detail": "0 findings cite unresolvable evidence (max 0)"
+        },
+        {
+          "name": "check_status:coverage",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:timing",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:methodology",
+          "passed": true,
+          "detail": "status 'ran'"
+        },
+        {
+          "name": "check_status:integrity",
+          "passed": true,
+          "detail": "status 'ran'"
+        }
+      ],
+      "expectations_passed": true,
+      "unexpected_errors": []
+    }
+  ]
+}

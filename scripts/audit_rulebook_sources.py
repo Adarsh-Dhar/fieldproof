@@ -9,8 +9,11 @@ with ``section`` marked as pending confirmation.
 """
 from __future__ import annotations
 
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fieldproof.surveys.registry import MODULES, DEFAULT_ID
 from fieldproof.surveys.rulebooks import (load_rulebook, validate_rulebook,

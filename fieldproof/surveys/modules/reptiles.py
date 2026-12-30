@@ -1,4 +1,5 @@
-"""England reptile presence/absence: evidence-traceability prototype."""
+"""England reptile presence/absence survey module."""
+import re
 from datetime import timedelta
 from pathlib import Path
 
@@ -7,6 +8,18 @@ from ...ingest import records
 from .. import common as c
 from .. import taxonomy
 from ..base import SurveyModule, TableSpec
+
+TIME_RE = re.compile(r"^([01]?\d|2[0-3]):[0-5]\d$")
+
+
+def _hm(value):
+    text = str(value or "").strip()
+    if not text:
+        return None
+    if not TIME_RE.match(text):
+        return -1
+    h, m = text.split(":")
+    return int(h) * 60 + int(m)
 
 # Plausibility only: a name match never proves a field identification.
 NATIVE = {"zootoca vivipara", "anguis fragilis", "natrix helvetica",
@@ -30,6 +43,7 @@ def timing(run):
     out = c.visit_dates(run, "REP-CHRONOLOGY")
     out += c.matches_visit_date(run, "REP-CHRONOLOGY", "refuge_check",
                                 "checked_at", "visit_id")
+    out += _visit_timing(run)
     refuges = {c.src(r): r for r in records(run, "refuge")}
     for chk in records(run, "refuge_check"):
         refuge = refuges.get(c.val(chk, "refuge_id"))
@@ -46,12 +60,16 @@ def timing(run):
             # Artificial refuges should be left undisturbed for about two
             # weeks before checking so reptiles can find them (Froglife
             # Reptile Survey Booklet, Nov 2021; ARC/ Natural England-based
-            # survey methodologies).
-            out.append(checks.finding(
-                "timing", "REP-REFUGE-BEDDING", chk["id"], "high",
+            # survey methodologies). The source says "about two weeks",
+            # not an exact enforceable minimum, so a short interval is a
+            # review item rather than a deterministic failure.
+            out.append(checks.review(
+                "timing", "REP-REFUGE-BEDDING", chk["id"], "medium",
                 f"{chk['id']}: refuge checked less than 14 days after "
                 "deployment; guidance expects refuges left undisturbed "
-                "for about two weeks first", [chk["id"], refuge["id"]]))
+                "for about two weeks first — ecologist to confirm "
+                "whether the interval was adequate", [chk["id"],
+                                                     refuge["id"]]))
     return out
 
 
@@ -78,8 +96,90 @@ def methodology(run):
     out += _temperature(run)
     return out + c.protocol_not_assessed(
         "REP-PROTOCOL-NOT-ASSESSED",
-        "within-day timing relative to sunrise cannot be verified from "
-        "the evidence schema")
+        "whether the recorded within-day timing satisfies the survey "
+        "method's conditions is professional judgement; no "
+        "sunrise-offset threshold is encoded")
+
+
+def _visit_timing(run):
+    """Within-day timing relative to sunrise.
+
+    Visit start/end times, timezone, site coordinates and a recorded or
+    computed sunrise are optional evidence. Format, ordering and
+    reproducibility are checked; the offset is reported to the reviewer.
+    No sunrise-offset threshold is applied — adequacy is professional
+    judgement, and missing location data yields review, not guesses.
+    """
+    out = []
+    meta = store.get(run, "meta", "project") or {}
+    site_lat, site_lon = checks.number(meta.get("lat")), \
+        checks.number(meta.get("lon"))
+    any_detail = False
+    for v in records(run, "survey"):
+        day = c.parse_date(v.get("survey_date"))
+        start, end = _hm(v.get("start_time_local")), \
+            _hm(v.get("end_time_local"))
+        sunrise = _hm(v.get("sunrise_local"))
+        has_times = bool(c.val(v, "start_time_local")
+                         or c.val(v, "end_time_local"))
+        if has_times or c.val(v, "sunrise_local"):
+            any_detail = True
+        for field, val_ in (("start_time_local", start),
+                            ("end_time_local", end),
+                            ("sunrise_local", sunrise)):
+            if c.val(v, field) and val_ == -1:
+                out.append(checks.review(
+                    "timing", "REP-VISIT-TIME", f"{v['id']}:{field}",
+                    "medium",
+                    f"{v['id']}: {field} {c.val(v, field)!r} is not a "
+                    "valid HH:MM time", [v["id"]]))
+        if has_times and not c.val(v, "timezone_name"):
+            out.append(checks.review(
+                "timing", "REP-VISIT-TIME", f"{v['id']}:timezone",
+                "medium",
+                f"{v['id']}: visit times recorded without a timezone",
+                [v["id"]]))
+        if start is not None and start >= 0 and end is not None \
+                and end >= 0 and end < start:
+            out.append(checks.finding(
+                "timing", "REP-CHRONOLOGY", v["id"], "high",
+                f"{v['id']}: visit end time precedes its start time",
+                [v["id"]]))
+        vlat = checks.number(v.get("latitude"))
+        vlon = checks.number(v.get("longitude"))
+        lat = vlat if vlat is not None else site_lat
+        lon = vlon if vlon is not None else site_lon
+        if day and lat is not None and lon is not None:
+            expected = checks.sunrise(day, lat, lon)
+            exp_min = expected.hour * 60 + expected.minute
+            if sunrise is not None and sunrise >= 0 \
+                    and abs(sunrise - exp_min) > 30:
+                out.append(checks.review(
+                    "timing", "REP-SUNRISE", v["id"], "medium",
+                    f"{v['id']}: recorded sunrise differs from the "
+                    "computed value for the site and date by more "
+                    "than 30 minutes", [v["id"]]))
+            if start is not None and start >= 0:
+                offset = start - exp_min
+                out.append(checks.review(
+                    "timing", "REP-SUNRISE-TIMING", v["id"], "low",
+                    f"{v['id']}: visit started {offset} minute(s) "
+                    f"{'after' if offset >= 0 else 'before'} the "
+                    "computed sunrise; whether this satisfies the "
+                    "survey method is for the reviewer to judge",
+                    [v["id"]]))
+        elif has_times:
+            out.append(checks.review(
+                "timing", "REP-SUNRISE-TIMING", v["id"], "medium",
+                f"{v['id']}: visit times recorded but the visit date "
+                "or site coordinates are missing; sunrise timing "
+                "cannot be assessed", [v["id"]]))
+    if not any_detail:
+        out.append(checks.review(
+            "timing", "REP-SUNRISE-TIMING", "site", "medium",
+            "No visit start times or sunrise references are recorded; "
+            "within-day timing relative to sunrise cannot be assessed"))
+    return out
 
 
 def _temperature(run):
@@ -171,7 +271,18 @@ MODULE = SurveyModule(
                "surveyor": ("surveyor", "surveyor_id"),
                "air_temperature_c": ("air_temperature_c", "temperature_c",
                                      "air_temp", "temp_c"),
-               "start_time": ("start_time", "visit_start")}),
+               "start_time": ("start_time", "visit_start"),
+               "start_time_local": ("start_time_local", "start_time",
+                                    "visit_start_local"),
+               "end_time_local": ("end_time_local", "end_time",
+                                  "visit_end_local"),
+               "timezone_name": ("timezone_name", "timezone", "tz_name"),
+               "sunrise_local": ("sunrise_local", "sunrise",
+                                 "sunrise_time"),
+               "latitude": ("latitude", "lat"),
+               "longitude": ("longitude", "lon", "lng"),
+               "visit_time_source": ("visit_time_source",
+                                     "time_source")}),
         _spec("refuge_check", "refuge_checks.csv",
               {"id", "refuge_id", "visit_id", "checked_at"},
               {"id": ("check_id", "id"), **SPECIES}),

@@ -89,17 +89,69 @@ rules:
       status: encoded
       code_ref: "fieldproof/surveys/modules/badgers.py::_sett_classification"
       test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: BDG-MAPPING-EFFORT
+    title: "Bait-marking visits have territory mapping records with provenance"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [bait_marking], jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/badgers.py::_territory_mapping"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: BDG-MAPPING-CHRONOLOGY
+    title: "Territory mapping start precedes end"
+    category: methodology
+    rule_type: deterministic
+    severity: high
+    applicability: {methods: [bait_marking], jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/badgers.py::_territory_mapping"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: BDG-MAPPING-COUNT
+    title: "Station counts are non-negative integers and checked <= planned"
+    category: methodology
+    rule_type: deterministic
+    severity: medium
+    applicability: {methods: [bait_marking], jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/badgers.py::_territory_mapping"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - {id: BDG-REPORT-EFFORT, title: "Report states survey effort, conditions or authorisation", category: methodology, rule_type: review_required, severity: medium}
   - id: BDG-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed (bait-marking territory mapping effort detail)"
+    title: "Protocol conditions are not assessed (territory mapping adequacy judgement)"
     category: methodology
     rule_type: not_assessed
     severity: medium
     note: >-
-      Bait-marking territory mapping effort is not recorded in the
-      evidence schema (sett_checks.csv has no territory-mapping effort
-      fields). Whether mapping effort was adequate is a professional
-      judgement for the reviewing ecologist, not a deterministic check.
+      Territory mapping records (territory_mappings.csv,
+      bait_stations.csv) are now captured and internally checked, but
+      whether the mapping effort was adequate for the sett's territory
+      is a professional judgement for the reviewing ecologist, not a
+      deterministic check.
     implementation: {status: not_encoded, code_ref: null, test_ref: null}
   - {id: BDG-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
   - {id: BDG-LINK, title: "Records link to their units and visits correctly", category: integrity, rule_type: deterministic, severity: high}

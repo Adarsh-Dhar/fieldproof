@@ -1,4 +1,4 @@
-"""England water vole survey: evidence-traceability prototype."""
+"""England water vole survey: evidence-audit prototype (sourced checks, pending ecologist review)."""
 from pathlib import Path
 
 from ... import checks
@@ -107,18 +107,94 @@ def _nwvmp_effort(run):
     return out
 
 
+BANK_SIDES = {"left", "right", "unknown"}
+
+
+def _bank_habitat(run):
+    """Bank habitat suitability detail.
+
+    The schema now records structured bank observations; links, controlled
+    vocabularies, units and completeness are checked. Whether the bank is
+    suitable habitat is professional judgement — FieldProof does not
+    score it.
+    """
+    out = []
+    for a in records(run, "bank_habitat_assessment"):
+        side = c.val(a, "bank_side").lower()
+        if side and side not in BANK_SIDES:
+            out.append(checks.review(
+                "methodology", "WVO-BANK-SIDE", a["id"], "medium",
+                f"{a['id']}: bank_side {c.val(a, 'bank_side')!r} is not "
+                "a controlled value (left/right/unknown)", [a["id"]]))
+        elif not side:
+            out.append(checks.review(
+                "methodology", "WVO-BANK-SIDE", a["id"], "medium",
+                f"{a['id']}: bank side not recorded", [a["id"]]))
+        for field in ("bank_height_m", "bank_slope",
+                      "vegetation_cover_percent"):
+            raw = c.val(a, field)
+            if not raw:
+                continue
+            n = checks.number(raw)
+            if n is None or n < 0:
+                out.append(checks.finding(
+                    "methodology", "WVO-BANK-HABITAT",
+                    f"{a['id']}:{field}", "medium",
+                    f"{a['id']}: {field} {raw!r} is not a non-negative "
+                    "number", [a["id"]]))
+        cover = checks.number(a.get("vegetation_cover_percent"))
+        if cover is not None and cover > 100:
+            out.append(checks.finding(
+                "methodology", "WVO-BANK-HABITAT",
+                f"{a['id']}:vegetation_cover_percent", "medium",
+                f"{a['id']}: vegetation_cover_percent {cover:g} "
+                "exceeds 100%", [a["id"]]))
+        observed = any(c.val(a, f) for f in (
+            "bank_profile", "substrate_type", "vegetation_cover_percent",
+            "burrowing_substrate_present", "water_level",
+            "water_level_change", "erosion_or_flood_damage",
+            "cover_notes"))
+        if not observed:
+            out.append(checks.review(
+                "methodology", "WVO-BANK-HABITAT", f"{a['id']}:observations",
+                "medium",
+                f"{a['id']}: no bank habitat observations recorded",
+                [a["id"]]))
+        notes = " ".join(c.val(a, f) for f in
+                         ("assessment_notes", "cover_notes")).lower()
+        if any(w in notes for w in ("suitable", "unsuitable",
+                                    "habitat quality")):
+            if not c.val(a, "assessor"):
+                out.append(checks.review(
+                    "methodology", "WVO-BANK-SUITABILITY",
+                    f"{a['id']}:assessor", "medium",
+                    f"{a['id']}: a suitability conclusion is recorded "
+                    "with no assessor", [a["id"]]))
+            if not (c.val(a, "photo_ref") or observed):
+                out.append(checks.review(
+                    "methodology", "WVO-BANK-SUITABILITY",
+                    f"{a['id']}:support", "medium",
+                    f"{a['id']}: a suitability conclusion lacks "
+                    "supporting observations or a photo reference",
+                    [a["id"]]))
+    return out
+
+
 def _methodology(run):
     return _survey_window(run) + _planning_window(run) \
-        + _nwvmp_weather(run) + _nwvmp_effort(run) \
+        + _nwvmp_weather(run) + _nwvmp_effort(run) + _bank_habitat(run) \
         + c.conditions_recorded(run, "WVO-CONDITIONS")
 
 
 CFG = {
     "prefix": "WVO",
     "extra_checks": {"methodology": _methodology},
-    "not_assessed": ("WVO-PROTOCOL-NOT-ASSESSED: bank habitat suitability "
-                     "detail (burrowing substrate, water level change) is "
-                     "not recorded in the evidence schema"),
+    "extra_links": (("bank_habitat_assessment", "reach_id", "reach"),
+                    ("bank_habitat_assessment", "visit_id", "survey")),
+    "not_assessed": ("WVO-PROTOCOL-NOT-ASSESSED: whether the recorded "
+                     "bank habitat is suitable is professional "
+                     "judgement; no suitability scoring model is "
+                     "encoded"),
     "unit": {"kind": "reach", "label": "reach"},
     "record": {
         "kind": "observation", "filename": "vole_observations.csv",
@@ -159,6 +235,32 @@ RECORD = p.table("observation", "vole_observations.csv",
                      "lat": ("lat", "latitude"),
                      "lon": ("lon", "longitude", "lng")})
 
+BANK_ASSESSMENT = p.table(
+    "bank_habitat_assessment", "bank_habitat_assessments.csv",
+    {"id", "reach_id", "visit_id"}, {
+        "id": ("assessment_id", "id"),
+        "reach_id": ("reach_id", "watercourse_id"),
+        "visit_id": ("visit_id", "survey_id"),
+        "bank_side": ("bank_side", "side"),
+        "bank_profile": ("bank_profile", "profile"),
+        "bank_height_m": ("bank_height_m", "bank_height"),
+        "bank_slope": ("bank_slope", "slope"),
+        "substrate_type": ("substrate_type", "substrate"),
+        "vegetation_cover_percent": ("vegetation_cover_percent",
+                                     "vegetation_cover", "cover_percent"),
+        "vegetation_species": ("vegetation_species", "vegetation"),
+        "burrowing_substrate_present": (
+            "burrowing_substrate_present", "burrowing_substrate"),
+        "water_level": ("water_level", "water_level_m"),
+        "water_level_change": ("water_level_change", "level_change"),
+        "erosion_or_flood_damage": ("erosion_or_flood_damage",
+                                    "erosion", "flood_damage"),
+        "cover_notes": ("cover_notes", "notes_cover"),
+        "photo_ref": ("photo_ref", "photo", "image_ref"),
+        "assessor": ("assessor", "observer_id", "surveyor"),
+        "assessment_notes": ("assessment_notes", "notes")},
+    optional=True)
+
 def _survey_table():
     """Standard visit table plus the NWVMP transect length and duration
     fields used by the programme-effort checks."""
@@ -181,7 +283,7 @@ MODULE = SurveyModule(
     method="Water vole survey (field signs and observation)",
     taxa=("Arvicola amphibius",),
     rulebook_path=Path(__file__).parents[1] / "rules" / "water_voles.yaml",
-    tables=(UNIT, _survey_table(), RECORD),
+    tables=(UNIT, _survey_table(), RECORD, BANK_ASSESSMENT),
     check_functions=p.checks_for(CFG),
     validation_status="ecologist_review_pending",
     protocol_rules_encoded=True,

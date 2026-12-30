@@ -5,6 +5,27 @@ All notable changes to FieldProof are documented here. The format follows
 semver. This project is in beta — APIs and rulebook semantics may change
 between minor versions.
 
+## [Unreleased]
+
+### Added
+
+- Eleven non-NBW survey modules now accept optional structured evidence
+  tables (badger territory mapping, bird playback events, butterfly
+  transect sections, dormouse handling events, fish electrofishing
+  settings, GCN eDNA subsamples and lab QC, macroinvertebrate sample
+  effort, otter sign assessments and holt checks, pollinator FIT patches,
+  water vole bank habitat assessments, reptile/bird sunrise-relative
+  visit timing) with deterministic link, chronology, vocabulary and
+  numeric checks; provisional thresholds emit review-required findings.
+- Versioned local taxonomy snapshot (`fieldproof/surveys/data/
+  taxa_snapshot.json`) behind `surveys/taxonomy.py`.
+- Per-module expectation manifest (`tests/surveys/expectations.yaml`)
+  and assertion checks in `scripts/evaluate_modules.py` (non-zero exit
+  on failures).
+- `scripts/audit_thresholds.py` provisional-threshold audit;
+  `rulebooks.validate_rulebook` now verifies `code_ref`/`test_ref`
+  resolve; `protocol_rules_encoded` derived from rulebook coverage.
+
 ## [0.1.0-beta] — unreleased
 
 First public beta release candidate. Consolidates the evidence-audit

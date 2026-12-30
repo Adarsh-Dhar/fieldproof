@@ -79,6 +79,48 @@ def test_reptile_bedding_period_flags_early_check():
     assert "REP-REFUGE-BEDDING" in rules(out)
 
 
+def test_reptile_bedding_period_is_review_not_failure():
+    """"About two weeks" is guidance, not an exact sourced minimum, so a
+    short bedding interval must be review_required, never failed."""
+    out = run(packs.make(
+        "reptile",
+        survey_visits__csv=(
+            "visit_id,visit_date,surveyor,method,conditions\n"
+            "V1,2026-04-10,A Person,refuges,dry\n"),
+        refuge_checks__csv=(
+            "check_id,refuge_id,visit_id,checked_at,species\n"
+            "C1,F1,V1,2026-04-10T09:00,\n")))
+    hits = [f for f in store.all_(out["run_id"], "finding").values()
+            if f["rule"] == "REP-REFUGE-BEDDING"]
+    assert hits and all(f["status"] == "review_required" for f in hits)
+
+
+def test_reptile_check_before_deployment_still_fails():
+    """Checking a refuge before it was deployed is chronologically
+    impossible — that stays a deterministic failure."""
+    out = run(packs.make(
+        "reptile",
+        refuge_checks__csv=(
+            "check_id,refuge_id,visit_id,checked_at,species\n"
+            "C1,F1,V1,2026-03-01T09:00,\n")))
+    hits = [f for f in store.all_(out["run_id"], "finding").values()
+            if f["rule"] == "REP-CHECK-BEFORE-DEPLOY"]
+    assert hits and all(f["status"] == "failed" for f in hits)
+
+
+def test_fish_interim_temperature_ceiling_is_review_not_failure():
+    """The 18C/20C ceilings are provisional pending ecologist
+    confirmation — exceeding them is review_required, not failed."""
+    out = run(packs.make("fish", fish_records__csv=(
+        "record_id,waterbody_id,visit_id,sampled_at,observer,method,"
+        "species,count,water_temperature\n"
+        "F1,W1,V1,2026-05-10,A Person,electric fishing,Salmo trutta,2,"
+        "25\n")))
+    hits = [f for f in store.all_(out["run_id"], "finding").values()
+            if f["rule"] == "FISH-WATER-TEMP"]
+    assert hits and all(f["status"] == "review_required" for f in hits)
+
+
 def test_reptile_bedding_period_clean_after_two_weeks():
     out = run(packs.make("reptile"))
     assert "REP-REFUGE-BEDDING" not in rules(out)

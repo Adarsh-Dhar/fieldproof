@@ -77,12 +77,14 @@ def methodology(run):
     out += _sampling_season(run)
     out += _spate(run)
     out += _sample_effort(run)
+    out += _typed_effort(run)
     out += c.conditions_recorded(run, "MAC-CONDITIONS")
     out += _method_scope(run)
     return out + c.protocol_not_assessed(
         "MAC-PROTOCOL-NOT-ASSESSED",
-        "quantitative effort units and replicate design detail are not "
-        "recorded in the evidence schema")
+        "whether the recorded effort regime and replicate design "
+        "satisfy the selected LIT 11610 method is professional "
+        "judgement; subsample tolerance rules are not encoded")
 
 
 def _spate(run):
@@ -105,13 +107,100 @@ def _sample_effort(run):
     """LIT 11610 samples follow a standardised effort regime (e.g. a
     timed active sample); effort is an optional evidence field — its
     absence is flagged so an ecologist can confirm the regime used.
+    A typed sample_effort record satisfies the requirement as well as
+    free-text effort on the sample.
     """
+    with_effort = {c.val(e, "sample_id")
+                   for e in records(run, "sample_effort")}
     return [checks.review(
                 "methodology", "MAC-EFFORT", s["id"], "medium",
                 f"{s['id']}: sampling effort not recorded; LIT 11610 "
                 "sampling is standardised by effort (e.g. sample "
                 "duration)", [s["id"]])
-            for s in records(run, "sample") if not c.val(s, "effort")]
+            for s in records(run, "sample")
+            if not c.val(s, "effort") and c.src(s) not in with_effort]
+
+
+def _typed_effort(run):
+    """Typed quantitative effort and replicate design (sample_effort.csv).
+
+    Durations, areas, counts and replicate design are validated
+    numerically; method values stay inside the LIT 11610 river scope.
+    Whether the effort regime satisfies the method is professional
+    judgement — no thresholds are invented.
+    """
+    out = []
+    efforts = records(run, "sample_effort")
+    samples = {c.src(s): s for s in records(run, "sample")}
+    known = {"kick", "surber", "boat", "net", "sample", "sweep",
+             "stone"}
+    numeric = ("duration_seconds", "sampled_area_m2", "net_mesh_um",
+               "subsample_count", "individuals_sorted", "target_count")
+    reps = {}
+    for e in efforts:
+        sid = c.val(e, "sample_id")
+        for field in numeric:
+            raw = c.val(e, field)
+            if not raw:
+                continue
+            n = checks.number(raw)
+            if n is None or n < 0:
+                out.append(checks.finding(
+                    "methodology", "MAC-EFFORT-VALUES",
+                    f"{e['id']}:{field}", "medium",
+                    f"{e['id']}: {field} {raw!r} is not a non-negative "
+                    "number", [e["id"]]))
+        rep = checks.number(e.get("replicate_number"))
+        total = checks.number(e.get("replicate_total"))
+        if rep is not None and rep != int(rep):
+            out.append(checks.finding(
+                "methodology", "MAC-EFFORT-VALUES",
+                f"{e['id']}:replicate_number", "medium",
+                f"{e['id']}: replicate_number {rep:g} is not a whole "
+                "number", [e["id"]]))
+        elif rep is not None:
+            key = (sid, c.val(e, "method").lower())
+            if key in reps:
+                out.append(checks.finding(
+                    "methodology", "MAC-EFFORT-VALUES",
+                    f"{e['id']}:replicate_reuse", "high",
+                    f"{e['id']}: replicate_number {int(rep)} is reused "
+                    f"for sample {sid!r}", [e["id"], reps[key]]))
+            reps[key] = e["id"]
+            if total is not None and rep > total:
+                out.append(checks.finding(
+                    "methodology", "MAC-EFFORT-VALUES",
+                    f"{e['id']}:replicate_total", "medium",
+                    f"{e['id']}: replicate {int(rep)} exceeds total "
+                    f"{total:g}", [e["id"]]))
+        frac = checks.number(e.get("subsample_fraction"))
+        if frac is not None and not (0 < frac <= 1):
+            out.append(checks.finding(
+                "methodology", "MAC-EFFORT-VALUES",
+                f"{e['id']}:subsample_fraction", "medium",
+                f"{e['id']}: subsample_fraction {frac:g} is outside "
+                "(0, 1]", [e["id"]]))
+        method = c.val(e, "method").lower()
+        if method and not any(k in method for k in known):
+            out.append(checks.review(
+                "methodology", "MAC-METHOD-SCOPE", e["id"], "medium",
+                f"{e['id']}: effort method {method!r} is not a "
+                "recognised LIT 11610 method", [e["id"]]))
+        if not c.val(e, "field_protocol_ref"):
+            out.append(checks.review(
+                "methodology", "MAC-EFFORT", e["id"], "medium",
+                f"{e['id']}: no field protocol reference; the effort "
+                "regime followed should be documented", [e["id"]]))
+    # Typed effort must link to a real sample.
+    known_samples = set(samples) - {""}
+    out += [checks.finding("integrity", "MAC-LINK", e["id"], "high",
+                           f"{e['id']}: sample_id "
+                           f"{c.val(e, 'sample_id')!r} does not match "
+                           "any sample", [e["id"]])
+            for e in efforts
+            if c.val(e, "sample_id")
+            and c.val(e, "sample_id") not in known_samples]
+    return out
 
 
 def _sampling_season(run):
@@ -219,6 +308,33 @@ IDENT = p.table("identification", "identifications.csv",
                     "analyst": ("analyst", "identifier", "determiner"),
                     "reference": ("reference", "laboratory", "report_reference")})
 
+EFFORT = p.table("sample_effort", "sample_effort.csv",
+                 {"id", "sample_id"}, {
+                     "id": ("effort_id", "id"),
+                     "sample_id": ("sample_id", "sample"),
+                     "method": ("method", "sampling_method"),
+                     "duration_seconds": ("duration_seconds",
+                                          "duration_s", "duration"),
+                     "sampled_area_m2": ("sampled_area_m2",
+                                         "sampled_area", "area_m2"),
+                     "net_mesh_um": ("net_mesh_um", "mesh_um",
+                                     "mesh_size_um"),
+                     "replicate_number": ("replicate_number",
+                                          "replicate"),
+                     "replicate_total": ("replicate_total",
+                                         "replicates"),
+                     "subsample_fraction": ("subsample_fraction",
+                                            "fraction_sorted"),
+                     "subsample_count": ("subsample_count",
+                                         "subsamples"),
+                     "individuals_sorted": ("individuals_sorted",
+                                            "sorted_count"),
+                     "target_count": ("target_count", "target"),
+                     "effort_unit": ("effort_unit", "unit"),
+                     "field_protocol_ref": ("field_protocol_ref",
+                                            "protocol_ref"),
+                     "notes": ("notes", "note")}, optional=True)
+
 MODULE = SurveyModule(
     id="england.macroinvertebrate_survey",
     display_name="Freshwater macroinvertebrate survey",
@@ -227,7 +343,7 @@ MODULE = SurveyModule(
     taxa=("Macroinvertebrata",),
     rulebook_path=Path(__file__).parents[1] / "rules"
     / "macroinvertebrates.yaml",
-    tables=(REACH, SURVEY, SAMPLE, IDENT),
+    tables=(REACH, SURVEY, SAMPLE, IDENT, EFFORT),
     check_functions={"coverage": coverage, "timing": timing,
                      "methodology": methodology, "integrity": integrity},
     validation_status="ecologist_review_pending",

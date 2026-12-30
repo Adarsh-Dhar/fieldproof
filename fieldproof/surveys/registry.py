@@ -97,7 +97,14 @@ def serialize(m) -> dict:
         "timezone": m.timezone, "method": m.method, "taxa": list(m.taxa),
         "validation_status": m.validation_status,
         "enabled_for_new_projects": m.enabled_for_new_projects,
-        "protocol_rules_encoded": m.protocol_rules_encoded,
+        # Derived from actual rulebook coverage — a static "True" would
+        # claim protocol completeness the rulebook does not have. NBW
+        # keeps its own module-level flag (legacy rules.yaml schema).
+        "protocol_rules_encoded": (
+            m.protocol_rules_encoded if m.id == DEFAULT_ID else
+            bool(quality["methodology_rules"])
+            and quality["methodology_encoded_rules"]
+            == quality["methodology_rules"]),
         "evidence_integrity_checks_status": "implemented",
         "methodology_checks_status": methodology_status,
         "source_coverage_status": source_status,

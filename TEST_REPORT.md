@@ -1,5 +1,40 @@
 # FieldProof — Full Agent Test Report
 
+## Survey-module hardening pass — 2026-12-31 (uncommitted working tree)
+
+AI-only backlog implementation across the 11 non-NBW survey modules.
+All results below were executed on the working tree. The per-module
+evaluation (`scripts/evaluate_modules.py`) covered all 11 packs x 7
+variants: **77/77 expectation assertions passed** (65 in the main run +
+the 12 bird/reptile cases re-run after rulebook entries for the new
+timing/playback rules were added; artefacts in
+`acceptance-results/final-module-acceptance/` and
+`acceptance-results/final-module-acceptance-rerun/`).
+
+| Check | Command | Result |
+|---|---|---|
+| Python compile | `python -m compileall -q fieldproof tests` | PASS |
+| Backend tests | `python -m pytest tests -q` (excl. eval-acceptance subset) | **726 passed** |
+| Survey suite | `python -m pytest tests/surveys -q` | **123 passed** (incl. 23 new schema-extension tests) |
+| Eval manifest + assess() unit tests | `pytest tests/surveys/test_evaluation_acceptance.py` | 5 passed (incl. real evaluator subsets for gcn/reptile/fish, exit 0) |
+| Module evaluation | `scripts/evaluate_modules.py` (77 cases) | **77/77 expectations passed**, exit 0 |
+| Rulebook provenance | `validate_rulebook` over all 12 modules | 0 problems — every `code_ref`/`test_ref` resolves |
+| Threshold audit | `scripts/audit_thresholds.py` | No provisional-threshold hard failures |
+| Source audit regen | `scripts/audit_rulebook_sources.py` | `docs/RULEBOOK_SOURCE_AUDIT.md` regenerated |
+| Frontend tests | `npm test -- --run` | **196 passed** (29 files) |
+| Frontend build | `npm run build` | PASS (chunk-size warning only) |
+| Compose config | `docker compose config -q` | PASS |
+| Docker build | `docker compose build` | PASS — `fieldproof-api` + `fieldproof-web` |
+| Docker smoke | `docker compose up -d` + `/healthz`, `/readyz`, frontend | all OK |
+
+What changed: trusted per-module rulebook summaries in agent prompts;
+provisional thresholds (fish water temperature, reptile bedding)
+demoted to review-required; eleven optional evidence schemas with typed
+fields, link/chronology/numeric checks; versioned local taxonomy
+snapshot; verifiable `code_ref`/`test_ref`; derived
+`protocol_rules_encoded`; expectation-driven module evaluator with
+non-zero exit on assertion failures.
+
 ## Release-candidate verification — v0.1.0-beta (2026-12-30)
 
 All results below were **actually executed** on the release-candidate

@@ -173,16 +173,85 @@ rules:
       test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - {id: GCN-REPORT-LIMITATIONS, title: "Report states survey limitations", category: methodology, rule_type: review_required, severity: medium}
   - {id: GCN-REPORT-PROTOCOL, title: "Report documents sample collection, preservation and submission to the laboratory", category: methodology, rule_type: review_required, severity: medium}
+  - id: GCN-SUBSAMPLE-NUMBER
+    title: "Sub-sample numbers are unique within a sample"
+    category: methodology
+    rule_type: deterministic
+    severity: high
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/gcn_edna.py::_subsamples"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: GCN-SUBSAMPLE-VOLUME
+    title: "Sub-sample volumes parse and are non-negative"
+    category: methodology
+    rule_type: deterministic
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/gcn_edna.py::_subsamples"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: GCN-SUBSAMPLE-DIST
+    title: "Sub-samples record their position around the pond margin"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/gcn_edna.py::_subsamples"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: GCN-LAB-QC
+    title: "Laboratory internal QC evidence is supplied, linked and passing"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/gcn_edna.py::_lab_qc"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - id: GCN-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed (sub-sample spatial distribution and laboratory internal QC)"
+    title: "Protocol conditions are not assessed (laboratory QC adequacy judgement)"
     category: methodology
     rule_type: not_assessed
     severity: medium
     note: >-
-      Sub-sample spatial distribution and laboratory internal QC are not
-      part of the submitted evidence; only the availability of laboratory
-      control results is checked (GCN-LAB-CONTROLS). Internal laboratory
-      quality control is a professional judgement for the reviewer.
+      edna_subsamples.csv and lab_qc.csv now capture sub-sample spatial
+      distribution and laboratory QC detail, and the checks verify
+      links, uniqueness, volumes and QC outcomes. Whether the
+      laboratory's internal QC was adequate remains professional
+      judgement for the reviewer.
     implementation: {status: not_encoded, code_ref: null, test_ref: null}
   - {id: GCN-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
   - {id: GCN-LINK, title: "Ponds, visits, samples and results link correctly", category: integrity, rule_type: deterministic, severity: high}

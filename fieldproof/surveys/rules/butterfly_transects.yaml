@@ -87,15 +87,50 @@ rules:
       code_ref: "fieldproof/surveys/modules/butterfly_transects.py::_weather"
       test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - {id: BFT-REPORT-EFFORT, title: "Report states the transect recording width or section order", category: methodology, rule_type: review_required, severity: medium}
+  - id: BFT-SECTION-ORDER
+    title: "Transect section orders are unique positive integers, contiguous per transect"
+    category: methodology
+    rule_type: deterministic
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/butterfly_transects.py::_sections"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: BFT-SECTION-DATA
+    title: "Sections record position/width evidence; counts link per section per visit"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/butterfly_transects.py::_sections"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - id: BFT-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed (per-section counts and the transect recording width per visit)"
+    title: "Protocol conditions are not assessed (section-design adequacy judgement)"
     category: methodology
     rule_type: not_assessed
     severity: medium
     note: >-
-      butterfly_counts.csv records per-visit species totals only; there
-      are no per-section count or transect-width fields, so section
-      coverage and recording width cannot be verified deterministically.
+      transect_sections.csv and per-section count links are now
+      captured and internally checked, but whether the section design
+      and recording width satisfy the UKBMS method is professional
+      judgement; no width threshold is encoded.
     implementation: {status: not_encoded, code_ref: null, test_ref: null}
   - {id: BFT-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
   - {id: BFT-LINK, title: "Records link to their units and visits correctly", category: integrity, rule_type: deterministic, severity: high}

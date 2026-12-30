@@ -1,8 +1,9 @@
-"""England breeding bird site survey: evidence-traceability prototype.
+"""England breeding bird site survey.
 
 Deliberately not the BTO Breeding Bird Survey, which is a national
 population-monitoring scheme.
 """
+import re
 from pathlib import Path
 
 from ... import checks, store
@@ -10,6 +11,20 @@ from ...ingest import records
 from .. import common as c
 from .. import taxonomy
 from ..base import SurveyModule, TableSpec
+
+TIME_RE = re.compile(r"^([01]?\d|2[0-3]):[0-5]\d$")
+TRUTHY = {"true", "yes", "y", "1"}
+
+
+def _hm(value):
+    """'HH:MM' -> minutes since midnight; None when blank or malformed."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    if not TIME_RE.match(text):
+        return -1
+    h, m = text.split(":")
+    return int(h) * 60 + int(m)
 
 
 def coverage(run):
@@ -23,8 +38,95 @@ def coverage(run):
 
 
 def timing(run):
-    return c.visit_dates(run, "BRD-CHRONOLOGY") + c.matches_visit_date(
+    out = c.visit_dates(run, "BRD-CHRONOLOGY") + c.matches_visit_date(
         run, "BRD-CHRONOLOGY", "observation", "datetime")
+    out += _visit_timing(run)
+    return out
+
+
+def _visit_timing(run):
+    """Sunrise-relative visit timing and playback use.
+
+    Visit start/end times, timezone, recorded sunrise and playback detail
+    are optional evidence fields. Format and internal consistency are
+    checked deterministically; whether the timing *satisfies* the survey
+    protocol is professional judgement — no universal sunrise offset is
+    invented here.
+    """
+    out = []
+    meta = store.get(run, "meta", "project") or {}
+    site_lat, site_lon = checks.number(meta.get("lat")), \
+        checks.number(meta.get("lon"))
+    events = records(run, "playback_event")
+    by_visit = {}
+    for e in events:
+        by_visit.setdefault(c.val(e, "visit_id"), []).append(e)
+    any_detail = False
+    for v in records(run, "survey"):
+        day = c.parse_date(v.get("survey_date"))
+        start, end = _hm(v.get("start_time_local")), \
+            _hm(v.get("end_time_local"))
+        sunrise = _hm(v.get("sunrise_local"))
+        playback = c.val(v, "playback_used").lower() in TRUTHY
+        has_times = bool(c.val(v, "start_time_local")
+                         or c.val(v, "end_time_local"))
+        if has_times or c.val(v, "sunrise_local") \
+                or c.val(v, "playback_used") or by_visit.get(c.src(v)):
+            any_detail = True
+        for field, val_ in (("start_time_local", start),
+                            ("end_time_local", end),
+                            ("sunrise_local", sunrise)):
+            if c.val(v, field) and val_ == -1:
+                out.append(checks.review(
+                    "timing", "BRD-VISIT-TIME", f"{v['id']}:{field}",
+                    "medium",
+                    f"{v['id']}: {field} {c.val(v, field)!r} is not a "
+                    "valid HH:MM time", [v["id"]]))
+        if has_times and not c.val(v, "timezone_name"):
+            out.append(checks.review(
+                "timing", "BRD-VISIT-TIME", f"{v['id']}:timezone",
+                "medium",
+                f"{v['id']}: visit times recorded without a timezone; "
+                "local times cannot be reconciled", [v["id"]]))
+        if start is not None and start >= 0 and end is not None \
+                and end >= 0 and end < start:
+            out.append(checks.finding(
+                "timing", "BRD-CHRONOLOGY", v["id"], "high",
+                f"{v['id']}: visit end time precedes its start time",
+                [v["id"]]))
+        # Reconcile a recorded sunrise against the computed value.
+        if sunrise is not None and sunrise >= 0 and day \
+                and site_lat is not None and site_lon is not None:
+            expected = checks.sunrise(day, site_lat, site_lon)
+            exp_min = expected.hour * 60 + expected.minute
+            if abs(sunrise - exp_min) > 30:
+                out.append(checks.review(
+                    "timing", "BRD-SUNRISE", v["id"], "medium",
+                    f"{v['id']}: recorded sunrise {sunrise // 60:02d}:"
+                    f"{sunrise % 60:02d} differs from the computed "
+                    f"{exp_min // 60:02d}:{exp_min % 60:02d} for the "
+                    "site and date by more than 30 minutes",
+                    [v["id"]]))
+        evs = by_visit.get(c.src(v), [])
+        if playback and not (evs or c.val(v, "playback_target_species")
+                             or c.val(v, "playback_file_ref")):
+            out.append(checks.review(
+                "timing", "BRD-PLAYBACK", v["id"], "medium",
+                f"{v['id']}: playback_used is true but no playback "
+                "event, target species or audio reference is recorded",
+                [v["id"]]))
+        if not playback and evs:
+            out.append(checks.review(
+                "timing", "BRD-PLAYBACK", v["id"], "medium",
+                f"{v['id']}: playback events exist but playback_used is "
+                "not true; confirm the records are consistent",
+                [e["id"] for e in evs]))
+    if not any_detail:
+        out.append(checks.review(
+            "timing", "BRD-TIME-DOC", "site", "medium",
+            "No visit start times relative to sunrise or playback use "
+            "are recorded; sunrise-relative timing cannot be assessed"))
+    return out
 
 
 def methodology(run):
@@ -45,8 +147,9 @@ def methodology(run):
     out += c.conditions_recorded(run, "BRD-WEATHER")
     return out + c.protocol_not_assessed(
         "BRD-PROTOCOL-NOT-ASSESSED",
-        "visit start times relative to sunrise and any playback use are "
-        "not recorded in the evidence schema")
+        "whether the recorded visit timing and playback use satisfy "
+        "the survey protocol's conditions is professional judgement; "
+        "no sunrise-offset or playback rule is encoded")
 
 
 def _season(run):
@@ -92,8 +195,11 @@ def _visit_effort(run):
 
 
 def integrity(run):
-    out = c.unique_ids(run, "BRD-ID", ("survey", "observation"))
+    out = c.unique_ids(run, "BRD-ID",
+                       ("survey", "observation", "playback_event"))
     out += c.links(run, "BRD-LINK", "observation", "survey_id", "survey")
+    out += c.links(run, "BRD-LINK", "playback_event", "visit_id",
+                   "survey")
     seen, breeding = {}, []
     for o in records(run, "observation"):
         count = c.val(o, "count")
@@ -134,7 +240,39 @@ MODULE = SurveyModule(
                   frozenset({"id", "survey_date"}),
                   {"id": ("visit_id", "id"),
                    "survey_date": ("visit_date", "survey_date"),
-                   "surveyor": ("surveyor", "observer_id", "surveyor_id")}),
+                   "surveyor": ("surveyor", "observer_id", "surveyor_id"),
+                   "start_time_local": ("start_time_local", "start_time",
+                                        "visit_start"),
+                   "end_time_local": ("end_time_local", "end_time",
+                                      "visit_end"),
+                   "timezone_name": ("timezone_name", "timezone",
+                                     "tz_name"),
+                   "sunrise_local": ("sunrise_local", "sunrise",
+                                     "sunrise_time"),
+                   "playback_used": ("playback_used", "playback",
+                                     "playback_used_flag"),
+                   "playback_target_species": (
+                       "playback_target_species", "playback_species"),
+                   "playback_duration_seconds": (
+                       "playback_duration_seconds", "playback_duration"),
+                   "playback_protocol_ref": ("playback_protocol_ref",
+                                             "playback_protocol"),
+                   "playback_file_ref": ("playback_file_ref",
+                                         "playback_file", "audio_ref")}),
+        TableSpec("playback_event", "playback_events.csv",
+                  frozenset({"id", "visit_id"}),
+                  {"id": ("playback_event_id", "id"),
+                   "visit_id": ("visit_id", "survey_id"),
+                   "event_time_local": ("event_time_local", "event_time",
+                                        "time_local"),
+                   "target_species": ("target_species", "species",
+                                      "playback_target_species"),
+                   "track_or_audio_ref": ("track_or_audio_ref",
+                                          "audio_ref", "track_ref"),
+                   "duration_seconds": ("duration_seconds",
+                                        "duration_s"),
+                   "operator": ("operator", "surveyor", "observer_id"),
+                   "notes": ("notes", "note")}, optional=True),
         TableSpec("observation", "bird_observations.csv",
                   frozenset({"id", "survey_id", "species"}),
                   {"id": ("observation_id", "id"),

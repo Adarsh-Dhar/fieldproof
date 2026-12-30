@@ -1,0 +1,34 @@
+{
+  "meta": {
+    "name": "FieldProof local taxon snapshot",
+    "version": "2026-12-31",
+    "retrieval_date": "2026-12-31",
+    "authority": "FieldProof curated snapshot compiled from names used in FieldProof survey modules and tests; verify against the relevant national checklist (e.g. JNCC, BSBI, BTO) before relying on it for identification",
+    "licence": "Internal project data; no third-party taxonomic database content is reproduced. taxon_id values are null pending a licensed identifier source (e.g. GBIF Backbone).",
+    "note": "Name resolution only. A match never proves a field identification."
+  },
+  "taxa": [
+    {"scientific_name": "Zootoca vivipara", "taxon_id": null, "common_names": ["viviparous lizard"], "synonyms": ["Lacerta vivipara"], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Anguis fragilis", "taxon_id": null, "common_names": ["slow worm"], "synonyms": [], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Natrix helvetica", "taxon_id": null, "common_names": ["grass snake"], "synonyms": ["Natrix natrix"], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Vipera berus", "taxon_id": null, "common_names": ["adder"], "synonyms": [], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Lacerta agilis", "taxon_id": null, "common_names": ["sand lizard"], "synonyms": [], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Coronella austriaca", "taxon_id": null, "common_names": ["smooth snake"], "synonyms": [], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Triturus cristatus", "taxon_id": null, "common_names": ["great crested newt"], "synonyms": [], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Lissotriton helveticus", "taxon_id": null, "common_names": ["palmate newt"], "synonyms": ["Triturus helveticus"], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Lissotriton vulgaris", "taxon_id": null, "common_names": ["smooth newt"], "synonyms": ["Triturus vulgaris"], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Ichthyosaura alpestris", "taxon_id": null, "common_names": ["alpine newt"], "synonyms": ["Mesotriton alpestris"], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Meles meles", "taxon_id": null, "common_names": ["European badger"], "synonyms": [], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Muscardinus avellanarius", "taxon_id": null, "common_names": ["hazel dormouse"], "synonyms": [], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Lutra lutra", "taxon_id": null, "common_names": ["Eurasian otter"], "synonyms": [], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Arvicola amphibius", "taxon_id": null, "common_names": ["European water vole"], "synonyms": ["Microtus amphibius"], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Turdus merula", "taxon_id": null, "common_names": ["common blackbird"], "synonyms": [], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Maniola jurtina", "taxon_id": null, "common_names": ["meadow brown"], "synonyms": [], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Bombus terrestris", "taxon_id": null, "common_names": ["buff-tailed bumblebee"], "synonyms": [], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Baetis rhodani", "taxon_id": null, "common_names": ["blue-winged olive"], "synonyms": [], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Salmo trutta", "taxon_id": null, "common_names": ["brown trout"], "synonyms": [], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Aglais io", "taxon_id": null, "common_names": ["European peacock butterfly"], "synonyms": ["Nymphalis io", "Inachis io"], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Polygonia c-album", "taxon_id": null, "common_names": ["comma butterfly"], "synonyms": ["Nymphalis c-album"], "rank": "species", "authority": "FieldProof curated"},
+    {"scientific_name": "Vanessa cardui", "taxon_id": null, "common_names": ["painted lady"], "synonyms": ["Cynthia cardui"], "rank": "species", "authority": "FieldProof curated"}
+  ]
+}

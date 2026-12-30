@@ -1,9 +1,12 @@
 """Builders for evidence-integrity prototype modules.
 
-Modules built here encode traceability and completeness checks only: no
-seasons, visit counts, effort thresholds or other ecological rules. Every
-module keeps ``verification_status=pending_ecologist_review`` and stays
-behind ``FIELDPROOF_EXPERIMENTAL_MODULES`` until a real sign-off is recorded.
+The shared builders here provide traceability and completeness checks.
+Modules may layer sourced, module-specific checks on top via
+``extra_checks`` / bespoke check functions — those cite their guidance
+source in code and in ``rules/*.yaml`` and keep provisional thresholds
+at review-required severity. Every module keeps
+``verification_status=pending_ecologist_review`` and stays behind
+``FIELDPROOF_EXPERIMENTAL_MODULES`` until a real sign-off is recorded.
 """
 import re
 

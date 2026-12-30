@@ -1,6 +1,7 @@
 """Per-module rulebooks, provenance validation and verification paths."""
 
 import yaml
+from pathlib import Path
 
 from .. import config
 from .registry import DEFAULT_ID, get_module
@@ -117,6 +118,48 @@ def load_rulebook(module_id: str) -> dict:
     return data
 
 
+def _repo_root() -> Path:
+    # fieldproof/surveys/rulebooks.py -> repo root is three levels up.
+    return Path(__file__).resolve().parents[2]
+
+
+def _verify_code_ref(code_ref: str) -> str:
+    """Return '' when ``path::name`` resolves to a real attribute."""
+    path, _, name = code_ref.partition("::")
+    if not name:
+        return "must be 'path::name'"
+    target = _repo_root() / path.strip()
+    if not target.is_file():
+        return f"file {path!r} does not exist"
+    try:
+        import importlib
+        rel = target.resolve().relative_to(_repo_root().resolve())
+        module_name = ".".join(rel.with_suffix("").parts)
+        module = importlib.import_module(module_name)
+    except Exception as exc:  # noqa: BLE001 - report any import failure
+        return f"cannot be imported ({type(exc).__name__})"
+    if not hasattr(module, name.strip()):
+        return f"has no attribute {name!r}"
+    return ""
+
+
+def _verify_test_ref(test_ref: str) -> str:
+    """Return '' when ``path::test`` names a real test function."""
+    path, _, name = test_ref.partition("::")
+    if not name:
+        return "must be 'path::name'"
+    target = _repo_root() / path.strip()
+    if not target.is_file():
+        return f"file {path!r} does not exist"
+    try:
+        text = target.read_text(encoding="utf-8")
+    except OSError as exc:
+        return f"cannot be read ({type(exc).__name__})"
+    if f"def {name.strip()}" not in text:
+        return f"has no test function {name!r}"
+    return ""
+
+
 def validate_rulebook(module_id: str) -> list[str]:
     """Structural provenance problems for a module rulebook.
 
@@ -195,10 +238,22 @@ def validate_rulebook(module_id: str) -> list[str]:
             problems.append(f"{rid}: implementation.status "
                             f"{impl_status!r} not in {sorted(IMPL_STATUSES)}")
         if impl_status == "encoded":
-            if not str(implementation.get("code_ref") or "").strip():
+            code_ref = str(implementation.get("code_ref") or "")
+            if not code_ref.strip():
                 problems.append(f"{rid}: encoded rule has no code_ref")
-            if not str(implementation.get("test_ref") or "").strip():
+            else:
+                problem = _verify_code_ref(code_ref)
+                if problem:
+                    problems.append(f"{rid}: code_ref {code_ref!r} "
+                                    f"{problem}")
+            test_ref = str(implementation.get("test_ref") or "")
+            if not test_ref.strip():
                 problems.append(f"{rid}: encoded rule has no test_ref")
+            else:
+                problem = _verify_test_ref(test_ref)
+                if problem:
+                    problems.append(f"{rid}: test_ref {test_ref!r} "
+                                    f"{problem}")
         if rule_type == "deterministic" \
                 and impl_status == "not_encoded":
             problems.append(
@@ -252,6 +307,56 @@ def rulebook_quality(module_id: str) -> dict:
         "methodology_encoded_rules": methodology_encoded,
         "validation_problems": validate_rulebook(module_id),
     }
+
+
+def rule_summary(module_id: str) -> str:
+    """Compact trusted description of the module's rulebook.
+
+    Built from the rulebook itself so agent instructions reflect what the
+    deterministic checks actually cover for this module. Encoded,
+    review-required and explicitly not-assessed requirements stay
+    distinct; agents must not collapse them into "all checks passed" or
+    "nothing was checked".
+    """
+    data = load_rulebook(module_id)
+    meta = data.get("meta", {})
+    methods = ", ".join(meta.get("method_ids") or []) \
+        or str(meta.get("survey_type") or "")
+    lines = [
+        "Trusted module rulebook summary "
+        f"(module {meta.get('module_id') or module_id}; "
+        f"methods: {methods or 'unspecified'}; "
+        f"jurisdiction: {meta.get('jurisdiction') or 'unspecified'}):",
+    ]
+    rules = data.get("rules") or []
+    groups = (
+        ("deterministic checks that ran or can run", "deterministic"),
+        ("review-required checks (findings need ecologist judgement)",
+         "review_required"),
+        ("requirements explicitly NOT assessed by this module",
+         "not_assessed"),
+    )
+    for label, rule_type in groups:
+        members = [r for r in rules if r.get("rule_type") == rule_type]
+        lines.append(f"{label}:")
+        if not members:
+            lines.append("  (none)")
+            continue
+        for r in members:
+            rid = r.get("id") or "<missing id>"
+            title = str(r.get("title") or "").strip()
+            category = r.get("category") or "?"
+            impl = (r.get("implementation") or {}).get("status") or "?"
+            source = r.get("source") or {}
+            src = ""
+            if source.get("document_title"):
+                src = (f" — source: {source.get('publisher') or '?'}: "
+                       f"{source['document_title']}"
+                       + (f" ({source['section']})"
+                          if source.get("section") else ""))
+            lines.append(f"  - {rid} [{category}/{r.get('severity') or '?'},"
+                         f" impl:{impl}]: {title}{src}")
+    return "\n".join(lines)
 
 
 def find_rule(module_id: str, rule_id: str) -> dict:

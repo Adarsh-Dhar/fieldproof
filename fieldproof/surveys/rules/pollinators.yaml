@@ -106,15 +106,84 @@ rules:
       code_ref: "fieldproof/surveys/modules/pollinators.py::_fit_parameters"
       test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - {id: POL-REPORT-EFFORT, title: "Report states the count duration and weather recorded", category: methodology, rule_type: review_required, severity: medium}
+  - id: POL-PATCH-VISIT
+    title: "Observations and their patch share the same visit"
+    category: methodology
+    rule_type: deterministic
+    severity: high
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/pollinators.py::_fit_patches"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: POL-PATCH-VALUES
+    title: "Patch area and floral-unit counts parse and are non-negative"
+    category: methodology
+    rule_type: deterministic
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/pollinators.py::_fit_patches"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: POL-PATCH-DATA
+    title: "Patches record target plant, position and floral units; observations link to patches"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/pollinators.py::_fit_patches"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: POL-PATCH-LINK
+    title: "FIT patch records are reconciled against patch-linked observations"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/pollinators.py::_fit_patches"
+      test_ref: "tests/surveys/test_schema_extensions.py::test_pollinator_patches_without_link_review"
   - id: POL-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed (patch position on the flower and floral-unit counts)"
+    title: "Protocol conditions are not assessed (patch-design adequacy judgement)"
     category: methodology
     rule_type: not_assessed
     severity: medium
     note: >-
-      The position of the 50x50 cm patch on the flower and floral-unit
-      counts are not recorded in pollinator_observations.csv, so they
-      cannot be verified deterministically.
+      fit_patches.csv now records patch position and floral-unit
+      detail and the checks verify links, same-visit consistency and
+      numeric validity, but whether the patch design satisfies the FIT
+      Count method remains professional judgement.
     implementation: {status: not_encoded, code_ref: null, test_ref: null}
   - {id: POL-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
   - {id: POL-LINK, title: "Records link to their units and visits correctly", category: integrity, rule_type: deterministic, severity: high}

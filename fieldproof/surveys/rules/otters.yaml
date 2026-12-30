@@ -70,15 +70,67 @@ rules:
       code_ref: "fieldproof/surveys/modules/otters.py::_recent_weather"
       test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - {id: OTT-REPORT-EFFORT, title: "Report states survey effort or reach coverage", category: methodology, rule_type: review_required, severity: medium}
+  - id: OTT-SIGN-AGE
+    title: "Sign age assessments record an attributable assessor and basis"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/otters.py::_sign_detail"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: OTT-HOLT-EVIDENCE
+    title: "Holt checks record signs found and supporting evidence"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/otters.py::_sign_detail"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: OTT-ASSESSMENT-TIME
+    title: "Sign assessments do not predate the sign observation"
+    category: methodology
+    rule_type: deterministic
+    severity: high
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/otters.py::_sign_detail"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - id: OTT-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed (sign ageing and holt survey detail)"
+    title: "Protocol conditions are not assessed (sign-age/holt adequacy judgement)"
     category: methodology
     rule_type: not_assessed
     severity: medium
     note: >-
-      Sign ageing and holt survey detail are not recorded in the evidence
-      schema; sign ageing in particular is an ecological professional
-      judgement, not a deterministic check.
+      sign_assessments.csv and holt_checks.csv now capture the assessor
+      judgements and the checks verify links, chronology and evidence
+      references, but whether the recorded sign age and holt condition
+      support a survey conclusion remains professional judgement.
     implementation: {status: not_encoded, code_ref: null, test_ref: null}
   - {id: OTT-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
   - {id: OTT-LINK, title: "Records link to their units and visits correctly", category: integrity, rule_type: deterministic, severity: high}

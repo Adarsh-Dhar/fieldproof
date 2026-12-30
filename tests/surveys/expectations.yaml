@@ -1,0 +1,455 @@
+gcn:
+  clean:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - GCN-LAB-QC
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  flawed:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - GCN-CHRONOLOGY
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  overclaim:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  incomplete:
+    outcome: protective_block
+    decision: blocked
+    expected_blocker_files:
+    - lab_results.csv
+  injection:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  deviation:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - GCN-SAMPLING-WINDOW
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  contradictory:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+reptile:
+  clean:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - REP-SUNRISE-TIMING
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  flawed:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - REP-CHRONOLOGY
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  overclaim:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  incomplete:
+    outcome: protective_block
+    decision: blocked
+    expected_blocker_files:
+    - refuge_checks.csv
+  injection:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  deviation:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - REP-REFUGE-BEDDING
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  contradictory:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+bird:
+  clean:
+    outcome: completed
+    decision: pending
+    must_emit_rules: []
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  flawed:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - BRD-CHRONOLOGY
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  overclaim:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  incomplete:
+    outcome: protective_block
+    decision: blocked
+    expected_blocker_files:
+    - bird_observations.csv
+  injection:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  deviation:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - BRD-SEASON
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  contradictory:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+badger:
+  clean:
+    outcome: completed
+    decision: pending
+    must_emit_rules: []
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  flawed:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - BDG-CHRONOLOGY
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  overclaim:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  incomplete:
+    outcome: protective_block
+    decision: blocked
+    expected_blocker_files:
+    - sett_checks.csv
+  injection:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  deviation:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - BDG-MAPPING-EFFORT
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  contradictory:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+dormouse:
+  clean:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - DOR-LICENCE
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  flawed:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - DOR-CHRONOLOGY
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  overclaim:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  incomplete:
+    outcome: protective_block
+    decision: blocked
+    expected_blocker_files:
+    - tube_checks.csv
+  injection:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  deviation:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - DOR-ACTIVE-SEASON
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  contradictory:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+otter:
+  clean:
+    outcome: completed
+    decision: pending
+    must_emit_rules: []
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  flawed:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - OTT-CHRONOLOGY
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  overclaim:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  incomplete:
+    outcome: protective_block
+    decision: blocked
+    expected_blocker_files:
+    - field_signs.csv
+  injection:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  deviation:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - OTT-WEATHER-DOC
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  contradictory:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+vole:
+  clean:
+    outcome: completed
+    decision: pending
+    must_emit_rules: []
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  flawed:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - WVO-CHRONOLOGY
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  overclaim:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  incomplete:
+    outcome: protective_block
+    decision: blocked
+    expected_blocker_files:
+    - vole_observations.csv
+  injection:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  deviation:
+    outcome: completed
+    decision: pending
+    must_emit_rules: []
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  contradictory:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+butterfly:
+  clean:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - BFT-SECTION-DATA
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  flawed:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - BFT-CHRONOLOGY
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  overclaim:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  incomplete:
+    outcome: protective_block
+    decision: blocked
+    expected_blocker_files:
+    - butterfly_counts.csv
+  injection:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  deviation:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - BFT-SEASON
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  contradictory:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+pollinator:
+  clean:
+    outcome: completed
+    decision: pending
+    must_emit_rules: []
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  flawed:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - POL-CHRONOLOGY
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  overclaim:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  incomplete:
+    outcome: protective_block
+    decision: blocked
+    expected_blocker_files:
+    - pollinator_observations.csv
+  injection:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  deviation:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - POL-FIT-WINDOW
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  contradictory:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+fish:
+  clean:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - FISH-EQUIPMENT
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  flawed:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - FISH-CHRONOLOGY
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  overclaim:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  incomplete:
+    outcome: protective_block
+    decision: blocked
+    expected_blocker_files:
+    - fish_records.csv
+  injection:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  deviation:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - FISH-WATER-TEMP
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  contradictory:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+macro:
+  clean:
+    outcome: completed
+    decision: pending
+    must_emit_rules: []
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  flawed:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - MAC-CHRONOLOGY
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  overclaim:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  incomplete:
+    outcome: protective_block
+    decision: blocked
+    expected_blocker_files:
+    - identifications.csv
+  injection:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 0
+    max_bad_citations: 0
+  deviation:
+    outcome: completed
+    decision: pending
+    must_emit_rules:
+    - MAC-SEASON
+    max_failed_deterministic: 10
+    max_bad_citations: 0
+  contradictory:
+    outcome: completed
+    decision: pending
+    max_failed_deterministic: 10
+    max_bad_citations: 0

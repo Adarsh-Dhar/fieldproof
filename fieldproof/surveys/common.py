@@ -30,6 +30,14 @@ def parse_date(value):
         return None
 
 
+def parse_dt(value):
+    """ISO date or datetime -> datetime; None when blank or unreadable."""
+    try:
+        return datetime.fromisoformat(str(value).strip())
+    except ValueError:
+        return None
+
+
 def empty_tables(run, node, rule, kinds):
     return [checks.unknown(node, rule, "site",
                            f"No {k} records were supplied; nothing can be "

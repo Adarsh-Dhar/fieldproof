@@ -13,6 +13,8 @@ Scope and limits — read before relying on this module:
   ``accepted``   — name is in the supplied accepted list verbatim
   ``synonym``    — name is a known synonym; ``canonical`` holds the
                    accepted combination it maps to
+  ``ambiguous``  — name could refer to more than one taxon (reserved;
+                   the current snapshot contains no ambiguous mappings)
   ``unresolved`` — well-formed but not in the accepted list or synonyms
   ``malformed``  — not a usable scientific name at all
 
@@ -44,6 +46,63 @@ SYNONYMS = {
 }
 
 
+class TaxonomyProvider:
+    """Versioned local taxon snapshot behind ``resolve``.
+
+    Loaded once from ``data/taxa_snapshot.json`` — a curated snapshot
+    containing accepted names, synonyms, common names, rank and
+    provenance, plus the module-level ``SYNONYMS`` table as a fallback.
+    There is no network dependency and no background refresh: a
+    ``refresh`` is a manual, reviewed data update. The snapshot carries
+    ``taxon_id: null`` pending a licensed identifier source (e.g. the
+    GBIF Backbone Taxonomic Database, whose data is CC0).
+    """
+
+    def __init__(self, path=None):
+        import json
+        from pathlib import Path
+        self.path = Path(path) if path else (
+            Path(__file__).with_name("data") / "taxa_snapshot.json")
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        self.meta = data.get("meta") or {}
+        self.taxa = data.get("taxa") or []
+        self._accepted = {_norm(t["scientific_name"]): t
+                          for t in self.taxa}
+        self._synonyms = dict(SYNONYMS)
+        self._synonyms.update({
+            _norm(s): _norm(t["scientific_name"])
+            for t in self.taxa for s in t.get("synonyms") or []})
+
+    @property
+    def version(self):
+        return self.meta.get("version") or "unversioned"
+
+    def accepted_names(self):
+        return {t["scientific_name"] for t in self.taxa}
+
+    def lookup(self, name):
+        """Return the snapshot record for a name, or None."""
+        key = _norm(name)
+        if key in self._accepted:
+            return self._accepted[key]
+        canon = self._synonyms.get(key)
+        return self._accepted.get(canon) if canon else None
+
+
+_PROVIDER = None
+
+
+def provider():
+    """The process-wide taxonomy provider (lazy-loaded snapshot)."""
+    global _PROVIDER
+    if _PROVIDER is None:
+        _PROVIDER = TaxonomyProvider()
+    return _PROVIDER
+
+
 def _norm(name) -> str:
     return " ".join(str(name or "").strip().lower().split())
 
@@ -59,7 +118,7 @@ def resolve(name, accepted=None):
     key = _norm(raw)
     if not key:
         return {"status": "malformed", "input": raw, "canonical": None}
-    canon = SYNONYMS.get(key)
+    canon = provider()._synonyms.get(key)
     accepted_norm = {_norm(a): a for a in (accepted or ())}
     if accepted_norm:
         if key in accepted_norm:
@@ -67,7 +126,6 @@ def resolve(name, accepted=None):
                     "canonical": accepted_norm[key]}
         # A synonym whose canonical form is accepted resolves cleanly,
         # reported in the accepted list's own capitalisation.
-        canon = SYNONYMS.get(key)
         if canon and _norm(canon) in accepted_norm:
             return {"status": "synonym", "input": raw,
                     "canonical": accepted_norm[_norm(canon)]}

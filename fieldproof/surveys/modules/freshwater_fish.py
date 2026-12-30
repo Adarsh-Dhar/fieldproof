@@ -1,4 +1,4 @@
-"""England freshwater fish survey: evidence-traceability prototype.
+"""England freshwater fish survey: evidence-audit prototype (sourced checks, pending ecologist review).
 
 Scope: electrofishing only. Netting, trapping and observation are
 different methods with different effort, licence and interpretability
@@ -48,14 +48,18 @@ def _water_temperature(run):
                 "preferred 10C minimum (EA best practice); confirm the "
                 "survey was effective", [r["id"]]))
         elif temp > limit:
-            out.append(checks.finding(
-                "methodology", "FISH-WATER-TEMP", r["id"], "high",
+            # The 18C/20C ceilings are interim FieldProof values pending
+            # ecologist confirmation against the exact EA SOP section —
+            # an unconfirmed provisional threshold is a review item, not
+            # a deterministic failure.
+            out.append(checks.review(
+                "methodology", "FISH-WATER-TEMP", r["id"], "medium",
                 f"{r['id']}: water temperature {temp:g}C exceeds the "
                 f"interim {limit}C ceiling for "
                 f"{'salmonids' if limit == 18 else 'coarse fish'} "
-                "(EA preferred range 10-15C salmonids / 10-20C coarse; "
-                "threshold pending ecologist confirmation)",
-                [r["id"]]))
+                "(provisional threshold pending ecologist confirmation "
+                "against the cited EA guidance; EA preferred range "
+                "10-15C salmonids / 10-20C coarse)", [r["id"]]))
     return out
 
 
@@ -83,13 +87,88 @@ def _survey_effort(run):
     return out
 
 
+def _equipment(run):
+    """Electrofishing equipment configuration.
+
+    EA electrofishing SOP practice records the settings used; the schema
+    now captures them per visit. Presence, numeric validity, calibration
+    chronology and serial consistency are checked. Safe operating ranges
+    are NOT invented — adequacy remains ecologist review.
+    """
+    out = []
+    settings = records(run, "electrofishing_settings")
+    visits = {c.src(v): v for v in records(run, "survey")}
+    electric_visits = [v for v in visits.values()
+                       if "electric" in c.val(v, "method").lower()]
+    by_visit = {}
+    for s in settings:
+        by_visit.setdefault(c.val(s, "visit_id"), []).append(s)
+    for v in electric_visits:
+        if c.src(v) not in by_visit:
+            out.append(checks.review(
+                "methodology", "FISH-EQUIPMENT", v["id"], "medium",
+                f"{v['id']}: electric-fishing visit has no equipment "
+                "settings record; EA practice records the configuration "
+                "used", [v["id"]]))
+    numeric_fields = ("voltage_v", "current_a", "pulse_frequency_hz",
+                      "pulse_width_ms", "duty_cycle_percent",
+                      "conductivity_us_cm")
+    serials = {}
+    for s in settings:
+        for field in numeric_fields:
+            raw = c.val(s, field)
+            if raw and checks.number(raw) is None:
+                out.append(checks.finding(
+                    "methodology", "FISH-EQUIPMENT-VALUES",
+                    f"{s['id']}:{field}", "medium",
+                    f"{s['id']}: {field} {raw!r} is not a number "
+                    f"(unit: {field.rsplit('_', 1)[-1]})", [s["id"]]))
+        duty = checks.number(s.get("duty_cycle_percent"))
+        if duty is not None and not (0 < duty <= 100):
+            out.append(checks.finding(
+                "methodology", "FISH-EQUIPMENT-VALUES",
+                f"{s['id']}:duty_cycle_percent", "medium",
+                f"{s['id']}: duty_cycle_percent {duty:g} is outside "
+                "0-100%", [s["id"]]))
+        cal = c.parse_date(s.get("calibration_date"))
+        v = visits.get(c.val(s, "visit_id"))
+        day = c.parse_date(v.get("survey_date")) if v else None
+        if cal and day and cal > day:
+            out.append(checks.finding(
+                "methodology", "FISH-EQUIPMENT-VALUES",
+                f"{s['id']}:calibration_date", "high",
+                f"{s['id']}: calibration_date is after the survey date",
+                [s["id"]]))
+        if not c.val(s, "settings_record_ref"):
+            out.append(checks.review(
+                "methodology", "FISH-EQUIPMENT", s["id"], "medium",
+                f"{s['id']}: no settings record reference; the "
+                "configuration document should be retained", [s["id"]]))
+        model = c.val(s, "equipment_model")
+        serial = c.val(s, "serial_number")
+        if model and serial:
+            serials.setdefault(model.lower(), {}) \
+                .setdefault(serial, s["id"])
+    for model, seen in serials.items():
+        if len(seen) > 1:
+            out.append(checks.review(
+                "methodology", "FISH-EQUIPMENT", "site", "medium",
+                f"Equipment model {model!r} appears with "
+                f"{len(seen)} different serial numbers; confirm the "
+                "records are consistent",
+                list(seen.values())))
+    return out
+
+
 CFG = {
     "prefix": "FISH",
     "extra_checks": {"methodology": lambda run: _water_temperature(run)
-                     + _survey_effort(run)},
-    "not_assessed": ("FISH-PROTOCOL-NOT-ASSESSED: electrofishing "
-                     "equipment configuration detail is not recorded in "
-                     "the evidence schema"),
+                     + _survey_effort(run) + _equipment(run)},
+    "extra_links": (("electrofishing_settings", "visit_id", "survey"),),
+    "not_assessed": ("FISH-PROTOCOL-NOT-ASSESSED: whether the recorded "
+                     "electrofishing settings were safe and effective "
+                     "for the conditions is professional judgement; no "
+                     "operating ranges are encoded"),
     "unit": {"kind": "waterbody", "label": "waterbody"},
     "record": {
         "kind": "record", "filename": "fish_records.csv",
@@ -138,6 +217,32 @@ RECORD = p.table("record", "fish_records.csv",
                       "authorisation": ("authorisation", "licence_ref",
                                         "permit", "authority")})
 
+SETTINGS = p.table(
+    "electrofishing_settings", "electrofishing_settings.csv",
+    {"id", "visit_id"}, {
+        "id": ("settings_id", "id"),
+        "visit_id": ("visit_id", "survey_id"),
+        "equipment_make": ("equipment_make", "make"),
+        "equipment_model": ("equipment_model", "model"),
+        "serial_number": ("serial_number", "serial"),
+        "waveform": ("waveform", "wave_form"),
+        "voltage_v": ("voltage_v", "voltage"),
+        "current_a": ("current_a", "current"),
+        "pulse_frequency_hz": ("pulse_frequency_hz",
+                               "pulse_frequency", "frequency_hz"),
+        "pulse_width_ms": ("pulse_width_ms", "pulse_width"),
+        "duty_cycle_percent": ("duty_cycle_percent", "duty_cycle"),
+        "electrode_configuration": ("electrode_configuration",
+                                    "electrode_config"),
+        "anode_type": ("anode_type", "anode"),
+        "cathode_type": ("cathode_type", "cathode"),
+        "conductivity_us_cm": ("conductivity_us_cm", "conductivity"),
+        "calibration_date": ("calibration_date", "calibrated_at"),
+        "settings_record_ref": ("settings_record_ref",
+                                "settings_ref", "config_ref"),
+        "operator": ("operator", "surveyor", "observer_id")},
+    optional=True)
+
 MODULE = SurveyModule(
     id="england.freshwater_fish_survey",
     display_name="Freshwater fish survey",
@@ -146,7 +251,7 @@ MODULE = SurveyModule(
     taxa=("Freshwater fish",),
     rulebook_path=Path(__file__).parents[1] / "rules"
     / "freshwater_fish.yaml",
-    tables=(UNIT, p.survey_table(), RECORD),
+    tables=(UNIT, p.survey_table(), RECORD, SETTINGS),
     check_functions=p.checks_for(CFG),
     validation_status="ecologist_review_pending",
     protocol_rules_encoded=True,

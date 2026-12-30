@@ -1,4 +1,4 @@
-"""England dormouse nest-device survey: evidence-traceability prototype.
+"""England dormouse nest-device survey: evidence-audit prototype (sourced checks, pending ecologist review).
 
 Scope: checks of nest tubes / nest boxes as recorded in nest_boxes.csv.
 The device type must be distinguishable; footprint tunnels and nut
@@ -67,6 +67,72 @@ def _check_interval(run):
     return out
 
 
+def _animal_found(check_rec) -> bool:
+    """A tube check records an animal encounter when a species is named
+    or the result is not one of the recorded no-finding values."""
+    species = c.val(check_rec, "species")
+    if species:
+        return True
+    result = c.val(check_rec, "result").lower()
+    return bool(result) and result not in p.NO_FINDING
+
+
+def _handling(run):
+    """Handling of animals found during device checks.
+
+    The schema now records handling events; links, licence references,
+    timestamps and outcome completeness are checked. Whether the
+    handling was lawful or humane is professional judgement — FieldProof
+    surfaces the evidence, it does not decide it.
+    """
+    out = []
+    events = records(run, "handling_event")
+    visits = {c.src(v): v for v in records(run, "survey")}
+    by_check = {}
+    for e in events:
+        by_check.setdefault(c.val(e, "check_id"), []).append(e)
+    for chk in records(run, "tube_check"):
+        if not _animal_found(chk):
+            continue
+        evs = by_check.get(c.src(chk), [])
+        if not evs:
+            out.append(checks.review(
+                "methodology", "DOR-HANDLING", chk["id"], "medium",
+                f"{chk['id']}: an animal was recorded but no handling "
+                "event exists; confirm how the animal was treated",
+                [chk["id"]]))
+            continue
+        for e in evs:
+            handling = c.val(e, "handling_occurred").lower() in (
+                "true", "yes", "y", "1")
+            missing = [f for f in ("handler_name", "handling_method",
+                                   "action_taken")
+                       if handling and not c.val(e, f)]
+            if missing:
+                out.append(checks.review(
+                    "methodology", "DOR-HANDLING-DOC", e["id"], "medium",
+                    f"{e['id']}: handling occurred but not recorded: "
+                    f"{', '.join(missing)}", [e["id"]]))
+            licence = c.val(e, "licence_ref") or c.val(
+                visits.get(c.val(e, "visit_id"), {}), "licence_ref")
+            if handling and not licence:
+                out.append(checks.review(
+                    "methodology", "DOR-HANDLING-LICENCE", e["id"],
+                    "medium",
+                    f"{e['id']}: handling occurred with no licence or "
+                    "authorisation reference; PTES guidance requires a "
+                    "disturbance licence", [e["id"]]))
+            release = c.parse_dt(e.get("release_time"))
+            checked = c.parse_dt(chk.get("checked_at"))
+            if release and checked and release < checked:
+                out.append(checks.finding(
+                    "methodology", "DOR-HANDLING-CHRONOLOGY", e["id"],
+                    "high",
+                    f"{e['id']}: release_time precedes the check time",
+                    [e["id"], chk["id"]]))
+    return out
+
+
 def _licence(run):
     """PTES: a disturbance licence is needed to check dormouse nest
     tubes and nest boxes. Any visit with recorded tube checks should
@@ -88,9 +154,12 @@ CFG = {
     "prefix": "DOR",
     "extra_checks": {"methodology": (
         lambda run: _active_season(run) + _tube_count(run)
-        + _check_interval(run) + _licence(run))},
-    "not_assessed": ("DOR-PROTOCOL-NOT-ASSESSED: handling of any animals "
-                     "found is not recorded in the evidence schema"),
+        + _check_interval(run) + _licence(run) + _handling(run))},
+    "extra_links": (("handling_event", "check_id", "tube_check"),
+                    ("handling_event", "visit_id", "survey")),
+    "not_assessed": ("DOR-PROTOCOL-NOT-ASSESSED: whether the recorded "
+                     "handling of any animal found was lawful and "
+                     "humane is professional judgement, not automated"),
     "unit": {"kind": "nest_box", "label": "nest box",
              "established": "installed_at"},
     "record": {
@@ -132,6 +201,32 @@ RECORD = p.table("tube_check", "tube_checks.csv",
                      "species": ("species", "species_scientific_name",
                                  "scientific_name")})
 
+HANDLING_EVENT = p.table(
+    "handling_event", "animal_handling_events.csv",
+    {"id", "check_id", "visit_id"}, {
+        "id": ("event_id", "id"),
+        "check_id": ("check_id", "tube_check_id"),
+        "visit_id": ("visit_id", "survey_id"),
+        "animal_record_id": ("animal_record_id", "animal_id"),
+        "animal_found": ("animal_found", "animal_present"),
+        "handling_occurred": ("handling_occurred", "handled",
+                              "handling_done"),
+        "handler_name": ("handler_name", "handler"),
+        "handler_id": ("handler_id", "handler_licence_id"),
+        "licence_ref": ("licence_ref", "licence", "authorisation"),
+        "handling_method": ("handling_method", "method"),
+        "animal_condition": ("animal_condition", "condition"),
+        "action_taken": ("action_taken", "action", "outcome"),
+        "release_time": ("release_time", "released_at"),
+        "release_location_ref": ("release_location_ref",
+                                 "release_location"),
+        "incident_or_exception": ("incident_or_exception",
+                                  "incident", "exception"),
+        "notes": ("notes", "note"),
+        "evidence_file_ref": ("evidence_file_ref", "evidence_ref",
+                              "photo_ref")}, optional=True)
+
+
 def _survey_table():
     """Standard visit table plus the licence/authorisation reference that
     PTES guidance requires for checking dormouse devices."""
@@ -152,7 +247,7 @@ MODULE = SurveyModule(
     method="Dormouse nest-tube / nest-box device checks",
     taxa=("Muscardinus avellanarius",),
     rulebook_path=Path(__file__).parents[1] / "rules" / "dormice.yaml",
-    tables=(UNIT, _survey_table(), RECORD),
+    tables=(UNIT, _survey_table(), RECORD, HANDLING_EVENT),
     check_functions=p.checks_for(CFG),
     validation_status="ecologist_review_pending",
     protocol_rules_encoded=True,

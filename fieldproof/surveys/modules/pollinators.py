@@ -1,4 +1,4 @@
-"""England pollinator survey: evidence-traceability prototype.
+"""England pollinator survey: evidence-audit prototype (sourced checks, pending ecologist review).
 
 Scope: UKPoMS Flower-Insect Timed Count (FIT Count) only — a 10-minute
 count of insects on a marked 50x50 cm patch of a target flower during
@@ -121,17 +121,96 @@ def _is_fit_patch(text: str) -> bool:
         return False
 
 
+def _fit_patches(run):
+    """FIT Count patch position and floral-unit detail.
+
+    The schema now records each counted patch; observations link to it.
+    Internal consistency (links, same-visit, numeric fields, required
+    detail) is checked; patch-design adequacy remains professional
+    judgement.
+    """
+    out = []
+    patches = {c.val(p, "id"): p for p in records(run, "fit_patch")}
+    obs = records(run, "observation")
+    for o in obs:
+        pid = c.val(o, "patch_id")
+        if not pid:
+            continue
+        patch = patches.get(pid)
+        if patch is None:
+            continue  # broken FK is reported by _patch_links (integrity)
+        if c.val(o, "visit_id") and c.val(patch, "visit_id") \
+                and c.val(o, "visit_id") != c.val(patch, "visit_id"):
+            out.append(checks.finding(
+                "methodology", "POL-PATCH-VISIT", o["id"], "high",
+                f"{o['id']}: observation visit {c.val(o, 'visit_id')!r} "
+                f"differs from patch {pid!r} visit "
+                f"{c.val(patch, 'visit_id')!r}", [o["id"], patch["id"]]))
+    if patches and obs and not any(c.val(o, "patch_id") for o in obs):
+        out.append(checks.review(
+            "methodology", "POL-PATCH-LINK", "site", "medium",
+            "FIT patches are recorded but no observation links to one; "
+            "patch-level counts cannot be reconciled",
+            [o["id"] for o in obs[:5]]))
+    for p_ in patches.values():
+        if not (c.val(p_, "target_plant_scientific_name")
+                or c.val(p_, "target_plant_common_name")):
+            out.append(checks.review(
+                "methodology", "POL-PATCH-DATA", f"{p_['id']}:target",
+                "medium",
+                f"{p_['id']}: target plant not recorded; FIT counts are "
+                "plant-specific", [p_["id"]]))
+        area = checks.number(p_.get("patch_area_cm2"))
+        if c.val(p_, "patch_area_cm2") and (area is None or area < 0):
+            out.append(checks.finding(
+                "methodology", "POL-PATCH-VALUES",
+                f"{p_['id']}:patch_area_cm2", "medium",
+                f"{p_['id']}: patch_area_cm2 "
+                f"{c.val(p_, 'patch_area_cm2')!r} is not a non-negative "
+                "number", [p_["id"]]))
+        floral = checks.number(p_.get("floral_unit_count"))
+        if c.val(p_, "floral_unit_count") and (floral is None
+                                               or floral < 0
+                                               or floral != int(floral)):
+            out.append(checks.finding(
+                "methodology", "POL-PATCH-VALUES",
+                f"{p_['id']}:floral_unit_count", "medium",
+                f"{p_['id']}: floral_unit_count "
+                f"{c.val(p_, 'floral_unit_count')!r} is not a "
+                "non-negative whole number", [p_["id"]]))
+        if not c.val(p_, "patch_position"):
+            out.append(checks.review(
+                "methodology", "POL-PATCH-DATA", f"{p_['id']}:position",
+                "medium",
+                f"{p_['id']}: patch position on the flower not "
+                "recorded; confirm where the 50x50 cm patch was placed",
+                [p_["id"]]))
+    return out
+
+
+def _patch_links(run):
+    """Observations naming a patch must reference a real patch row."""
+    known = {c.val(p, "id") for p in records(run, "fit_patch")}
+    return [checks.finding("integrity", "POL-LINK", o["id"], "high",
+                           f"{o['id']}: patch_id {c.val(o, 'patch_id')!r} "
+                           "does not match any FIT patch", [o["id"]])
+            for o in records(run, "observation")
+            if c.val(o, "patch_id") and c.val(o, "patch_id") not in known]
+
+
 def _methodology(run):
     return _fit_window(run) + _fit_weather(run) + _fit_parameters(run) \
-        + c.conditions_recorded(run, "POL-WEATHER")
+        + _fit_patches(run) + c.conditions_recorded(run, "POL-WEATHER")
 
 
 CFG = {
     "prefix": "POL",
-    "extra_checks": {"methodology": _methodology},
-    "not_assessed": ("POL-PROTOCOL-NOT-ASSESSED: the position of the "
-                     "50x50 cm patch on the flower and floral-unit counts "
-                     "are not recorded in the evidence schema"),
+    "extra_checks": {"methodology": _methodology,
+                     "integrity": _patch_links},
+    "extra_links": (("fit_patch", "visit_id", "survey"),),
+    "not_assessed": ("POL-PROTOCOL-NOT-ASSESSED: whether the recorded "
+                     "patch position and floral-unit counts satisfy the "
+                     "FIT Count method is professional judgement"),
     "survey": True,
     "record": {
         "kind": "observation", "filename": "pollinator_observations.csv",
@@ -167,7 +246,32 @@ RECORD = p.table("observation", "pollinator_observations.csv",
                      "duration_min": ("duration_min", "count_duration_min",
                                       "duration", "duration_minutes"),
                      "patch_area": ("patch_area", "patch_size", "plot_size",
-                                    "plot_area")})
+                                    "plot_area"),
+                     "patch_id": ("patch_id", "fit_patch_id",
+                                  "patch")})
+
+FIT_PATCH = p.table(
+    "fit_patch", "fit_patches.csv", {"id", "visit_id"}, {
+        "id": ("patch_id", "id"),
+        "visit_id": ("visit_id", "survey_id"),
+        "target_plant_scientific_name": (
+            "target_plant_scientific_name", "target_scientific_name",
+            "plant_scientific_name"),
+        "target_plant_common_name": ("target_plant_common_name",
+                                     "target_common_name",
+                                     "plant_common_name"),
+        "patch_area_cm2": ("patch_area_cm2", "patch_area",
+                           "patch_size_cm2"),
+        "patch_position": ("patch_position", "position",
+                           "patch_placement"),
+        "floral_unit_definition": ("floral_unit_definition",
+                                   "floral_units_definition"),
+        "floral_unit_count": ("floral_unit_count", "floral_units",
+                              "floral_unit_no"),
+        "patch_photo_ref": ("patch_photo_ref", "patch_photo",
+                            "photo_ref"),
+        "observer": ("observer", "surveyor", "observer_id"),
+        "notes": ("notes", "note")}, optional=True)
 
 MODULE = SurveyModule(
     id="england.pollinator_survey",
@@ -176,7 +280,7 @@ MODULE = SurveyModule(
     method="UKPoMS Flower-Insect Timed Count (FIT Count)",
     taxa=("Pollinators",),
     rulebook_path=Path(__file__).parents[1] / "rules" / "pollinators.yaml",
-    tables=(p.survey_table(), RECORD),
+    tables=(p.survey_table(), RECORD, FIT_PATCH),
     check_functions=p.checks_for(CFG),
     validation_status="ecologist_review_pending",
     protocol_rules_encoded=True,

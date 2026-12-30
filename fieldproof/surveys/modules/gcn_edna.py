@@ -1,4 +1,4 @@
-"""England great crested newt pond eDNA: evidence-traceability prototype."""
+"""England great crested newt pond eDNA: evidence-audit prototype (sourced checks, pending ecologist review)."""
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -77,11 +77,13 @@ def methodology(run):
     out += _lab_turnaround(run)
     out += _sample_protocol(run)
     out += _lab_method(run)
+    out += _subsamples(run)
+    out += _lab_qc(run)
     return out + c.protocol_not_assessed(
         "GCN-PROTOCOL-NOT-ASSESSED",
-        "the spatial distribution of sub-samples around the pond margin "
-        "and the laboratory's internal QC cannot be verified from the "
-        "evidence schema")
+        "whether the laboratory's internal quality control was adequate "
+        "is professional judgement; FieldProof checks the QC evidence "
+        "supplied, it does not validate the laboratory's quality system")
 
 
 def _sample_protocol(run):
@@ -220,8 +222,115 @@ def _sampling_window(run):
     return out
 
 
+def _subsamples(run):
+    """WC1067 App.5: 20 sub-samples are taken around the pond margin;
+    their spatial distribution is part of the protocol. Sub-sample
+    records are optional evidence — internal consistency is checked and
+    missing distribution detail is a review item, never assumed fine.
+    """
+    out = []
+    subs = records(run, "edna_subsample")
+    if not subs:
+        return out
+    by_sample = {}
+    for s in subs:
+        by_sample.setdefault(c.val(s, "sample_id"), []).append(s)
+        num = c.val(s, "subsample_number")
+        vol = checks.number(s.get("volume_ml"))
+        if vol is not None and vol < 0:
+            out.append(checks.finding(
+                "methodology", "GCN-SUBSAMPLE-VOLUME", s["id"], "medium",
+                f"{s['id']}: volume_ml {vol:g} is negative", [s["id"]]))
+        elif c.val(s, "volume_ml") and vol is None:
+            out.append(checks.finding(
+                "methodology", "GCN-SUBSAMPLE-VOLUME", s["id"], "medium",
+                f"{s['id']}: volume_ml {c.val(s, 'volume_ml')!r} is not "
+                "a number", [s["id"]]))
+        if not any(c.val(s, f) for f in
+                   ("pond_segment", "bearing_degrees", "latitude",
+                    "longitude")):
+            out.append(checks.review(
+                "methodology", "GCN-SUBSAMPLE-DIST", s["id"], "medium",
+                f"{s['id']}: no pond segment, bearing or coordinates; "
+                "the sub-sample's position around the margin cannot be "
+                "verified", [s["id"]]))
+    for sample_id, rows in by_sample.items():
+        seen = {}
+        for s in rows:
+            num = c.val(s, "subsample_number")
+            if num:
+                if num in seen:
+                    out.append(checks.finding(
+                        "methodology", "GCN-SUBSAMPLE-NUMBER", s["id"],
+                        "high",
+                        f"{s['id']}: subsample_number {num!r} is reused "
+                        f"within sample {sample_id!r}",
+                        [s["id"], seen[num]]))
+                seen.setdefault(num, s["id"])
+    return out
+
+
+def _lab_qc(run):
+    """Laboratory internal QC records.
+
+    FieldProof checks the QC evidence supplied — it does not validate
+    the laboratory's quality system. Failed or invalid controls are
+    review-required and a negative detection resting on them cannot be
+    silently accepted.
+    """
+    out = []
+    qcs = records(run, "lab_qc")
+    results = {c.src(r): r for r in records(run, "lab_result")}
+    if not qcs:
+        return [checks.review(
+            "methodology", "GCN-LAB-QC", "site", "medium",
+            "No laboratory internal QC records were supplied; the "
+            "laboratory's quality control cannot be assessed from the "
+            "evidence")]
+    for q in qcs:
+        if not (c.val(q, "result_id") or c.val(q, "lab_batch_id")):
+            out.append(checks.review(
+                "methodology", "GCN-LAB-QC", f"{q['id']}:reference",
+                "medium",
+                f"{q['id']}: QC record references neither a result nor "
+                "a laboratory batch", [q["id"]]))
+        status = c.val(q, "qc_status").lower()
+        observed = c.val(q, "observed_outcome").lower()
+        expected = c.val(q, "expected_outcome").lower()
+        failed = status in ("failed", "invalid", "fail") \
+            or (expected and observed and expected != observed)
+        if failed:
+            res = results.get(c.val(q, "result_id"))
+            warn = ""
+            if res is not None and c.val(res, "result").lower() \
+                    in NEGATIVE:
+                warn = ("; the linked result is recorded as negative — "
+                        "it cannot be silently accepted")
+            out.append(checks.review(
+                "methodology", "GCN-LAB-QC", f"{q['id']}:outcome",
+                "high",
+                f"{q['id']}: QC {c.val(q, 'qc_name') or q['id']} did not "
+                f"meet its expected outcome ({expected or '?'} vs "
+                f"{observed or '?'}){warn}", [q["id"]]))
+    return out
+
+
 def integrity(run):
-    out = c.unique_ids(run, "GCN-ID", ("pond", "survey", "sample", "lab_result"))
+    out = c.unique_ids(run, "GCN-ID", ("pond", "survey", "sample",
+                                       "lab_result", "edna_subsample",
+                                       "lab_qc"))
+    out += c.links(run, "GCN-LINK", "edna_subsample", "sample_id",
+                   "sample")
+    # lab_qc may reference a result or batch instead of a sample; only a
+    # non-empty sample_id that resolves to nothing is a broken link.
+    known_samples = {c.src(s) for s in records(run, "sample")} - {""}
+    out += [checks.finding("integrity", "GCN-LINK", q["id"], "high",
+                           f"{q['id']}: sample_id "
+                           f"{c.val(q, 'sample_id')!r} does not match "
+                           "any eDNA sample", [q["id"]])
+            for q in records(run, "lab_qc")
+            if c.val(q, "sample_id")
+            and c.val(q, "sample_id") not in known_samples]
     for child, fk, parent in CHAIN:
         kind = "lab_result" if child == "result" else child
         out += c.links(run, "GCN-LINK", kind, fk, parent)
@@ -263,10 +372,11 @@ def integrity(run):
     return out
 
 
-def _spec(kind, filename, required, extra=None):
+def _spec(kind, filename, required, extra=None, optional=False):
     aliases = {k: (k,) for k in required}
     aliases.update(extra or {})
-    return TableSpec(kind, filename, frozenset(required), aliases)
+    return TableSpec(kind, filename, frozenset(required), aliases,
+                     optional)
 
 
 MODULE = SurveyModule(
@@ -297,6 +407,39 @@ MODULE = SurveyModule(
                "laboratory": ("laboratory", "laboratory_id"),
                "method": ("method", "laboratory_method",
                           "analysis_method", "lab_method")}),
+        _spec("edna_subsample", "edna_subsamples.csv",
+              {"id", "sample_id"}, {
+                  "id": ("subsample_id", "id"),
+                  "sample_id": ("sample_id", "sample"),
+                  "subsample_number": ("subsample_number", "number",
+                                       "subsample_no"),
+                  "collection_time": ("collection_time", "collected_at",
+                                      "time"),
+                  "pond_segment": ("pond_segment", "segment"),
+                  "bearing_degrees": ("bearing_degrees", "bearing"),
+                  "lat": ("lat", "latitude"),
+                  "lon": ("lon", "longitude", "lng"),
+                  "volume_ml": ("volume_ml", "volume"),
+                  "container_id": ("container_id", "container"),
+                  "collector": ("collector", "sampler", "observer_id"),
+                  "evidence_file_ref": ("evidence_file_ref",
+                                        "evidence_ref", "photo_ref")},
+              optional=True),
+        _spec("lab_qc", "lab_qc.csv", {"id"}, {
+            "id": ("qc_id", "id"),
+            "lab_batch_id": ("lab_batch_id", "batch_id"),
+            "result_id": ("result_id", "lab_result_id"),
+            "sample_id": ("sample_id", "sample"),
+            "qc_type": ("qc_type", "type"),
+            "qc_name": ("qc_name", "name", "control_name"),
+            "expected_outcome": ("expected_outcome", "expected"),
+            "observed_outcome": ("observed_outcome", "observed"),
+            "qc_status": ("qc_status", "status"),
+            "replicate_number": ("replicate_number", "replicate"),
+            "control_reference": ("control_reference", "control_ref"),
+            "lab_report_ref": ("lab_report_ref", "report_reference",
+                               "report_ref"),
+            "notes": ("notes", "note")}, optional=True),
     ),
     check_functions={"coverage": coverage, "timing": timing,
                      "methodology": methodology, "integrity": integrity},

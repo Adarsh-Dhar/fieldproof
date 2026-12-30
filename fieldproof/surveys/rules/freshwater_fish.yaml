@@ -36,10 +36,10 @@ rules:
   - {id: FISH-RECORD-DOC, title: "Records carry the required documentation fields", category: methodology, rule_type: deterministic, severity: medium}
   - {id: FISH-REPORT-LIMITATIONS, title: "Report states survey limitations", category: methodology, rule_type: review_required, severity: medium}
   - id: FISH-WATER-TEMP
-    title: "Electric-fishing water temperature within interim limits (18C salmonids / 20C coarse)"
+    title: "Electric-fishing water temperature vs interim limits (18C salmonids / 20C coarse, provisional)"
     category: methodology
-    rule_type: deterministic
-    severity: high
+    rule_type: review_required
+    severity: medium
     applicability: {methods: [electrofishing], jurisdiction: England}
     source:
       publisher: Environment Agency
@@ -47,7 +47,7 @@ rules:
       version_or_updated_date: "SW2-054"
       section: "fish welfare / water temperature"
       url: "https://assets.publishing.service.gov.uk/media/5a7ca6c6e5274a2f304ef392/sw2-054-ts-e-e.pdf"
-      source_status: verified
+      source_status: unresolved
     implementation:
       status: encoded
       code_ref: "fieldproof/surveys/modules/freshwater_fish.py::_water_temperature"
@@ -87,15 +87,51 @@ rules:
       code_ref: "fieldproof/surveys/modules/freshwater_fish.py::_survey_effort"
       test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - {id: FISH-REPORT-LICENCE, title: "Report states licence or authorisation for electric fishing", category: methodology, rule_type: review_required, severity: medium}
+  - id: FISH-EQUIPMENT
+    title: "Electric-fishing visits have equipment settings records with provenance"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [electrofishing], jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/freshwater_fish.py::_equipment"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: FISH-EQUIPMENT-VALUES
+    title: "Equipment settings values parse, are in range and calibration precedes the survey"
+    category: methodology
+    rule_type: deterministic
+    severity: medium
+    applicability: {methods: [electrofishing], jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/freshwater_fish.py::_equipment"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - id: FISH-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed (electrofishing equipment configuration detail)"
+    title: "Protocol conditions are not assessed (equipment adequacy judgement)"
     category: methodology
     rule_type: not_assessed
     severity: medium
     note: >-
-      Electrofishing equipment configuration (electrode settings, duty
-      cycle, power output) is not recorded in the evidence schema and
-      cannot be verified deterministically.
+      electrofishing_settings.csv now captures the configuration used
+      and the checks verify presence, numeric validity, calibration
+      chronology and serial consistency, but whether the settings were
+      safe and effective for the conditions is professional judgement;
+      no operating ranges are encoded.
     implementation: {status: not_encoded, code_ref: null, test_ref: null}
   - {id: FISH-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
   - {id: FISH-LINK, title: "Records link to their units and visits correctly", category: integrity, rule_type: deterministic, severity: high}

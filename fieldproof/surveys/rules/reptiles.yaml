@@ -36,10 +36,10 @@ rules:
   - {id: REP-CHRONOLOGY, title: "Visit and check dates are consistent", category: timing, rule_type: deterministic, severity: high}
   - {id: REP-CHECK-BEFORE-DEPLOY, title: "Checks follow refuge deployment", category: timing, rule_type: deterministic, severity: high}
   - id: REP-REFUGE-BEDDING
-    title: "Refuges are left undisturbed for about two weeks before checking"
+    title: "Refuges are left undisturbed for about two weeks before checking (guidance interval, not an exact minimum)"
     category: timing
-    rule_type: deterministic
-    severity: high
+    rule_type: review_required
+    severity: medium
     applicability: {methods: [artificial_refuge], jurisdiction: England}
     source:
       publisher: Froglife
@@ -92,15 +92,55 @@ rules:
   - {id: REP-REPORT-LIMITATIONS, title: "Report states survey limitations", category: methodology, rule_type: review_required, severity: medium}
   - {id: REP-REPORT-COMPETENCE, title: "Report states surveyor competence", category: methodology, rule_type: review_required, severity: medium}
   - {id: REP-REPORT-EFFORT, title: "Report states the survey effort", category: methodology, rule_type: review_required, severity: medium}
+  - id: REP-VISIT-TIME
+    title: "Visit local times are well-formed, ordered and timezone-referenced"
+    category: timing
+    rule_type: review_required
+    severity: medium
+    note: >-
+      Internal evidence-completeness rule: optional start/end times,
+      timezone, coordinates and sunrise reference are checked for format
+      and ordering; adequacy remains professional judgement.
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/reptiles.py::_visit_timing"
+      test_ref: "tests/surveys/test_schema_extensions.py::test_reptile_sunrise_timing_emitted"
+  - id: REP-SUNRISE
+    title: "Recorded sunrise reconciles with the computed value for the site and date"
+    category: timing
+    rule_type: review_required
+    severity: medium
+    note: >-
+      Internal evidence-completeness rule: a recorded sunrise_local is
+      compared with the NOAA approximation computed by checks.sunrise;
+      discrepancies over 30 minutes are flagged for review.
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/reptiles.py::_visit_timing"
+      test_ref: "tests/surveys/test_schema_extensions.py::test_reptile_sunrise_timing_emitted"
+  - id: REP-SUNRISE-TIMING
+    title: "Visit timing relative to the computed sunrise is reported to the reviewer"
+    category: timing
+    rule_type: review_required
+    severity: low
+    note: >-
+      Internal evidence-completeness rule: the offset between the visit
+      start and the computed sunrise is reported as a review item; no
+      sunrise-offset threshold is encoded — adequacy is professional
+      judgement, and missing location data yields review, not guesses.
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/reptiles.py::_visit_timing"
+      test_ref: "tests/surveys/test_schema_extensions.py::test_reptile_sunrise_timing_emitted"
   - id: REP-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed (within-day timing relative to sunrise)"
+    title: "Protocol conditions are not assessed (adequacy of within-day timing)"
     category: methodology
     rule_type: not_assessed
     severity: medium
     note: >-
-      survey_visits.csv may record an optional start_time but carries no
-      solar-time reference; whether within-day timing relative to sunrise
-      was appropriate is a professional judgement for the reviewer.
+      Visit times and sunrise references are now optional evidence and
+      their offset is reported for review; whether the within-day timing
+      satisfied the survey method remains a professional judgement.
     implementation: {status: not_encoded, code_ref: null, test_ref: null}
   - {id: REP-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
   - {id: REP-LINK, title: "Checks and observations link correctly", category: integrity, rule_type: deterministic, severity: high}

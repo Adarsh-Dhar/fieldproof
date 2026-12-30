@@ -72,15 +72,67 @@ rules:
       status: encoded
       code_ref: "fieldproof/surveys/modules/breeding_birds.py::_season"
       test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: BRD-VISIT-TIME
+    title: "Visit local times are well-formed, ordered and timezone-referenced"
+    category: timing
+    rule_type: review_required
+    severity: medium
+    note: >-
+      Internal evidence-completeness rule: optional start/end times and
+      timezone are checked for format and ordering; adequacy of the
+      within-day timing remains professional judgement.
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/breeding_birds.py::_visit_timing"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: BRD-SUNRISE
+    title: "Recorded sunrise reconciles with the computed value for the site and date"
+    category: timing
+    rule_type: review_required
+    severity: medium
+    note: >-
+      Internal evidence-completeness rule: a recorded sunrise_local is
+      compared with the NOAA approximation computed by checks.sunrise;
+      discrepancies over 30 minutes are flagged for review.
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/breeding_birds.py::_visit_timing"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: BRD-PLAYBACK
+    title: "Playback use is consistent with recorded playback events and references"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    note: >-
+      Internal evidence-completeness rule: playback_used, playback
+      events, target species and audio references must not contradict
+      each other; whether playback was needed is professional judgement.
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/breeding_birds.py::_visit_timing"
+      test_ref: "tests/surveys/test_schema_extensions.py::test_bird_playback_event_without_flag_review"
+  - id: BRD-TIME-DOC
+    title: "Sunrise-relative timing and playback detail are documented when available"
+    category: timing
+    rule_type: review_required
+    severity: low
+    note: >-
+      Internal evidence-completeness rule: when no visit times, sunrise
+      references or playback records exist, sunrise-relative timing
+      cannot be assessed and is surfaced as a review item.
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/breeding_birds.py::_visit_timing"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - id: BRD-PROTOCOL-NOT-ASSESSED
     title: "Protocol conditions are not assessed"
     category: methodology
     rule_type: not_assessed
     severity: medium
     note: >-
-      Visit start times relative to sunrise and any playback use are not
-      recorded in the evidence schema; both are professional judgements
-      for the reviewing ecologist, not deterministic checks.
+      Whether the recorded within-day timing and playback use satisfy
+      the survey method is a professional judgement for the reviewing
+      ecologist; FieldProof reports the evidence, it does not score it.
     implementation: {status: not_encoded, code_ref: null, test_ref: null}
   - {id: BRD-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
   - {id: BRD-LINK, title: "Observations link to visits", category: integrity, rule_type: deterministic, severity: high}

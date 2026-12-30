@@ -3,9 +3,15 @@
 Status as of 2026-12-31. The 11 non-NBW modules are **sourced-check
 prototypes**: alongside the shared evidence-traceability checks they
 encode module-specific deterministic and review checks drawn from named
-guidance documents (each encoded check cites its source in the module
-code and in `fieldproof/surveys/rules/*.yaml`). No rulebook is
-professionally verified — all carry `verification_status:
+guidance documents, plus optional structured evidence tables (territory
+mapping, playback events, transect sections, handling events,
+electrofishing settings, eDNA subsamples and lab QC, sample effort, sign
+ageing, holt checks, FIT patches and bank habitat assessments). Each
+encoded check cites its source in the module code and in
+`fieldproof/surveys/rules/*.yaml`, and `implementation.code_ref` /
+`test_ref` entries are verified by `validate_rulebook`. Provisional
+thresholds are emitted as review-required findings, never hard failures.
+No rulebook is professionally verified — all carry `verification_status:
 pending_ecologist_review` until a real sign-off is recorded through
 `POST /rulebooks/{module}/verification`.
 

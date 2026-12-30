@@ -21,7 +21,12 @@ from . import config
 EVIDENCE_KINDS = ("evidence", "page", "observation", "survey", "weather",
                   "pond", "sample", "lab_result", "refuge", "refuge_check",
                   "sett", "sett_check", "nest_box", "tube_check", "reach",
-                  "sign", "count", "waterbody", "record", "identification")
+                  "sign", "count", "waterbody", "record", "identification",
+                  "territory_mapping", "bait_station", "playback_event",
+                  "transect_section", "handling_event",
+                  "electrofishing_settings", "edna_subsample", "lab_qc",
+                  "sample_effort", "sign_assessment", "holt_check",
+                  "fit_patch", "bank_habitat_assessment")
 
 SCHEMA_VERSION = 1
 

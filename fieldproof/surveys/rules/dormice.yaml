@@ -108,15 +108,84 @@ rules:
       test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - {id: DOR-REPORT-LICENCE, title: "Report states licence or authorisation for dormouse survey work", category: methodology, rule_type: review_required, severity: medium}
   - {id: DOR-REPORT-EFFORT, title: "Report states survey effort, such as visit frequency", category: methodology, rule_type: review_required, severity: medium}
+  - id: DOR-HANDLING
+    title: "Animals found have a handling-event record"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/dormice.py::_handling"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: DOR-HANDLING-DOC
+    title: "Handling events record handler, method and action"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/dormice.py::_handling"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: DOR-HANDLING-LICENCE
+    title: "Handling events carry a licence or authorisation reference"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/dormice.py::_handling"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: DOR-HANDLING-CHRONOLOGY
+    title: "Handling release timestamps are consistent with the check"
+    category: methodology
+    rule_type: deterministic
+    severity: high
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/dormice.py::_handling"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - id: DOR-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed (handling of animals found)"
+    title: "Protocol conditions are not assessed (lawfulness/humaneness judgement of handling)"
     category: methodology
     rule_type: not_assessed
     severity: medium
     note: >-
-      Handling of any animals found is not recorded in the evidence
-      schema; it is a licensed professional-judgement matter for the
-      reviewing ecologist.
+      animal_handling_events.csv now captures handling detail and the
+      checks verify links, licence references, timestamps and outcome
+      completeness, but whether the handling was lawful and humane is
+      professional judgement for the reviewing ecologist.
     implementation: {status: not_encoded, code_ref: null, test_ref: null}
   - {id: DOR-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
   - {id: DOR-LINK, title: "Records link to their units and visits correctly", category: integrity, rule_type: deterministic, severity: high}

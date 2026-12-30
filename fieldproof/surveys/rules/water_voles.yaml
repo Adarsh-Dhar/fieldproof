@@ -110,15 +110,67 @@ rules:
       code_ref: "fieldproof/surveys/modules/water_voles.py::_nwvmp_effort"
       test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - {id: WVO-REPORT-EFFORT, title: "Report states survey effort or reach coverage", category: methodology, rule_type: review_required, severity: medium}
+  - id: WVO-BANK-SIDE
+    title: "Bank assessments record a controlled bank side"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/water_voles.py::_bank_habitat"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: WVO-BANK-HABITAT
+    title: "Bank habitat numeric measures parse with units and observations exist"
+    category: methodology
+    rule_type: deterministic
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/water_voles.py::_bank_habitat"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: WVO-BANK-SUITABILITY
+    title: "Suitability conclusions have an assessor and supporting observations"
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {jurisdiction: England}
+    source:
+      publisher: FieldProof
+      document_title: internal evidence-integrity check
+      version_or_updated_date: null
+      section: null
+      url: null
+      source_status: internal
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/water_voles.py::_bank_habitat"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
   - id: WVO-PROTOCOL-NOT-ASSESSED
-    title: "Protocol conditions are not assessed (bank habitat suitability detail)"
+    title: "Protocol conditions are not assessed (bank suitability judgement)"
     category: methodology
     rule_type: not_assessed
     severity: medium
     note: >-
-      Bank habitat suitability detail is not recorded in the evidence
-      schema; assessing habitat suitability is an ecological judgement
-      for the reviewing ecologist.
+      bank_habitat_assessments.csv now records structured bank
+      observations and the checks verify links, vocabularies, units
+      and completeness, but whether the bank is suitable habitat
+      remains professional judgement; no scoring model is encoded.
     implementation: {status: not_encoded, code_ref: null, test_ref: null}
   - {id: WVO-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
   - {id: WVO-LINK, title: "Records link to their units and visits correctly", category: integrity, rule_type: deterministic, severity: high}
