@@ -1,32 +1,69 @@
-# Freshwater macroinvertebrate survey. Evidence-integrity rules only: no ecological thresholds.
+# Freshwater macroinvertebrate survey — river sampling (England).
+# Structured provenance schema.
+# Scope: river sampling methods covered by EA LIT 11610 (e.g. kick
+# sampling for RIVPACS). Pond/lake sampling and other collection methods
+# are out of scope until separately specified.
 meta:
-  name: "FieldProof Freshwater macroinvertebrate survey rulebook v0.1 (prototype)"
+  name: "FieldProof Freshwater macroinvertebrate rulebook v0.2"
   module_id: england.macroinvertebrate_survey
   jurisdiction: England
   survey_type: Freshwater macroinvertebrate survey
+  method_ids: [river_kick_sampling]
   product_role: evidence_audit
   verification_status: pending_ecologist_review
   verified_by: null
-  default_source: {organization: FieldProof, document: internal evidence-integrity check, section: null}
+  reviewer_status: pending_ecologist_review
+  test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  default_source:
+    publisher: FieldProof
+    document_title: internal evidence-integrity check
+    version_or_updated_date: null
+    section: null
+    url: null
+    source_status: internal
+  code_refs:
+    coverage: "fieldproof/surveys/modules/macroinvertebrates.py::coverage"
+    timing: "fieldproof/surveys/modules/macroinvertebrates.py::timing"
+    methodology: "fieldproof/surveys/modules/macroinvertebrates.py::methodology"
+    integrity: "fieldproof/surveys/modules/macroinvertebrates.py::integrity"
+    claim: "fieldproof/workflow.py::_is_absolute_absence"
   guidance: {organization: FieldProof, document: internal evidence-integrity checks, edition: null, amendment_date: null}
 rules:
-  - {id: MAC-EVIDENCE-PRESENT, title: "Required evidence tables contain records", rule_type: required_documentation}
-  - {id: MAC-LOCATION, title: "Reaches have usable locations within the site", rule_type: required_documentation}
-  - {id: MAC-REACH-SAMPLED, title: "Each reach is sampled or explicitly excluded", rule_type: required_documentation}
-  - {id: MAC-CHRONOLOGY, title: "Visit, sample and analysis dates are consistent", rule_type: required_documentation}
-  - {id: MAC-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
-  - {id: MAC-SAMPLE-DOC, title: "Samples record sampler and method", rule_type: required_documentation}
-  - {id: MAC-LAB-DOC, title: "Identifications record analyst and reference", rule_type: required_documentation}
-  - {id: MAC-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
-  - {id: MAC-REPORT-TAXONOMY, title: "Report states the taxonomic resolution or identification source", rule_type: required_documentation}
+  - {id: MAC-EVIDENCE-PRESENT, title: "Required evidence tables contain records", category: coverage, rule_type: deterministic, severity: high}
+  - {id: MAC-LOCATION, title: "Reaches have usable locations within the site", category: coverage, rule_type: deterministic, severity: medium}
+  - {id: MAC-REACH-SAMPLED, title: "Each reach is sampled or explicitly excluded", category: coverage, rule_type: review_required, severity: medium}
+  - {id: MAC-CHRONOLOGY, title: "Visit, sample and analysis dates are consistent", category: timing, rule_type: deterministic, severity: high}
+  - {id: MAC-VISIT-DOC, title: "Visits record surveyor and method", category: methodology, rule_type: deterministic, severity: medium}
+  - {id: MAC-SAMPLE-DOC, title: "Samples record sampler and method", category: methodology, rule_type: deterministic, severity: high}
+  - {id: MAC-LAB-DOC, title: "Identifications record analyst and reference", category: methodology, rule_type: deterministic, severity: medium}
+  - {id: MAC-REPORT-LIMITATIONS, title: "Report states survey limitations", category: methodology, rule_type: review_required, severity: medium}
+  - {id: MAC-REPORT-TAXONOMY, title: "Report states the taxonomic resolution or identification source", category: methodology, rule_type: review_required, severity: medium}
   - id: MAC-SEASON
     title: "Visits outside the winter non-recommended period (Dec-Feb)"
-    rule_type: guidance_condition
-    source: {organization: "Environment Agency", document: "LIT 11610 Freshwater macro-invertebrate sampling in rivers (RIVPACS guidance)", section: "sampling seasons"}
-  - {id: MAC-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
-  - {id: MAC-ID, title: "Record identifiers are unique", rule_type: required_documentation}
-  - {id: MAC-LINK, title: "Samples and identifications link correctly", rule_type: required_documentation}
-  - {id: MAC-TAXON, title: "Taxon names are plausible", rule_type: required_documentation}
-  - {id: MAC-PRESENCE-RECORDED, title: "Records are reflected in wording", rule_type: required_documentation}
-  - {id: COMMON-GEO, title: "Boundary geometry is readable", rule_type: required_documentation}
-  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [river_kick_sampling], jurisdiction: England}
+    source:
+      publisher: Environment Agency
+      document_title: "LIT 11610 Freshwater macro-invertebrate sampling in rivers (RIVPACS guidance)"
+      version_or_updated_date: "2017-12-09"
+      section: "sampling seasons"
+      url: "https://wiki.therrc.co.uk/images/c/cd/LIT%2B11610%2B-%2BFreshwater%2Bmacro-invertebrate%2Bsampling%2Bin%2Brivers%2B09-12-2017.pdf"
+      source_status: unresolved
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/macroinvertebrates.py::_sampling_season"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: MAC-PROTOCOL-NOT-ASSESSED
+    title: "Protocol conditions are not assessed (effort, substrate, replicates, QA, BMWP/ASPT/RIVPACS outputs)"
+    category: methodology
+    rule_type: not_assessed
+    severity: medium
+    implementation: {status: not_encoded, code_ref: null, test_ref: null}
+  - {id: MAC-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
+  - {id: MAC-LINK, title: "Samples and identifications link correctly", category: integrity, rule_type: deterministic, severity: high}
+  - {id: MAC-TAXON, title: "Taxon names are plausible", category: integrity, rule_type: review_required, severity: low}
+  - {id: MAC-PRESENCE-RECORDED, title: "Records are reflected in wording", category: integrity, rule_type: review_required, severity: critical}
+  - {id: COMMON-GEO, title: "Boundary geometry is readable", category: coverage, rule_type: deterministic, severity: medium}
+  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", category: claim, rule_type: deterministic, severity: critical}

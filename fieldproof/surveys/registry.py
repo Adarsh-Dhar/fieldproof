@@ -56,8 +56,21 @@ def list_modules():
 
 def serialize(m) -> dict:
     """Public description. Never includes server file paths."""
-    from .rulebooks import load_rulebook
+    from .rulebooks import load_rulebook, rulebook_quality
     meta = load_rulebook(m.id).get("meta", {})
+    quality = rulebook_quality(m.id)
+    if m.protocol_rules_encoded:
+        methodology_status = "implemented"
+    elif quality["methodology_encoded_rules"]:
+        methodology_status = "partial"
+    else:
+        methodology_status = "not_implemented"
+    if quality["unresolved_source_rules"] or quality["validation_problems"]:
+        source_status = "partial"
+    elif quality["external_source_rules"]:
+        source_status = "complete"
+    else:
+        source_status = "not_applicable"
     return {
         "id": m.id, "display_name": m.display_name,
         "survey_type": m.survey_type, "jurisdiction": m.jurisdiction,
@@ -65,6 +78,9 @@ def serialize(m) -> dict:
         "validation_status": m.validation_status,
         "enabled_for_new_projects": m.enabled_for_new_projects,
         "protocol_rules_encoded": m.protocol_rules_encoded,
+        "evidence_integrity_checks_status": "implemented",
+        "methodology_checks_status": methodology_status,
+        "source_coverage_status": source_status,
         "required_files": [t.filename for t in m.tables if not t.optional],
         "optional_files": [t.filename for t in m.tables if t.optional],
         "required_columns": {t.filename: sorted(t.required) for t in m.tables},

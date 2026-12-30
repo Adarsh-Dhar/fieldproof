@@ -1,34 +1,69 @@
-# Butterfly transect survey. Evidence-integrity rules only: no ecological thresholds.
+# UKBMS butterfly transect survey (England). Structured provenance schema.
+# Scope: standard UKBMS-style transect counts. Casual or single-species
+# flight-period surveys are different methods and out of scope.
 meta:
-  name: "FieldProof Butterfly transect survey rulebook v0.1 (prototype)"
+  name: "FieldProof Butterfly transect rulebook v0.2"
   module_id: england.butterfly_transect
   jurisdiction: England
   survey_type: Butterfly transect survey
+  method_ids: [ukbms_transect]
   product_role: evidence_audit
   verification_status: pending_ecologist_review
   verified_by: null
-  default_source: {organization: FieldProof, document: internal evidence-integrity check, section: null}
+  reviewer_status: pending_ecologist_review
+  test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  default_source:
+    publisher: FieldProof
+    document_title: internal evidence-integrity check
+    version_or_updated_date: null
+    section: null
+    url: null
+    source_status: internal
+  code_refs:
+    coverage: "fieldproof/surveys/prototype.py::coverage"
+    timing: "fieldproof/surveys/prototype.py::timing"
+    methodology: "fieldproof/surveys/prototype.py::methodology"
+    integrity: "fieldproof/surveys/prototype.py::integrity"
+    claim: "fieldproof/workflow.py::_is_absolute_absence"
   guidance: {organization: FieldProof, document: internal evidence-integrity checks, edition: null, amendment_date: null}
 rules:
-  - {id: BFT-EVIDENCE-PRESENT, title: "Required evidence tables contain records", rule_type: required_documentation}
-  - {id: BFT-LOCATION, title: "Survey units have usable locations within the site", rule_type: required_documentation}
-  - {id: BFT-UNIT-COVERAGE, title: "Each unit is checked or explicitly excluded", rule_type: required_documentation}
-  - {id: BFT-CHRONOLOGY, title: "Visit, record and analysis dates are consistent", rule_type: required_documentation}
-  - {id: BFT-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
-  - {id: BFT-RECORD-DOC, title: "Records carry the required documentation fields", rule_type: required_documentation}
-  - {id: BFT-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - {id: BFT-EVIDENCE-PRESENT, title: "Required evidence tables contain records", category: coverage, rule_type: deterministic, severity: high}
+  - {id: BFT-LOCATION, title: "Survey units have usable locations within the site", category: coverage, rule_type: deterministic, severity: medium}
+  - {id: BFT-UNIT-COVERAGE, title: "Each unit is checked or explicitly excluded", category: coverage, rule_type: review_required, severity: medium}
+  - {id: BFT-CHRONOLOGY, title: "Visit, record and analysis dates are consistent", category: timing, rule_type: deterministic, severity: high}
+  - {id: BFT-VISIT-DOC, title: "Visits record surveyor and method", category: methodology, rule_type: deterministic, severity: medium}
+  - {id: BFT-RECORD-DOC, title: "Records carry the required documentation fields", category: methodology, rule_type: deterministic, severity: high}
+  - {id: BFT-REPORT-LIMITATIONS, title: "Report states survey limitations", category: methodology, rule_type: review_required, severity: medium}
   - id: BFT-SEASON
     title: "Visits fall within the UKBMS main transect season (April-September)"
-    rule_type: guidance_condition
-    source: {organization: "UKBMS", document: "G2 Transect field guidance notes", section: "when to make transect counts"}
-  - {id: BFT-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
-  - {id: BFT-ID, title: "Record identifiers are unique", rule_type: required_documentation}
-  - {id: BFT-LINK, title: "Records link to their units and visits correctly", rule_type: required_documentation}
-  - {id: BFT-TAXON, title: "Taxon names are plausible", rule_type: required_documentation}
-  - {id: BFT-COUNT, title: "Counts are whole numbers", rule_type: required_documentation}
-  - {id: BFT-DUPLICATE, title: "Possible duplicate records", rule_type: required_documentation}
-  - {id: BFT-PRESENCE-RECORDED, title: "Records are reflected in wording", rule_type: required_documentation}
-  - {id: BFT-REPORT-ROUTE, title: "Report states the transect route and its completion", rule_type: required_documentation}
-  - {id: BFT-REPORT-ENVIRONMENT, title: "Report states weather and survey conditions", rule_type: required_documentation}
-  - {id: COMMON-GEO, title: "Boundary geometry is readable", rule_type: required_documentation}
-  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [ukbms_transect], jurisdiction: England}
+    source:
+      publisher: UKBMS (Butterfly Conservation / CEH / BTO / JNCC partnership)
+      document_title: "G2 Transect field guidance notes"
+      version_or_updated_date: "unknown"
+      section: "when to make transect counts"
+      url: "https://ukbms.org/sites/default/files/downloads/UKBMS%20G2%20Transect%20field%20guidance%20%20notes.pdf"
+      source_status: unresolved
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/butterfly_transects.py::_season"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - id: BFT-PROTOCOL-NOT-ASSESSED
+    title: "Protocol conditions are not assessed (weekly schedule, section order, recording width, weather validity rules)"
+    category: methodology
+    rule_type: not_assessed
+    severity: medium
+    implementation: {status: not_encoded, code_ref: null, test_ref: null}
+  - {id: BFT-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
+  - {id: BFT-LINK, title: "Records link to their units and visits correctly", category: integrity, rule_type: deterministic, severity: high}
+  - {id: BFT-TAXON, title: "Taxon names are plausible", category: integrity, rule_type: review_required, severity: low}
+  - {id: BFT-COUNT, title: "Counts are whole numbers", category: integrity, rule_type: deterministic, severity: medium}
+  - {id: BFT-DUPLICATE, title: "Possible duplicate records", category: integrity, rule_type: review_required, severity: low}
+  - {id: BFT-PRESENCE-RECORDED, title: "Records are reflected in wording", category: integrity, rule_type: review_required, severity: critical}
+  - {id: BFT-REPORT-ROUTE, title: "Report states the transect route and its completion", category: methodology, rule_type: review_required, severity: medium}
+  - {id: BFT-REPORT-ENVIRONMENT, title: "Report states weather and survey conditions", category: methodology, rule_type: review_required, severity: medium}
+  - {id: COMMON-GEO, title: "Boundary geometry is readable", category: coverage, rule_type: deterministic, severity: medium}
+  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", category: claim, rule_type: deterministic, severity: critical}

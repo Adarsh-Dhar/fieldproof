@@ -1,4 +1,10 @@
-"""England butterfly transect survey: evidence-traceability prototype."""
+"""England UKBMS butterfly transect survey.
+
+Scope: standard UKBMS-style transect counts only (weekly counts along a
+fixed route through the April-September core season). Casual or
+single-species flight-period transects are a different method and are out
+of scope until separately specified.
+"""
 from pathlib import Path
 
 from ... import checks
@@ -67,7 +73,7 @@ MODULE = SurveyModule(
     id="england.butterfly_transect",
     display_name="Butterfly transect survey",
     survey_type="BUTTERFLY_TRANSECT",
-    method="Butterfly transect count",
+    method="UKBMS butterfly transect count",
     taxa=("Lepidoptera",),
     rulebook_path=Path(__file__).parents[1] / "rules"
     / "butterfly_transects.yaml",

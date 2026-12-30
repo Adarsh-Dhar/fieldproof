@@ -1,4 +1,11 @@
-"""England freshwater fish survey: evidence-traceability prototype."""
+"""England freshwater fish survey: evidence-traceability prototype.
+
+Scope: electrofishing only. Netting, trapping and observation are
+different methods with different effort, licence and interpretability
+requirements; they are out of scope until separately specified modules
+exist. The encoded temperature check cites Environment Agency electrofishing
+guidance and applies only to records whose method is electric fishing.
+"""
 from pathlib import Path
 
 from ... import checks
@@ -12,11 +19,13 @@ SALMONID_GENERA = {"salmo", "salvelinus", "coregonus", "thymallus"}
 
 
 def _water_temperature(run):
-    """EA electric-fishing SOP: avoid extremes of water temperature.
+    """EA electric-fishing guidance: avoid extremes of water temperature.
 
-    Maximum water temperature 20C for coarse fish, 18C for salmonids
-    (EA electrofishing SOP, SD22). Only evaluated for records whose method
-    is electric fishing; other methods have no encoded temperature rule.
+    EA best-practice guidance gives a PREFERRED range of 10-20C for coarse
+    fish and 10-15C for salmonids; the coded 18C/20C ceilings are interim
+    FieldProof thresholds pending ecologist confirmation against the exact
+    SOP section (see freshwater_fish.yaml FISH-WATER-TEMP). Only evaluated
+    for records whose method is electric fishing.
     """
     out = []
     for r in records(run, "record"):
@@ -27,16 +36,19 @@ def _water_temperature(run):
             out.append(checks.review(
                 "methodology", "FISH-WATER-TEMP", r["id"], "medium",
                 f"{r['id']}: electric-fishing record has no water "
-                "temperature; EA guidance sets maxima (18C salmonids, "
-                "20C coarse)", [r["id"]]))
+                "temperature; EA guidance prefers 10-15C (salmonids) / "
+                "10-20C (coarse fish)", [r["id"]]))
             continue
         genus = c.val(r, "species").split(" ", 1)[0].lower()
         limit = 18 if genus in SALMONID_GENERA else 20
         if temp > limit:
             out.append(checks.finding(
                 "methodology", "FISH-WATER-TEMP", r["id"], "high",
-                f"{r['id']}: water temperature {temp:g}C exceeds the EA "
-                f"{limit}C limit for {'salmonids' if limit == 18 else 'coarse fish'}",
+                f"{r['id']}: water temperature {temp:g}C exceeds the "
+                f"interim {limit}C ceiling for "
+                f"{'salmonids' if limit == 18 else 'coarse fish'} "
+                "(EA preferred range 10-15C salmonids / 10-20C coarse; "
+                "threshold pending ecologist confirmation)",
                 [r["id"]]))
     return out
 
@@ -89,7 +101,7 @@ MODULE = SurveyModule(
     id="england.freshwater_fish_survey",
     display_name="Freshwater fish survey",
     survey_type="FRESHWATER_FISH",
-    method="Freshwater fish survey (netting, trapping or observation)",
+    method="Freshwater fish survey (electrofishing)",
     taxa=("Freshwater fish",),
     rulebook_path=Path(__file__).parents[1] / "rules"
     / "freshwater_fish.yaml",
@@ -104,8 +116,13 @@ MODULE = SurveyModule(
         "only; a species not recorded was not detected, which is not "
         "proof of absence. Catchability differs between methods."),
     guidance_sources=(
-        {"title": "Environment Agency electrofishing SOP (SD22)",
+        {"title": "Environment Agency: Electric fishing operations "
+                   "(equipment and working practices), OI 993_08",
          "url": "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/806271/EA_electrofishing_SOP.pdf",
+         "encoded": True},
+        {"title": "Environment Agency: Development of best practice for "
+                   "Agency electric fishing operations (SW2-054)",
+         "url": "https://assets.publishing.service.gov.uk/media/5a7ca6c6e5274a2f304ef392/sw2-054-ts-e-e.pdf",
          "encoded": True},),
     generic_query_terms=frozenset({"fish", "freshwater fish"}),
 )

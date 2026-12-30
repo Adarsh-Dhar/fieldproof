@@ -1,4 +1,10 @@
-"""England pollinator survey: evidence-traceability prototype."""
+"""England pollinator survey: evidence-traceability prototype.
+
+Scope: UKPoMS Flower-Insect Timed Count (FIT Count) only — a 10-minute
+count of insects on a marked 50x50 cm patch of a target flower during
+April-September. Pan-trap, transect and other pollinator survey methods
+are NOT covered and need separate modules.
+"""
 from pathlib import Path
 
 from ... import checks
@@ -63,9 +69,9 @@ RECORD = p.table("observation", "pollinator_observations.csv",
 
 MODULE = SurveyModule(
     id="england.pollinator_survey",
-    display_name="Pollinator survey",
+    display_name="Pollinator FIT Count survey (UKPoMS)",
     survey_type="POLLINATOR_SURVEY",
-    method="Pollinator survey (insect counts on flowers)",
+    method="UKPoMS Flower-Insect Timed Count (FIT Count)",
     taxa=("Pollinators",),
     rulebook_path=Path(__file__).parents[1] / "rules" / "pollinators.yaml",
     tables=(p.survey_table(), RECORD),
@@ -79,9 +85,13 @@ MODULE = SurveyModule(
         "substrate during that visit only; pollinators not recorded were "
         "not seen, which is not proof of absence."),
     guidance_sources=(
-        {"title": "UK Pollinator Monitoring Scheme FIT Count guidance",
+        {"title": "UKPoMS FIT Count survey guidance v7 "
+                   "(Flower-Insect Timed Count)",
          "url": "https://ukpoms.org.uk/sites/default/files/pdf/FIT%20Count%20survey%20guidance%20v7.pdf",
          "encoded": True},
+        {"title": "UKPoMS FIT Count Quick Guide",
+         "url": "https://ukpoms.org.uk/sites/default/files/pdf/UKPoMS-FIT-Count-Guide-CMYK.pdf",
+         "encoded": False},
         {"title": "UK National Pollinator Strategy",
          "url": "https://www.gov.uk/government/publications/the-national-pollinator-strategy",
          "encoded": False},),

@@ -1,38 +1,86 @@
-# GCN pond eDNA. Evidence-integrity rules only: no ecological thresholds.
+# Great crested newt pond eDNA (England). Structured provenance schema.
+# Scope: pond eDNA sampling and laboratory analysis only — NOT conventional
+# population-size surveys or terrestrial GCN surveys.
 meta:
-  name: "FieldProof GCN pond eDNA rulebook v0.1 (prototype)"
+  name: "FieldProof GCN pond eDNA rulebook v0.2"
   module_id: england.gcn_edna
   jurisdiction: England
   survey_type: GCN pond eDNA
+  method_ids: [edna]
   product_role: evidence_audit
   verification_status: pending_ecologist_review
   verified_by: null
-  default_source: {organization: FieldProof, document: internal evidence-integrity check, section: null}
+  reviewer_status: pending_ecologist_review
+  test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  default_source:
+    publisher: FieldProof
+    document_title: internal evidence-integrity check
+    version_or_updated_date: null
+    section: null
+    url: null
+    source_status: internal
+  code_refs:
+    coverage: "fieldproof/surveys/modules/gcn_edna.py::coverage"
+    timing: "fieldproof/surveys/modules/gcn_edna.py::timing"
+    methodology: "fieldproof/surveys/modules/gcn_edna.py::methodology"
+    integrity: "fieldproof/surveys/modules/gcn_edna.py::integrity"
+    claim: "fieldproof/workflow.py::_is_absolute_absence"
   guidance: {organization: FieldProof, document: internal evidence-integrity checks, edition: null, amendment_date: null}
 rules:
-  - {id: GCN-EVIDENCE-PRESENT, title: "Required evidence tables contain records", rule_type: required_documentation}
-  - {id: GCN-POND-LOCATION, title: "Ponds have usable locations within the site", rule_type: required_documentation}
-  - {id: GCN-POND-SAMPLED, title: "Each pond is sampled or explicitly excluded", rule_type: required_documentation}
-  - {id: GCN-CHRONOLOGY, title: "Visit, sample and analysis dates are consistent", rule_type: required_documentation}
-  - {id: GCN-PROTOCOL-DOC, title: "Visit records name surveyor and protocol version", rule_type: required_documentation}
-  - {id: GCN-CUSTODY, title: "Samples record sampler and chain of custody", rule_type: required_documentation}
-  - {id: GCN-LAB-DOC, title: "Results record laboratory and report reference", rule_type: required_documentation}
-  - {id: GCN-LAB-CONTROLS, title: "Laboratory control results are available", rule_type: required_documentation}
+  - {id: GCN-EVIDENCE-PRESENT, title: "Required evidence tables contain records", category: coverage, rule_type: deterministic, severity: high}
+  - {id: GCN-POND-LOCATION, title: "Ponds have usable locations within the site", category: coverage, rule_type: deterministic, severity: medium}
+  - {id: GCN-POND-SAMPLED, title: "Each pond is sampled or explicitly excluded", category: coverage, rule_type: review_required, severity: medium}
+  - {id: GCN-CHRONOLOGY, title: "Visit, sample and analysis dates are consistent", category: timing, rule_type: deterministic, severity: high}
+  - {id: GCN-PROTOCOL-DOC, title: "Visit records name surveyor and protocol version", category: methodology, rule_type: deterministic, severity: medium}
+  - {id: GCN-CUSTODY, title: "Samples record sampler and chain of custody", category: methodology, rule_type: deterministic, severity: high}
+  - {id: GCN-LAB-DOC, title: "Results record laboratory and report reference", category: methodology, rule_type: deterministic, severity: medium}
+  - {id: GCN-LAB-CONTROLS, title: "Laboratory control results are available", category: methodology, rule_type: review_required, severity: medium}
   - id: GCN-SAMPLING-WINDOW
     title: "eDNA samples fall within the published sampling window (15 April - 30 June)"
-    rule_type: guidance_condition
-    source: {organization: "Natural England", document: "Technical Advice Note WC1067 / NECR476 evidence review for GCN eDNA monitoring protocols", section: "sampling window"}
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [edna], taxa: [Triturus cristatus], jurisdiction: England}
+    source:
+      publisher: Natural England
+      document_title: "Technical Advice Note WC1067 / NECR476 evidence review for GCN eDNA monitoring protocols"
+      version_or_updated_date: "unknown"
+      section: "sampling window"
+      url: "https://publications.naturalengland.org.uk/publication/6200035650568192"
+      source_status: unresolved
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/gcn_edna.py::_sampling_window"
+      test_ref: "tests/surveys/test_taxonomy_and_variants.py::test_gcn_sampling_window_flags_out_of_window_sample"
   - id: GCN-LAB-QA
     title: "Report documents the laboratory's quality assurance or accreditation"
-    rule_type: required_documentation
-    source: {organization: "Natural England", document: "Technical Advice Note WC1067 / NECR476 evidence review for GCN eDNA monitoring protocols", section: "laboratory standard"}
-  - {id: GCN-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
-  - {id: GCN-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
-  - {id: GCN-ID, title: "Record identifiers are unique", rule_type: required_documentation}
-  - {id: GCN-LINK, title: "Ponds, visits, samples and results link correctly", rule_type: required_documentation}
-  - {id: GCN-RESULT-COMPLETE, title: "Every sample has a result", rule_type: required_documentation}
-  - {id: GCN-RESULT-CONFLICT, title: "Results for one sample do not conflict", rule_type: required_documentation}
-  - {id: GCN-RESULT-UNREADABLE, title: "Results are interpretable", rule_type: required_documentation}
-  - {id: GCN-POSITIVE-RESULT, title: "Positive results are reflected in wording", rule_type: required_documentation}
-  - {id: COMMON-GEO, title: "Boundary geometry is readable", rule_type: required_documentation}
-  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
+    category: methodology
+    rule_type: review_required
+    severity: medium
+    applicability: {methods: [edna], jurisdiction: England}
+    source:
+      publisher: Natural England
+      document_title: "Technical Advice Note WC1067 / NECR476 evidence review for GCN eDNA monitoring protocols"
+      version_or_updated_date: "unknown"
+      section: "laboratory standard"
+      url: "https://publications.naturalengland.org.uk/publication/6200035650568192"
+      source_status: unresolved
+    implementation:
+      status: encoded
+      code_ref: "fieldproof/surveys/modules/gcn_edna.py::methodology"
+      test_ref: "tests/surveys/test_modules.py::test_clean_pack_runs_end_to_end_without_bat_rules"
+  - {id: GCN-REPORT-LIMITATIONS, title: "Report states survey limitations", category: methodology, rule_type: review_required, severity: medium}
+  - id: GCN-PROTOCOL-NOT-ASSESSED
+    title: "Protocol conditions are not assessed (sample volume, handling, storage, chain of custody detail, lab method)"
+    category: methodology
+    rule_type: not_assessed
+    severity: medium
+    implementation: {status: not_encoded, code_ref: null, test_ref: null}
+  - {id: GCN-ID, title: "Record identifiers are unique", category: integrity, rule_type: deterministic, severity: high}
+  - {id: GCN-LINK, title: "Ponds, visits, samples and results link correctly", category: integrity, rule_type: deterministic, severity: high}
+  - {id: GCN-RESULT-COMPLETE, title: "Every sample has a result", category: integrity, rule_type: deterministic, severity: high}
+  - {id: GCN-RESULT-CONFLICT, title: "Results for one sample do not conflict", category: integrity, rule_type: deterministic, severity: critical}
+  - {id: GCN-RESULT-UNREADABLE, title: "Results are interpretable", category: integrity, rule_type: review_required, severity: high}
+  - {id: GCN-POSITIVE-RESULT, title: "Positive results are reflected in wording", category: integrity, rule_type: review_required, severity: critical}
+  - {id: COMMON-GEO, title: "Boundary geometry is readable", category: coverage, rule_type: deterministic, severity: medium}
+  - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", category: claim, rule_type: deterministic, severity: critical}
