@@ -81,7 +81,19 @@ async def audit(project: str, offline=False, model=None, decide=None,
     `on_pause(info)` is invoked once the workflow pauses for human review;
     info carries session_id, invocation_id, interrupt_id, run_id and message.
     """
-    runner = _runner(_app(offline, model, on_run_created=on_run_created,
+    def _on_run_created(run_id: str) -> None:
+        # Freeze the deployed rulebook + verification state into the run's
+        # immutable metadata before ingestion proceeds, so later rulebook
+        # edits cannot rewrite what this audit actually used.
+        try:
+            from .surveys import verification as rulebook_verification
+            rulebook_verification.capture_run_snapshot(run_id, project)
+        except Exception:
+            pass
+        if on_run_created:
+            on_run_created(run_id)
+
+    runner = _runner(_app(offline, model, on_run_created=_on_run_created,
                           fault_injector=fault_injector), session_service)
     session = await runner.session_service.create_session(app_name=APP_NAME,
                                                           user_id=USER_ID)

@@ -28,6 +28,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import tempfile
 import threading
@@ -72,15 +73,18 @@ from .auth import credentials as auth_credentials
 from .auth import sessions as auth_sessions
 from .auth import users as auth_users
 from .ingest import project_dir
+from .surveys import verification as rulebook_verification
 from .surveys.registry import (DEFAULT_ID, get_module, list_modules,
                                module_for_meta, serialize)
-from .surveys.rulebooks import load_rulebook
+from .surveys.rulebooks import load_rulebook, rulebook_path
 from .readiness import inspect_project
 from .schemas import (ActionStatusIn, EvidenceRequestFulfilIn,
                       EvidenceRequestIn, FindingReviewIn)
 
 API_KEY = config.API_KEY
 CORS_ORIGINS = config.cors_origins()
+
+logger = logging.getLogger("fieldproof.api")
 
 @asynccontextmanager
 async def _lifespan(_app):
@@ -96,7 +100,35 @@ async def _lifespan(_app):
         auth_sessions.prune_expired()
     except Exception:
         pass
-    yield
+    # Optional in-process scheduled off-site backups. Runs in the same
+    # backend that owns the persistent disk; requires a single instance.
+    backup_task = None
+    if config.BACKUP_INTERVAL_SECONDS > 0:
+        from scripts.backup_scheduler import backup_loop
+        if (not os.getenv("FIELDPROOF_BACKUP_S3_BUCKET")
+                or not os.getenv("FIELDPROOF_BACKUP_PASSPHRASE")):
+            raise RuntimeError(
+                "Scheduled backups are enabled but S3 bucket "
+                "or encryption passphrase is missing.")
+        if config.BACKUP_INTERVAL_SECONDS < 3600:
+            raise RuntimeError(
+                "FIELDPROOF_BACKUP_INTERVAL_SECONDS must be at least 3600")
+        backup_task = asyncio.create_task(
+            backup_loop(
+                config.BACKUP_INTERVAL_SECONDS,
+                config.BACKUP_RETRY_SECONDS,
+                config.BACKUP_STATE_FILE,
+            )
+        )
+    try:
+        yield
+    finally:
+        if backup_task:
+            backup_task.cancel()
+            try:
+                await backup_task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(title="FieldProof", version="2.2", lifespan=_lifespan,
@@ -683,6 +715,45 @@ def readyz():
                 raise RuntimeError("; ".join(problems))
             return "ok"
         _run("tenancy", _tenancy_check)
+    if config.REQUIRE_REFERENCE_DATA:
+        def _reference_data_check():
+            from .biodiversity import db as reference_db
+
+            if not reference_db.db_ready():
+                raise RuntimeError(
+                    "Reference database is missing. "
+                    "Run the reference-data bootstrap.")
+
+            with reference_db.connect() as conn:
+                integrity = conn.execute(
+                    "PRAGMA quick_check"
+                ).fetchone()
+
+                if not integrity or integrity[0] != "ok":
+                    raise RuntimeError(
+                        "Reference database integrity check failed."
+                    )
+
+                count = conn.execute(
+                    "SELECT COUNT(*) FROM external_reference_records"
+                ).fetchone()[0]
+
+                dataset_count = conn.execute(
+                    "SELECT COUNT(*) FROM external_reference_datasets"
+                ).fetchone()[0]
+
+                if count <= 0 or dataset_count <= 0:
+                    raise RuntimeError(
+                        "Reference database is empty or unregistered."
+                    )
+
+                return {
+                    "records": count,
+                    "datasets": dataset_count,
+                    "status": "available",
+                }
+
+        _run("reference_data", _reference_data_check)
     ready = all(c["ok"] for c in checks.values())
     return JSONResponse(
         {"ready": ready, "checks": checks,
@@ -1465,6 +1536,19 @@ def _make_decide(api_id: str, job: dict, project: str, offline: bool):
     return decide
 
 
+def _capture_rulebook_snapshot(project: str) -> dict:
+    """Freeze the deployed rulebook + verification state for a run.
+
+    Stored as immutable run metadata so historical reports keep
+    referring to the exact rules (and sign-off state) that were live
+    when the audit started — later rulebook edits cannot rewrite them.
+    """
+    project_file = config.PROJECTS / project / "project.json"
+    project_meta = json.loads(
+        project_file.read_text(encoding="utf-8"))
+    return rulebook_verification.build_rulebook_snapshot(project_meta)
+
+
 def _make_on_run_created(api_id: str, job: dict, project: str):
     """Publish the internal run ID as soon as ingestion creates it.
 
@@ -1473,6 +1557,16 @@ def _make_on_run_created(api_id: str, job: dict, project: str):
     """
     def on_run_created(internal_run_id: str):
         job["internal"] = internal_run_id
+        try:
+            store.put(
+                internal_run_id, "meta", "rulebook_snapshot",
+                _capture_rulebook_snapshot(project))
+        except Exception:
+            # A snapshot failure must never abort the audit; the report
+            # falls back to the not_snapshotted state.
+            logger.exception(
+                "rulebook snapshot capture failed for run %s",
+                internal_run_id)
         store.put(internal_run_id, "job", api_id,
                   {"api_run_id": api_id, "project": project,
                    "status": "running"})
@@ -1906,17 +2000,22 @@ def methodology(request: Request = None, module_id: str = DEFAULT_ID):
     _require(request, "audits.read")
     try:
         rb = load_rulebook(module_id)
+        path = rulebook_path(module_id)
     except ValueError as e:
         raise HTTPException(404, str(e))
     meta = rb.get("meta", {}) if isinstance(rb, dict) else {}
     guidance = meta.get("guidance", {}) or {}
+    verification = (
+        rulebook_verification.verification_summary(path)
+    )
     return {
         "name": meta.get("name", "FieldProof rulebook"),
         "jurisdiction": meta.get("jurisdiction", ""),
         "survey_type": meta.get("survey_type", ""),
         "product_role": meta.get("product_role", "evidence_audit"),
-        "verification_status": meta.get(
-            "verification_status", "unverified"),
+        "verification": verification,
+        "verification_status": verification["status"],
+        "professionally_verified": verification["verified"],
         "guidance": {
             "organization": guidance.get("organization", ""),
             "document": guidance.get("document", ""),
@@ -1925,10 +2024,93 @@ def methodology(request: Request = None, module_id: str = DEFAULT_ID):
         },
         "limitation": (
             "FieldProof provides evidence auditing and decision support. "
-            "Its rulebook has not yet received documented professional "
-            "ecologist sign-off and the system does not issue regulatory "
-            "certification."),
+            + ("Its rulebook has not yet received documented professional "
+               "ecologist sign-off and the system does not issue regulatory "
+               "certification." if not verification["verified"] else
+               "The system does not issue regulatory certification.")),
     }
+
+
+class RulebookVerificationIn(BaseModel):
+    """Administrator-recorded professional sign-off details.
+
+    ``rulebook_sha256`` and ``recorded_by`` are never client-supplied:
+    the server hashes the deployed rulebook itself and takes the
+    recorder's identity from the authenticated session.
+    """
+    reviewer_name: str = ""
+    professional_registration: str = ""
+    verified_at: str = ""
+    signoff_ref: str = ""
+    review_decision: str = "approved"
+
+
+@app.get("/rulebooks/{module_id}/verification")
+def rulebook_verification_status(module_id: str,
+                                 request: Request = None):
+    """Current sidecar-backed verification state for a rulebook."""
+    _require(request, "audits.read")
+    try:
+        path = rulebook_path(module_id)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+    return rulebook_verification.verification_summary(path)
+
+
+@app.post("/rulebooks/{module_id}/verification")
+def record_rulebook_verification(module_id: str,
+                                 body: RulebookVerificationIn,
+                                 request: Request = None):
+    """Record a professional ecologist's sign-off for a rulebook.
+
+    Administrator-only (``rulebooks.verify`` — never granted to the
+    shared service identity). The rulebook YAML must already declare
+    ``meta.verification_status: verified``; this endpoint attaches the
+    signed-review evidence to that exact file hash.
+    """
+    ident = _require(request, "rulebooks.verify")
+    if not (ident.get("is_user")
+            and ident.get("role") == "administrator"):
+        raise HTTPException(
+            403, "rulebook verification must be recorded by an "
+                 "authenticated administrator")
+    try:
+        path = rulebook_path(module_id)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+    import yaml
+    try:
+        meta = (yaml.safe_load(path.read_text(encoding="utf-8"))
+                or {}).get("meta") or {}
+    except Exception as e:
+        raise HTTPException(422, f"rulebook unreadable: {e}")
+    if meta.get("verification_status") != "verified":
+        raise HTTPException(
+            409, "the rulebook YAML must be explicitly approved "
+                 "(meta.verification_status: verified) before a "
+                 "sign-off record can be attached")
+
+    record = {
+        "reviewer_name": body.reviewer_name.strip(),
+        "professional_registration":
+            body.professional_registration.strip(),
+        "verified_at": body.verified_at.strip(),
+        "rulebook_sha256": rulebook_verification.rulebook_sha256(path),
+        "signoff_ref": body.signoff_ref.strip(),
+        "recorded_by": ident.get("user_id", ""),
+        "review_decision": body.review_decision.strip(),
+    }
+    problems = rulebook_verification.verification_problems(
+        path, record=record, enforce_admin=True)
+    if problems:
+        raise HTTPException(
+            422, detail={
+                "code": "SIGNOFF_INVALID",
+                "message": "The sign-off record is incomplete or invalid.",
+                "problems": problems})
+    rulebook_verification.write_signoff(path, record)
+    return rulebook_verification.verification_summary(path)
 
 
 @app.get("/runs/{run_id}/findings")
@@ -2394,6 +2576,29 @@ def submit_approval(run_id: str, body: ApprovalIn,
         raise HTTPException(
             403, "separation of duties: the user who started this audit "
                  "cannot approve it; ask a different reviewer")
+    # When the deployment requires professionally verified methodology,
+    # final approval is refused unless the rulebook snapshot captured at
+    # run start carries a complete sign-off. Reject stays available.
+    if (decision == "approve"
+            and config.REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL):
+        internal_run = job.get("internal")
+        snapshot = (
+            store.get(internal_run, "meta", "rulebook_snapshot")
+            if internal_run else None
+        )
+        verification = (
+            snapshot.get("verification", {}) if snapshot else {}
+        )
+        if verification.get("verified") is not True:
+            raise HTTPException(
+                409, detail={
+                    "code": "RULEBOOK_NOT_VERIFIED",
+                    "message": (
+                        "Final approval is blocked because the "
+                        "audit's rulebook has not completed "
+                        "professional verification."),
+                    "verification": verification,
+                })
     # Atomic check-and-set under the job's lock: two simultaneous approval
     # submissions can never both be accepted.
     lock = job.get("approval_lock") or threading.Lock()

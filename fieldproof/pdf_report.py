@@ -831,18 +831,34 @@ def _rulebook(data):
     rb = data["rulebook"]
     g = rb.get("meta", {})
     guidance = g.get("guidance", {})
+    verification = data.get("rulebook_verification") or {}
+    status = str(verification.get("status") or "unverified")
     out = [_kv_table([
         ["Guidance", f"{guidance.get('organization', '')}: "
                      f"\"{guidance.get('document', '')}\", edition "
                      f"{guidance.get('edition', '')}, amended "
                      f"{guidance.get('amendment_date', '')}"],
         ["Rulebook", f"{g.get('name', 'rules.yaml')}"],
-        ["Verification status", str(g.get("verification_status", "unverified"))],
-        ["Verified by", str(g.get("verified_by") or
-                            "none — internal heuristics are labelled per rule")],
+        ["Professional verification status", status],
+        ["Reviewer", str(verification.get("reviewer_name") or "—")],
+        ["Professional registration",
+         str(verification.get("professional_registration") or "—")],
+        ["Sign-off date", str(verification.get("verified_at") or "—")],
+        ["Review decision",
+         str(verification.get("review_decision") or "—")],
+        ["Rulebook SHA-256",
+         str(verification.get("rulebook_sha256") or "not recorded")],
+        ["Verified by (rulebook meta)",
+         str(g.get("verified_by") or
+             "none — internal heuristics are labelled per rule")],
     ])]
-    status = str(g.get("verification_status", "unverified")).lower()
-    if status not in ("verified", "approved", "ecologist_verified"):
+    if not verification.get("verified"):
+        out.append(_p("METHODOLOGY NOT PROFESSIONALLY VERIFIED. This "
+                      "report is an evidence audit and must not be "
+                      "represented as a professionally validated "
+                      "assessment.", ST_WARN))
+        for problem in verification.get("problems") or []:
+            out.append(_p(f"• {problem}", ST_SMALL))
         out.append(_p("This rulebook has not completed professional "
                       "ecologist verification; treat thresholds labelled "
                       "'FieldProof' as internal heuristics, not official "

@@ -93,18 +93,79 @@ def upload(client, bucket: str, key: str, path: Path) -> None:
     client.upload_file(str(path), bucket, key)
 
 
-def head_problems(client, bucket: str, key: str, path: Path) -> list[str]:
-    """Confirm the remote object exists and matches the local archive."""
+def head_problems(
+    client,
+    bucket: str,
+    key: str,
+    path: Path,
+) -> list[str]:
+    """
+    Verify remote backup size and actual SHA-256.
+
+    The remote object is downloaded as a stream into memory
+    in bounded chunks. It is never written as an additional
+    permanent local file.
+    """
     problems = []
-    try:
-        head = client.head_object(Bucket=bucket, Key=key)
-    except Exception as exc:  # noqa: BLE001 — surfaced as a problem string
-        return [f"remote HEAD failed: {exc}"]
-    remote_size = head.get("ContentLength")
+
     local_size = path.stat().st_size
+    local_sha256 = _sha256(path)
+
+    try:
+        head = client.head_object(
+            Bucket=bucket,
+            Key=key,
+        )
+
+    except Exception as exc:
+        return [f"remote HEAD failed: {exc}"]
+
+    remote_size = head.get("ContentLength")
+
     if remote_size != local_size:
+        return [
+            f"remote size {remote_size} != local size {local_size}"
+        ]
+
+    try:
+        response = client.get_object(
+            Bucket=bucket,
+            Key=key,
+        )
+
+        body = response["Body"]
+        remote_hash = hashlib.sha256()
+        remote_bytes = 0
+
+        try:
+            while True:
+                chunk = body.read(8 * 1024 * 1024)
+
+                if not chunk:
+                    break
+
+                remote_hash.update(chunk)
+                remote_bytes += len(chunk)
+
+        finally:
+            body.close()
+
+    except Exception as exc:
+        return [f"remote SHA-256 verification failed: {exc}"]
+
+    remote_sha256 = remote_hash.hexdigest()
+
+    if remote_bytes != local_size:
         problems.append(
-            f"remote size {remote_size} != local size {local_size}")
+            f"downloaded remote size {remote_bytes} "
+            f"!= local size {local_size}"
+        )
+
+    if remote_sha256 != local_sha256:
+        problems.append(
+            "remote SHA-256 does not match the local archive"
+        )
+
     return problems
 
 

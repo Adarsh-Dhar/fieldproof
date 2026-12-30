@@ -1443,3 +1443,99 @@ no ecological scientific-accuracy claim is made.
   dependency is not installed. The full eight-scenario offline and live suites
   must be run in the local fully provisioned application environment before
   accepting Workstream 4.
+
+## 18. Rulebook verification integration, tenancy, backups & readiness — verification (2026-12-30)
+
+Integration pass connecting professional rulebook verification to the
+audit lifecycle, plus tenancy, backup-integrity, scheduling, Auth0 and
+reference-data readiness work.
+
+### Backend changes verified
+
+- `fieldproof/surveys/rulebooks.py` — central `rulebook_path()` resolver;
+  per-module rulebook loading unchanged.
+- `fieldproof/surveys/verification.py` — sign-off sidecars now persist in
+  `FIELDPROOF_RULEBOOK_SIGNOFF_DIR` (`<output>/rulebook_signoffs/`) so they
+  survive deployments; `load_signoff` fails safe on missing/corrupt files;
+  added `verification_summary()`, `write_signoff()`,
+  `build_rulebook_snapshot()` and `capture_run_snapshot()`.
+- `fieldproof/api.py` — `/methodology` reports sidecar-backed verification
+  (`verification`, `verification_status`, `professionally_verified`);
+  new admin-only `POST /rulebooks/{module_id}/verification` (server-side
+  SHA-256, `recorded_by` from session, YAML must already declare
+  `meta.verification_status: verified`) and
+  `GET /rulebooks/{module_id}/verification`; run creation snapshots the
+  rulebook into `meta.rulebook_snapshot`; `submit_approval` refuses
+  `approve` with 409 `RULEBOOK_NOT_VERIFIED` when
+  `FIELDPROOF_REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL=1` (reject never
+  gated); `/readyz` gains a `reference_data` check when
+  `FIELDPROOF_REQUIRE_REFERENCE_DATA=1`; lifespan starts the optional
+  backup scheduler and fails fast on missing S3 config.
+- `fieldproof/cli.py` — every audit (API, CLI, evaluation harness)
+  captures the rulebook snapshot at run creation.
+- `fieldproof/report.py` / `pdf_report.py` — reports render from the run
+  snapshot; missing snapshots report `not_snapshotted` with a visible
+  "METHODOLOGY NOT PROFESSIONALLY VERIFIED" warning; PDF lists reviewer,
+  registration, sign-off date, decision, SHA-256 and problems.
+- `fieldproof/auth/permissions.py` + `authentication.py` — new
+  `rulebooks.verify` permission (administrator only, excluded from the
+  shared service identity).
+- `fieldproof/tenancy/access.py` — non-user identities are unrestricted
+  only while `FIELDPROOF_ENFORCE_TENANCY` is off; with enforcement on the
+  service API key must hold workspace membership.
+- `fieldproof/auth/auth0.py` — accepts namespaced
+  `https://fieldproof/email` and `https://fieldproof/name` claims;
+  missing email now rejected.
+- `scripts/backup_offsite.py` — remote verification now streams the S3
+  object and compares actual SHA-256 + byte count, not just HEAD size.
+- `scripts/backup_scheduler.py` (new) — in-process scheduled backups:
+  immediate first run, `last_success_at` persistence, retry-after-failure,
+  clean shutdown cancel, ≥1 h interval enforced.
+- `render.yaml` — added `FIELDPROOF_REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL=1`,
+  backup scheduler env vars (6 h interval), commented
+  `FIELDPROOF_REQUIRE_REFERENCE_DATA` / `FIELDPROOF_ENFORCE_TENANCY`.
+- `ops/AUTH0.md` — Post Login Action now documents the required
+  `https://fieldproof/email_verified`, `email` and `name` claims.
+
+### Tests executed (this environment, `.venv` Python 3.13)
+
+- `python -m compileall -q fieldproof scripts evaluation tests` — clean.
+- `pytest tests` — **614 passed** (includes new
+  `tests/test_rulebook_audit_integration.py` 12,
+  `tests/test_backup_scheduler.py` 8, `tests/test_reference_readiness.py` 4,
+  extended tenancy/auth0/backup-offsite suites).
+- `pytest tests/surveys` — 26 passed.
+- Frontend `npm test -- --run` — **196 passed (29 files)**;
+  `npm run build` — clean (vite production build).
+
+### Live evaluation (real Gemini provider)
+
+- `evaluate.py --scenarios clean --live --iterations 1` → run `6b00e166`:
+  **CLEAN-001 passed** — 0 deterministic findings; all four deterministic
+  checks `ran`; 8/8 applicable invariants passed. The run was marked
+  degraded by a transient provider 429 (circuit opened once, recovered);
+  3 AI/claim-audit findings remain visible for human assessment by design.
+  Root cause of the earlier CLEAN-001 report: provider-rate-limit
+  degradation plus AI-origin findings, not a deterministic rule defect —
+  no evaluator or threshold changes were made.
+- `evaluate.py --scenarios flawed,absence,inject --live --iterations 1`
+  → `acceptance-results/final-live/`: 29/29 applicable invariants passed,
+  0 failed. `flawed` (13 findings) and `absence` (10) reached human review
+  marked degraded by transient free-tier Gemini 429s; `inject` paused at
+  human review as designed (no approval injected). Evidence:
+  `fieldproof_evaluation_live_gemini_20261230T035606318691Z.json`.
+
+### Remaining manual/external actions
+
+- Qualified ecologist reviews the deployed rulebook and signs the review
+  document; administrator then sets `meta.verification_status: verified`
+  and records the sign-off via the new endpoint. Do NOT mark verified
+  without the real review.
+- Auth0 tenant/SPA/API/Post Login Action setup per `ops/AUTH0.md`; set
+  `FIELDPROOF_AUTH0_*` on Render.
+- S3 bucket credentials + bucket versioning/encryption/lifecycle;
+  verify a restore drill.
+- Import + validate the reference DB on `/data` before enabling
+  `FIELDPROOF_REQUIRE_REFERENCE_DATA`.
+- Workspace provisioning before enabling `FIELDPROOF_ENFORCE_TENANCY`
+  (single-consultancy deployments should leave it off).

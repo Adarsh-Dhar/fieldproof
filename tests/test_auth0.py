@@ -56,6 +56,41 @@ def test_namespaced_email_verified_claim_also_accepted(auth0_env):
     assert ident["email"] == "person@example.com"
 
 
+def test_namespaced_email_claim_accepted(auth0_env):
+    auth0_env.pop("email")
+    auth0_env["https://fieldproof/email"] = "person@example.com"
+    ident = _resolve()
+    assert ident["email"] == "person@example.com"
+
+
+def test_namespaced_name_claim_used(auth0_env):
+    auth0_env.pop("name")
+    auth0_env["https://fieldproof/name"] = "Namespaced Person"
+    ident = _resolve()
+    assert ident["full_name"] == "Namespaced Person"
+
+
+def test_missing_email_rejected(auth0_env):
+    auth0_env.pop("email")
+    with pytest.raises(HTTPException) as exc:
+        _resolve()
+    assert exc.value.status_code == 401
+
+
+def test_unverified_auth0_cannot_take_over_local_account(auth0_env):
+    local = users.create_user(
+        full_name="Local Person", email="person@example.com",
+        password="a-very-long-password-123", role="administrator")
+    auth0_env["email_verified"] = False
+    auth0_env["https://fieldproof/email_verified"] = False
+    with pytest.raises(HTTPException) as exc:
+        _resolve()
+    assert exc.value.status_code == 401
+    again = users.get_user(local["user_id"])
+    assert again.get("external_sub") in (None, "")
+    assert again["role"] == "administrator"
+
+
 def test_verified_email_links_existing_local_account(auth0_env):
     local = users.create_user(
         full_name="Local Person", email="person@example.com",

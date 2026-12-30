@@ -51,17 +51,129 @@ def rulebook_sha256(path: Path) -> str:
 
 
 def signoff_path(rulebook_path: Path) -> Path:
-    """Default location of the professional sign-off record."""
+    """Persistent sidecar location for professional sign-off.
+
+    Sign-off records live under ``config.RULEBOOK_SIGNOFF_DIR`` (the
+    persistent application data dir) rather than next to the rulebook
+    file, so they survive code deployments that replace the rulebook.
+    """
+    from .. import config
+
     path = Path(rulebook_path)
-    return path.with_name(path.name + ".signoff.yaml")
+
+    return (
+        config.RULEBOOK_SIGNOFF_DIR
+        / f"{path.name}.signoff.yaml"
+    )
 
 
 def load_signoff(rulebook_path: Path) -> dict | None:
     path = signoff_path(rulebook_path)
+
     if not path.is_file():
         return None
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+
+    try:
+        data = yaml.safe_load(
+            path.read_text(encoding="utf-8")
+        )
+    except (OSError, UnicodeError, yaml.YAMLError):
+        return None
+
     return data if isinstance(data, dict) else None
+
+
+def write_signoff(rulebook_path: Path, record: dict) -> Path:
+    """Persist a sign-off record; returns the sidecar path written."""
+    path = signoff_path(rulebook_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(record, sort_keys=False),
+                    encoding="utf-8")
+    return path
+
+
+def verification_summary(rulebook_path: Path) -> dict:
+    """Sidecar-backed verification state for API/report consumers."""
+    path = Path(rulebook_path)
+
+    try:
+        problems = verification_problems(path)
+        record = load_signoff(path)
+        digest = rulebook_sha256(path)
+
+    except Exception as exc:  # noqa: BLE001 — reported, not raised
+        problems = [f"verification could not be completed: {exc}"]
+        record = None
+        digest = None
+
+    verified = not problems
+
+    return {
+        "verified": verified,
+        "status": "verified" if verified else "unverified",
+        "rulebook_sha256": digest,
+        "problems": problems,
+        "reviewer_name": (
+            record.get("reviewer_name") if record else None
+        ),
+        "professional_registration": (
+            record.get("professional_registration")
+            if record else None
+        ),
+        "verified_at": (
+            record.get("verified_at") if record else None
+        ),
+        "signoff_ref": (
+            record.get("signoff_ref") if record else None
+        ),
+        "review_decision": (
+            record.get("review_decision") if record else None
+        ),
+    }
+
+
+def build_rulebook_snapshot(project_meta: dict) -> dict:
+    """Frozen copy of the rulebook + verification state for one run."""
+    from datetime import datetime, timezone
+
+    from .registry import module_for_meta
+    from .rulebooks import load_rulebook, rulebook_path
+
+    module = module_for_meta(project_meta)
+    path = rulebook_path(module.id)
+
+    return {
+        "module_id": module.id,
+        "module_name": module.display_name,
+        "rulebook_sha256": rulebook_sha256(path),
+        "captured_at": datetime.now(timezone.utc).isoformat(
+            timespec="seconds"),
+        "rulebook": load_rulebook(module.id),
+        "verification": verification_summary(path),
+    }
+
+
+def capture_run_snapshot(run_id: str, project: str) -> None:
+    """Persist the rulebook snapshot for a run at creation time.
+
+    ``project`` is the project folder name; its project.json decides the
+    survey module. Failures are swallowed by callers — a snapshot problem
+    must never abort an audit.
+    """
+    import json
+
+    from .. import config, store
+
+    project_file = config.PROJECTS / project / "project.json"
+    try:
+        project_meta = json.loads(
+            project_file.read_text(encoding="utf-8"))
+    except Exception:
+        project_meta = store.get(run_id, "meta", "project") or {}
+
+    store.put(
+        run_id, "meta", "rulebook_snapshot",
+        build_rulebook_snapshot(project_meta))
 
 
 def verification_problems(rulebook_path: Path,

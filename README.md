@@ -110,8 +110,15 @@ source files, precise PDF flags, evidence ZIPs) require the additional
 `evidence.precise_locations` permission — administrators always, verified
 ecologist reviewers only, never project managers or read-only auditors;
 other callers see coordinates coarsened to ~1 km. `GET /methodology`
-exposes the rulebook scope, verification status and assessment
-limitation shown persistently in the UI and reports.
+exposes the rulebook scope, sidecar-backed verification status and
+assessment limitation shown persistently in the UI and reports.
+Rulebook professional sign-off is recorded by an administrator via
+`POST /rulebooks/{module_id}/verification` (permission `rulebooks.verify`,
+never granted to the service identity); each audit snapshots the rulebook
+and its verification state at run creation, and reports render from that
+snapshot. `FIELDPROOF_REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL=1` blocks
+final approval of runs whose methodology is not professionally verified
+(reject is never gated). See `ops/DEPLOY.md` for the sign-off workflow.
 
 **Production:** set `FIELDPROOF_ENV=production` — the app refuses to start
 without a strong `FIELDPROOF_API_KEY` (≥32 chars), a distinct
@@ -222,6 +229,9 @@ marked `supported` — non-detection is not proof of absence.
   or public data only.
 - The rulebook encodes BCT guidance; a qualified ecologist must verify it before
   real use (`verified_by`/`verified_at` in `rules.yaml` are intentionally null).
+  Software can enforce that a sign-off record exists and matches the deployed
+  file's SHA-256, but it cannot establish scientific correctness — only the
+  ecologist's signed review can.
 - GBIF lookups are off by default (`FIELDPROOF_GBIF=1` to enable) and are
   supplementary context only.
 - Re-audit compares against the last run a reviewer approved or rejected.

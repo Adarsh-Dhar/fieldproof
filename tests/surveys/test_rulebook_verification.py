@@ -39,12 +39,14 @@ def _signoff(path: Path, recorded_by: str, **overrides) -> dict:
 
 
 def _write_signoff(path: Path, record: dict) -> None:
-    verification.signoff_path(path).write_text(yaml.safe_dump(record))
+    verification.write_signoff(path, record)
 
 
 @pytest.fixture()
 def store_env(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "OUTPUT", tmp_path / "runs")
+    monkeypatch.setattr(config, "RULEBOOK_SIGNOFF_DIR",
+                        tmp_path / "rulebook_signoffs")
     config.OUTPUT.mkdir(parents=True, exist_ok=True)
     return tmp_path
 

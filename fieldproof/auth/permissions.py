@@ -21,6 +21,7 @@ ROLE_PERMISSIONS = {
         "biodiversity.read", "biodiversity.query",
         "biodiversity.link", "biodiversity.export",
         "biodiversity.permissions.manage",
+        "rulebooks.verify",
     },
     "project_manager": {
         "projects.manage", "projects.read",

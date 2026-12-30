@@ -113,12 +113,25 @@ curl https://<service>.onrender.com/readyz    # readiness incl. degraded state
 - `scripts/restore.py <dir> [target]` — restore into a SEPARATE
   directory/environment (`--verify-only` runs verification without
   writing). Never restore over live paths.
+- `scripts/backup_offsite.py` — encrypted snapshot → S3-compatible
+  bucket, verified by remote object size AND streamed SHA-256 (ETags are
+  not trusted). Env: `FIELDPROOF_BACKUP_S3_BUCKET`, `_S3_PREFIX`,
+  `_S3_ENDPOINT_URL`, `FIELDPROOF_BACKUP_PASSPHRASE`,
+  `FIELDPROOF_BACKUP_RETENTION`. Requires `requirements-ops.txt`.
+- Scheduled backups: the API process runs `scripts/backup_scheduler.py`
+  when `FIELDPROOF_BACKUP_INTERVAL_SECONDS` > 0 (render.yaml: 21600 =
+  6 h, retry 900 s, state in `/data/backup_state.json`). It backs up
+  immediately on first start, retries failures, and refuses intervals
+  under 1 h. Single instance only — there is no distributed lock, so do
+  not scale the backend horizontally while it is enabled. Startup fails
+  if the interval is set without the S3 bucket/passphrase env vars.
 - Suggested cadence: database every 6 h, evidence/projects daily,
   before every migration and before major releases; monthly restore
   drill into a separate environment checking project/user/run counts,
   evidence hashes, approval history, session revocation and reports.
-- Backups on the same disk do not survive disk failure — copy snapshots
-  to external object storage on a schedule.
+- Backups on the same disk do not survive disk failure — the off-site
+  scheduler above covers this; keep `FIELDPROOF_BACKUP_S3_*` secrets set
+  and run a restore drill to prove they work.
 
 ## Workspaces (tenant isolation)
 
@@ -130,13 +143,57 @@ FieldProof supports optional workspace isolation on top of RBAC:
   the workspace becomes restricted: only active members can reach its
   projects and runs. Suspending the last member does NOT reopen it —
   delete the membership records to return a workspace to shared mode.
-- The `administrator` role and the service/anonymous identities are
-  trusted operators and bypass membership checks.
+- The `administrator` role is a trusted operator and bypasses membership
+  checks. Non-user identities (shared API key, anonymous development
+  identity) bypass membership checks ONLY while
+  `FIELDPROOF_ENFORCE_TENANCY` is unset; with enforcement on they must
+  hold explicit workspace membership like any other caller.
+- `FIELDPROOF_ENFORCE_TENANCY=1` additionally makes `/readyz` fail while
+  any project lacks a workspace assignment or its workspace lacks active
+  memberships — provision every workspace/membership first (it is
+  commented out in `render.yaml` for single-consultancy deployments).
 - Manage via `GET/POST /tenancy/workspaces`,
   `GET/PUT/DELETE /tenancy/memberships`,
   `PUT /tenancy/projects/{project}/workspace`, and `GET /tenancy/me`.
 - Project listings, `/dashboard`, `/reports` and `/biodiversity/links`
   are automatically scoped to the caller's visible workspaces.
+
+## Rulebook professional sign-off
+
+FieldProof never marks a rulebook professionally verified by itself. The
+flow is:
+
+1. A qualified ecologist reviews the deployed rulebook YAML and signs a
+   review document.
+2. An administrator sets `meta.verification_status: verified` in that
+   YAML (only after the real review — never to make tests pass).
+3. The administrator records the sign-off via
+   `POST /rulebooks/{module_id}/verification` (permission
+   `rulebooks.verify`; the shared API key is excluded). The server
+   computes the rulebook SHA-256 and stamps `recorded_by` from the
+   session. The sidecar persists in `FIELDPROOF_RULEBOOK_SIGNOFF_DIR`
+   across deployments.
+4. `GET /methodology` reports the live sidecar-backed status.
+
+Every audit snapshots the rulebook + verification state at run creation
+(`meta.rulebook_snapshot`); reports render from the snapshot, so later
+rulebook edits cannot rewrite history. Runs without a snapshot report
+`not_snapshotted`.
+
+`FIELDPROOF_REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL=1` (set in
+`render.yaml`) blocks final `approve` decisions on runs whose snapshot
+is not verified; `reject` always remains available. Keep it at `0` only
+for synthetic demos.
+
+## Reference-data readiness
+
+`FIELDPROOF_REQUIRE_REFERENCE_DATA=1` makes `/readyz` fail unless the
+reference DB exists, passes `PRAGMA quick_check`, and has registered
+datasets plus at least one record. It is commented out in `render.yaml`:
+enable it only after `reference_data/bootstrap_reference_data.py` and
+`validate_pack.py` succeed against `/data/reference_data`. This is a
+technical check — it does not prove collection comprehensiveness or
+commercial reusability.
 
 ## Disk capacity
 

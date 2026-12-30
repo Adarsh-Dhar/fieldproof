@@ -58,7 +58,11 @@ def resolve_auth0_identity(token: str):
     if not sub:
         raise HTTPException(401, "missing Auth0 subject")
 
-    email = (claims.get("email") or "").strip().lower()
+    email = (
+        claims.get("email")
+        or claims.get("https://fieldproof/email")
+        or ""
+    ).strip().lower()
     email_verified = (
         claims.get("https://fieldproof/email_verified") is True
         or claims.get("email_verified") is True
@@ -66,11 +70,20 @@ def resolve_auth0_identity(token: str):
     if not email_verified:
         raise HTTPException(
             401, "A verified email address is required.")
+    if not email:
+        raise HTTPException(401, "missing email claim")
 
-    name = (claims.get("name")
-            or " ".join(p for p in (claims.get("given_name"),
-                                    claims.get("family_name")) if p)
-            or email or sub).strip()
+    name = (
+        claims.get("name")
+        or claims.get("https://fieldproof/name")
+        or " ".join(
+            p for p in (claims.get("given_name"),
+                        claims.get("family_name"))
+            if p
+        )
+        or email
+        or sub
+    ).strip()
     # External sign-in can only provision the lowest-privilege role; an
     # administrator assigns the real FieldProof role afterwards.
     user = users.upsert_external_user(

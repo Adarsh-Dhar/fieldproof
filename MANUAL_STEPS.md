@@ -255,7 +255,7 @@ file). What is left:
 | K-005 login throttling | **Verified fixed** |
 | K-006 session revocation | **Verified fixed** |
 | K-007 markdown/export permission | **Verified fixed** (found UI gap in PDF/ZIP buttons, patched `Report.tsx`, browser-verified) |
-| K-008 live clean false positive | Open — needs live run |
+| K-008 live clean false positive | **Resolved 2026-12-30** — live clean run `6b00e166`: 0 deterministic findings (CLEAN-001 passed); 3 AI/claim-audit findings remain visible for human assessment by design. Earlier failure was transient provider 429 degradation, not a rule defect |
 | K-009 shared workspace scope | Accepted limitation |
 | K-010 ecologist sign-off | Open — requires human |
 | K-012 unknown-project selection loop | **Verified fixed** (`ProjectLayout.tsx` gate + regression test; was flooding API ~100 req/s → 429s) |
@@ -334,6 +334,13 @@ Completed locally — no further manual steps required for these items:
   in the `fieldproof-data` volume already contains the rebuilt DB
   (613,035 records; ARG 82,013) and updated `sources.json`.
 
+- `FIELDPROOF_REQUIRE_REFERENCE_DATA=1` (commented out in render.yaml)
+  makes `/readyz` fail unless the reference DB exists, passes
+  `PRAGMA quick_check`, and contains registered datasets and ≥1 record.
+  Enable only AFTER `bootstrap_reference_data.py` + `validate_pack.py`
+  have been run against `/data/reference_data` on the persistent disk —
+  enabling early correctly fails readiness.
+
 Still blocked pending external providers (do not fabricate):
 
 - PTES dormouse NDMP + NDD — email `ndmp@ptes.org` (request template in the
@@ -400,32 +407,61 @@ operator to perform them in the deployed environment.
   `/readyz` fail while any project lacks an explicit workspace assignment,
   sits in the shared default workspace, or its workspace lacks active
   memberships. For a single internal consultancy leave it unset.
-- Provision per-client workspaces via `POST /tenancy/workspaces`,
-  `PUT /tenancy/projects/{project}/workspace` and
-  `PUT /tenancy/memberships` for every real client.
+- With enforcement ON, the shared service API key no longer bypasses
+  workspace membership — only authenticated administrators are globally
+  unrestricted. Provision per-client workspaces via
+  `POST /tenancy/workspaces`, `PUT /tenancy/projects/{project}/workspace`
+  and `PUT /tenancy/memberships` for every real client BEFORE enabling.
 
 ### Backups
 - `scripts/backup.py` now verifies the snapshot (SQLite quick_check +
   evidence manifest SHA-256) before encryption, and passes the GPG
   passphrase via stdin (`--passphrase-fd 0`) instead of the command line.
-- New `scripts/backup_offsite.py` (deps: `requirements-ops.txt`) performs
-  snapshot → verify → tar → GPG → S3 upload → remote HEAD verification.
-  Temp files are deleted only after the remote object verifies. Env vars:
+- `scripts/backup_offsite.py` (deps: `requirements-ops.txt`) performs
+  snapshot → verify → tar → GPG → S3 upload → **remote size + streamed
+  SHA-256 verification** (no longer trusts size/ETag alone). Temp files
+  are deleted only after the remote object verifies. Env vars:
   `FIELDPROOF_BACKUP_S3_BUCKET`, `_S3_PREFIX`, `_S3_ENDPOINT_URL`,
   `FIELDPROOF_BACKUP_PASSPHRASE`, `FIELDPROOF_BACKUP_RETENTION` (days),
   plus standard AWS credentials.
-- Configure the bucket for versioning, default encryption and a lifecycle
-  policy; schedule the job externally (Render cron job or scheduler with
-  access to the persistent disk). Suggested cadence: DB every 6 h,
+- `scripts/backup_scheduler.py` runs inside the API process when
+  `FIELDPROOF_BACKUP_INTERVAL_SECONDS` > 0 (render.yaml sets 21600 = 6 h,
+  retry 900 s). It records `last_success_at` in
+  `FIELDPROOF_BACKUP_STATE_FILE`, backs up immediately on first start,
+  never marks failures as success, and refuses intervals < 1 h. Requires
+  a SINGLE backend instance (no distributed lock) and the S3 env vars —
+  startup fails fast if they are missing.
+- Configure the bucket for versioning, default encryption, blocked public
+  access and a lifecycle policy; restrict backup credentials to the
+  dedicated bucket/prefix. Suggested cadence: DB every 6 h,
   evidence daily, pre-migration snapshot, monthly restore drill via
   `scripts/restore.py --verify-only`.
 
 ### Rulebook professional verification
 - `fieldproof/surveys/verification.py` defines the sign-off contract: a
-  `<rulebook>.signoff.yaml` sidecar with reviewer name, professional
-  registration, verification date, rulebook SHA-256, sign-off document
-  reference, recording administrator user id and review decision, plus
-  `meta.verification_status: verified` in the rulebook itself. Any edit to
-  the rulebook invalidates the sign-off (hash mismatch). Do NOT set
-  `verified` until a qualified ecologist has actually reviewed the
-  methodology — tests passing is not verification.
+  `<rulebook>.signoff.yaml` sidecar in the PERSISTENT
+  `FIELDPROOF_RULEBOOK_SIGNOFF_DIR` (`<output>/rulebook_signoffs/`, not
+  next to the rulebook file — sign-offs survive deployments) with
+  reviewer name, professional registration, verification date, rulebook
+  SHA-256, sign-off document reference, recording administrator user id
+  and review decision, plus `meta.verification_status: verified` in the
+  rulebook itself. Any edit to the rulebook invalidates the sign-off
+  (hash mismatch). Do NOT set `verified` until a qualified ecologist has
+  actually reviewed the methodology — tests passing is not verification.
+- **Recording a sign-off (administrator only):** first set
+  `meta.verification_status: verified` in the deployed rulebook YAML after
+  the ecologist's signed review, then
+  `POST /rulebooks/{module_id}/verification` with reviewer_name,
+  professional_registration, verified_at, signoff_ref and
+  review_decision (`approved`/`approved_with_conditions`). The server
+  computes the SHA-256 and stamps `recorded_by` from your session — the
+  shared API key cannot record sign-offs. `GET /methodology` and
+  `GET /rulebooks/{module_id}/verification` expose the live status.
+- **Run snapshots:** every audit freezes the exact rulebook contents and
+  verification state into `meta.rulebook_snapshot` at run creation;
+  Markdown/PDF reports render from that snapshot. Runs predating this
+  feature report `not_snapshotted` — they are never retroactively marked
+  verified.
+- **Approval gate:** `FIELDPROOF_REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL=1`
+  (set in render.yaml) blocks final `approve` decisions unless the run's
+  snapshot verification is `verified`. `reject` is never gated.

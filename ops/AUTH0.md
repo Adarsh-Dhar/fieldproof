@@ -6,10 +6,10 @@ remain in the FieldProof database and are managed in the app as usual.
 
 Auth0 issues RS256 JWT access tokens; the backend verifies them against
 the tenant JWKS (`fieldproof/auth/auth0.py`). On first login a FieldProof
-user record is auto-provisioned (linked by `sub`, falling back to email);
-its role comes from the `https://fieldproof/role` claim if present,
-otherwise `read_only_auditor` — an administrator then assigns the real
-role and verifies credentials in the app.
+user record is auto-provisioned (linked by `sub`, falling back to email).
+Every externally provisioned account starts as `read_only_auditor` — an
+administrator then assigns the real role and verifies credentials in the
+app. Auth0 can never create an administrator.
 
 ## 1. Auth0 tenant — applications
 
@@ -35,22 +35,37 @@ verify `aud`:
    - Signing algorithm: **RS256**
 2. Copy the identifier → `FIELDPROOF_AUTH0_AUDIENCE`.
 
-## 3. (Optional) role claim via Action
+## 3. Post Login Action — required claims
 
-To pre-assign FieldProof roles at login, create an Auth0 **Action**
-(Login / Post Login flow):
+The backend **requires** a verified email. Auth0 access tokens do not
+carry `email_verified` by default, so create an Auth0 **Action**
+(Login / Post Login flow) that sets the namespaced claims:
 
 ```js
 exports.onExecutePostLogin = async (event, api) => {
-  const role = event.user.app_metadata?.fieldproof_role;
-  if (role) api.accessToken.setCustomClaim("https://fieldproof/role", role);
+    api.accessToken.setCustomClaim(
+        "https://fieldproof/email_verified",
+        event.user.email_verified === true
+    );
+
+    api.accessToken.setCustomClaim(
+        "https://fieldproof/email",
+        event.user.email || ""
+    );
+
+    api.accessToken.setCustomClaim(
+        "https://fieldproof/name",
+        event.user.name || event.user.email || ""
+    );
 };
 ```
 
-Set `fieldproof_role` per user in **User Management → Users → app_metadata**.
-Valid values: `administrator`, `project_manager`, `ecologist_reviewer`,
-`read_only_auditor`. The claim only applies **at provisioning** — later
-role changes in FieldProof win.
+Without `https://fieldproof/email_verified: true` (or a standard
+`email_verified: true` claim) every Auth0 sign-in is rejected with 401.
+
+An optional `https://fieldproof/role` claim may also be set from
+`event.user.app_metadata.fieldproof_role`, but it is **not** used for
+provisioning — external accounts always start as `read_only_auditor`.
 
 ## 4. Render env vars
 

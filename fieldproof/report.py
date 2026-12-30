@@ -444,7 +444,24 @@ def collect_report_data(run: str) -> dict:
     backend = runtime.get("backend") or {}
     reliability_data = store.get(run, "meta", "reliability") or {}
     module = module_for_meta(project)
-    rb = load_rulebook(module.id)
+
+    snapshot = store.get(run, "meta", "rulebook_snapshot")
+
+    if snapshot:
+        rb = snapshot["rulebook"]
+        rulebook_verification = snapshot["verification"]
+    else:
+        rb = load_rulebook(module.id)
+
+        rulebook_verification = {
+            "verified": False,
+            "status": "not_snapshotted",
+            "rulebook_sha256": None,
+            "problems": [
+                "The rulebook verification state was not captured "
+                "when this historical audit ran."
+            ],
+        }
     incomplete = sorted(k for k, v in statuses.items()
                         if v in ("not_run", "incomplete", "partial"))
     status = {"approve": "Approved by reviewer",
@@ -458,6 +475,7 @@ def collect_report_data(run: str) -> dict:
             "challenges": challenges, "statuses": statuses,
             "surveys": surveys, "actions": actions,
             "agent_errors": agent_errors, "rulebook": rb,
+            "rulebook_verification": rulebook_verification,
             "module": {"id": module.id, "name": module.display_name,
                        "experimental": module.experimental,
                        "jurisdiction": module.jurisdiction},
@@ -525,12 +543,28 @@ def render_markdown(data: dict) -> str:
     lines += ["## 3. Guidance and rulebook", "",
               f"- {guidance.get('organization')}: \"{guidance.get('document')}\", edition "
               f"{guidance.get('edition')}, amended {guidance.get('amendment_date')}",
-              f"- Rulebook: {g.get('name', 'rules.yaml')} — verification status: "
-              f"**{g.get('verification_status', 'unverified')}** "
-              f"(verified_by: {g.get('verified_by') or 'none — internal heuristics '
-              'are labelled per rule'})",
-              "- Rules sourced to 'FieldProof' are internal numerical heuristics, "
-              "not official guidance thresholds.", ""]
+              f"- Rulebook: {g.get('name', 'rules.yaml')}"]
+    verification = data["rulebook_verification"]
+    lines += [
+        f"- Professional verification status: "
+        f"**{verification['status']}**",
+        f"- Rulebook SHA-256: "
+        f"`{verification['rulebook_sha256'] or 'not recorded'}`",
+        "",
+    ]
+    if not verification["verified"]:
+        lines += [
+            "> METHODOLOGY NOT PROFESSIONALLY VERIFIED. "
+            "This report is an evidence audit and must not be "
+            "represented as a professionally validated assessment.",
+            "",
+        ]
+    verified_by = (g.get("verified_by")
+                   or "none — internal heuristics are labelled per rule")
+    lines += [
+        f"- Verified by: {verified_by}",
+        "- Rules sourced to 'FieldProof' are internal numerical heuristics, "
+        "not official guidance thresholds.", ""]
 
     lines += ["## 4. Input file inventory", ""]
     for name, info in sorted((project.get("files") or {}).items()):

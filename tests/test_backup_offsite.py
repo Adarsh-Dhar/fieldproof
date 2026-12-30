@@ -1,4 +1,5 @@
 """Off-site backup: verification gates upload; temp data survives failures."""
+import io
 import json
 from pathlib import Path
 
@@ -27,6 +28,11 @@ class FakeS3:
         if self.wrong_size:
             size += 1
         return {"ContentLength": size}
+
+    def get_object(self, Bucket, Key):
+        if Key not in self.objects:
+            raise RuntimeError("404")
+        return {"Body": io.BytesIO(self.objects[Key])}
 
 
 @pytest.fixture()
@@ -114,6 +120,37 @@ def test_successful_backup_uploads_and_cleans_up(backup_env):
     # Temp artefacts removed only after remote verification.
     assert not list(work.rglob("*.tar.gpg"))
     assert not [p for p in work.iterdir() if p.is_dir()]
+
+
+def test_remote_same_size_wrong_content_fails(
+    backup_env, monkeypatch
+):
+    class CorruptS3(FakeS3):
+        def get_object(self, Bucket, Key):
+            data = self.objects[Key]
+
+            # Alter the bytes without changing the length.
+            corrupted = (
+                bytes([data[0] ^ 1]) + data[1:]
+            )
+
+            return {
+                "Body": io.BytesIO(corrupted)
+            }
+
+    monkeypatch.setattr(
+        bo,
+        "_s3_client",
+        lambda endpoint: CorruptS3(),
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="remote verification failed",
+    ):
+        bo.run_backup(
+            work_dir=backup_env / "work"
+        )
 
 
 def test_missing_bucket_fails_fast(backup_env, monkeypatch):

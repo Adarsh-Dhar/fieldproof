@@ -72,6 +72,45 @@ ENFORCE_TENANCY = os.getenv(
     "FIELDPROOF_ENFORCE_TENANCY", "0").strip().lower() in ("1", "true", "yes")
 TIMEZONE = "Europe/London"
 
+# Persistent location for professional rulebook sign-off sidecars. Kept
+# under OUTPUT (the persistent data dir in production) so signed
+# verification records survive code deployments — unlike the rulebook
+# files themselves, which live with the source tree.
+RULEBOOK_SIGNOFF_DIR = Path(
+    os.getenv(
+        "FIELDPROOF_RULEBOOK_SIGNOFF_DIR",
+        str(OUTPUT / "rulebook_signoffs"),
+    )
+).resolve()
+# When enabled, final audit approval is refused unless the rulebook
+# snapshot captured at run start carries a complete professional
+# sign-off. Reject decisions are never gated.
+REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL = os.getenv(
+    "FIELDPROOF_REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL",
+    "0",
+).strip().lower() in ("1", "true", "yes")
+# When enabled, /readyz fails unless the external reference database
+# exists, passes a quick integrity check and contains registered,
+# non-empty datasets.
+REQUIRE_REFERENCE_DATA = os.getenv(
+    "FIELDPROOF_REQUIRE_REFERENCE_DATA",
+    "0",
+).strip().lower() in ("1", "true", "yes")
+
+# Scheduled off-site backups (scripts/backup_scheduler.py). Interval is in
+# seconds; 0 disables the scheduler entirely. A single backend instance is
+# required — there is no distributed lock.
+BACKUP_INTERVAL_SECONDS = int(
+    os.getenv("FIELDPROOF_BACKUP_INTERVAL_SECONDS", "0"))
+BACKUP_RETRY_SECONDS = int(
+    os.getenv("FIELDPROOF_BACKUP_RETRY_SECONDS", "900"))
+BACKUP_STATE_FILE = Path(
+    os.getenv(
+        "FIELDPROOF_BACKUP_STATE_FILE",
+        str(OUTPUT.parent / "backup_state.json"),
+    )
+).resolve()
+
 # Audit scope. FieldProof is an evidence audit, not a regulatory certification.
 JURISDICTION = "England"
 SURVEY_TYPE = "NBW"  # night-time bat walkover only; not static detectors, emergence or back-tracking

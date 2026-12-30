@@ -77,3 +77,35 @@ services:
       # (MANUAL_STEPS.md §3.3) has been decided and documented.
       - key: FIELDPROOF_ALLOW_SELF_APPROVAL
         value: "0"
+      # Block final audit approval unless the run's rulebook snapshot
+      # carries a complete professional ecologist sign-off. Requires the
+      # sign-off workflow (POST /rulebooks/{module}/verification) to have
+      # been completed for the deployed rulebook first.
+      - key: FIELDPROOF_REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL
+        value: "1"
+      # Scheduled off-site backups (single instance only — the persistent
+      # disk is local to this service). Interval >= 3600s; 0 disables.
+      - key: FIELDPROOF_BACKUP_INTERVAL_SECONDS
+        value: "21600"
+      - key: FIELDPROOF_BACKUP_RETRY_SECONDS
+        value: "900"
+      - key: FIELDPROOF_BACKUP_S3_BUCKET
+        sync: false
+      - key: FIELDPROOF_BACKUP_S3_PREFIX
+        value: "fieldproof/production/"
+      - key: FIELDPROOF_BACKUP_S3_ENDPOINT_URL
+        sync: false
+      - key: FIELDPROOF_BACKUP_PASSPHRASE
+        sync: false
+      - key: FIELDPROOF_BACKUP_RETENTION
+        value: "30"
+      # Enable ONLY after the reference DB has been imported and validated
+      # on the persistent disk (reference_data/bootstrap_reference_data.py
+      # --data-dir /data/reference_data, then validate_pack.py). Until then
+      # readiness must not require it.
+      # - key: FIELDPROOF_REQUIRE_REFERENCE_DATA
+      #   value: "1"
+      # Enable ONLY for multi-organisation deployments after every project
+      # and user has been assigned to a workspace (see ops/DEPLOY.md).
+      # - key: FIELDPROOF_ENFORCE_TENANCY
+      #   value: "1"

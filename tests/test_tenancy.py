@@ -177,3 +177,64 @@ def test_create_project_lands_in_caller_workspace(orgs):
     # And it is immediately invisible to Org B.
     r = c.get("/projects/new-proj", headers=_h(orgs["tok_b"]))
     assert r.status_code == 403
+
+
+# ------------------------------------------- service identity + enforcement --
+
+def _svc_headers():
+    return {"X-API-Key": "k" * 40}
+
+
+def test_service_identity_unrestricted_when_enforcement_off(orgs):
+    """Default single-workspace deployments: the shared API key keeps
+    operating across projects."""
+    c = orgs["c"]
+    for proj in (orgs["proj_a"], orgs["proj_b"]):
+        r = c.get(f"/projects/{proj}", headers=_svc_headers())
+        assert r.status_code == 200
+
+
+def test_service_identity_denied_when_enforcement_on(orgs, monkeypatch):
+    """With FIELDPROOF_ENFORCE_TENANCY=1 the shared service key must not
+    bypass workspace membership."""
+    monkeypatch.setattr(config, "ENFORCE_TENANCY", True)
+    c = orgs["c"]
+    for proj in (orgs["proj_a"], orgs["proj_b"]):
+        r = c.get(f"/projects/{proj}", headers=_svc_headers())
+        assert r.status_code == 403
+    # Members and administrators are unaffected.
+    assert c.get(f"/projects/{orgs['proj_a']}",
+                 headers=_h(orgs["tok_a"])).status_code == 200
+    assert c.get(f"/projects/{orgs['proj_a']}",
+                 headers=orgs["admin_h"]).status_code == 200
+
+
+def test_cross_workspace_report_evidence_and_links_denied(orgs):
+    c = orgs["c"]
+    store.put("run-b", "meta", "project", {"folder": orgs["proj_b"]})
+    tok_a = _h(orgs["tok_a"])
+    # Report, PDF and evidence archive of Org B's run.
+    for path in ("/runs/run-b/report", "/runs/run-b/report.pdf",
+                 "/runs/run-b/evidence.zip"):
+        assert c.get(path, headers=tok_a).status_code == 403, path
+    # Biodiversity link filter scoped to Org B's project.
+    r = c.get("/biodiversity/links",
+              params={"project": orgs["proj_b"]}, headers=tok_a)
+    assert r.status_code == 403
+    # The run's owner (Org B member) is not blocked by tenancy.
+    r = c.get("/runs/run-b/report", headers=_h(orgs["tok_b"]))
+    assert r.status_code != 403
+    # Administrator reaches both workspaces.
+    r = c.get("/runs/run-b/report", headers=orgs["admin_h"])
+    assert r.status_code != 403
+
+
+def test_unassigned_project_fails_production_readiness(
+        orgs, monkeypatch):
+    monkeypatch.setattr(config, "ENFORCE_TENANCY", True)
+    _project("unassigned-proj")
+    r = orgs["c"].get("/readyz", headers=orgs["admin_h"])
+    assert r.status_code == 503
+    checks = r.json()["checks"]
+    assert checks["tenancy"]["ok"] is False
+    assert "unassigned-proj" in checks["tenancy"]["detail"]

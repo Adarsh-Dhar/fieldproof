@@ -1255,6 +1255,18 @@ export interface MethodologyStatus {
   survey_type: string;
   product_role: string;
   verification_status: string;
+  professionally_verified?: boolean;
+  verification?: {
+    verified: boolean;
+    status: string;
+    rulebook_sha256: string | null;
+    problems: string[];
+    reviewer_name: string | null;
+    professional_registration: string | null;
+    verified_at: string | null;
+    signoff_ref: string | null;
+    review_decision: string | null;
+  };
   guidance: {
     organization: string;
     document: string;

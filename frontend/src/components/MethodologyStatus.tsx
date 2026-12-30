@@ -21,11 +21,23 @@ export default function MethodologyStatus({ moduleId }: { moduleId?: string }) {
     <div className="card methodology-status">
       <h3>Assessment methodology</h3>
       <p>
-        <strong>{m.verification_status === "pending_ecologist_review"
+        <strong>{m.professionally_verified
+          ? "Professionally verified"
+          : m.verification_status === "unverified" ||
+            m.verification_status === "pending_ecologist_review"
           ? "Expert verification pending" : m.verification_status}</strong>
         {" · "}
         {m.survey_type || "survey"} · {m.jurisdiction || "jurisdiction n/a"}
       </p>
+      {m.verification?.reviewer_name && (
+        <p className="hint">
+          Verified by {m.verification.reviewer_name}
+          {m.verification.professional_registration
+            ? ` (${m.verification.professional_registration})` : ""}
+          {m.verification.verified_at
+            ? ` on ${m.verification.verified_at}` : ""}.
+        </p>
+      )}
       {guidanceBits && <p className="hint">{guidanceBits}</p>}
       <p className="hint"><strong>Assessment limitation:</strong> {m.limitation}</p>
     </div>

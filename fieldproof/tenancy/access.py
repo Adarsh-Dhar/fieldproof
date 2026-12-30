@@ -7,9 +7,11 @@ workspace. A workspace becomes restricted once it has at least one
 active membership record; until then it stays open so existing
 single-workspace deployments keep working.
 
-The platform ``administrator`` role and non-user identities (service
-API key, anonymous development identity) are trusted operators and are
-not membership-gated.
+The platform ``administrator`` role is a trusted operator and is not
+membership-gated. Non-user identities (service API key, anonymous
+development identity) are unrestricted only while tenancy enforcement
+is disabled; with ``FIELDPROOF_ENFORCE_TENANCY=1`` they must hold
+explicit workspace membership like any other caller.
 """
 from __future__ import annotations
 
@@ -30,10 +32,20 @@ def set_run_project_resolver(fn) -> None:
 
 
 def _unrestricted(identity: dict) -> bool:
-    """Trusted operator identities bypass membership checks."""
-    if not identity.get("is_user"):
+    """
+    Only an authenticated FieldProof administrator is globally
+    unrestricted.
+
+    When tenancy enforcement is enabled, shared service identities must
+    not bypass workspace membership.
+    """
+    if identity.get("is_user"):
+        return identity.get("role") == "administrator"
+
+    if not config.ENFORCE_TENANCY:
         return True
-    return identity.get("role") == "administrator"
+
+    return False
 
 
 def workspace_restricted(workspace_id: str) -> bool:
