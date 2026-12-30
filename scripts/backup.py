@@ -26,8 +26,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fieldproof import store  # noqa: E402
+import verify_backup  # noqa: E402
 
 
 def _encrypt(directory: Path, passphrase: str) -> Path:
@@ -36,10 +38,14 @@ def _encrypt(directory: Path, passphrase: str) -> Path:
     subprocess.run(["tar", "-cf", str(archive), "-C",
                     str(directory.parent), directory.name], check=True)
     encrypted = archive.with_suffix(".tar.gpg")
+    # Pass the passphrase on stdin (fd 0) so it never appears in the
+    # process command line where `ps`/audit logs could expose it.
     subprocess.run(
-        ["gpg", "--batch", "--yes", "--symmetric", "--cipher-algo",
-         "AES256", "--passphrase", passphrase, "--output", str(encrypted),
-         str(archive)], check=True)
+        ["gpg", "--batch", "--yes", "--pinentry-mode", "loopback",
+         "--symmetric", "--cipher-algo", "AES256",
+         "--passphrase-fd", "0", "--output", str(encrypted),
+         str(archive)],
+        input=passphrase + "\n", text=True, check=True)
     archive.unlink()
     shutil.rmtree(directory)
     return encrypted
@@ -71,6 +77,18 @@ def main() -> int:
     result = store.backup_all(dest)
     target = Path(result["backup_dir"])
     print(f"backup written: {target} ({len(result['files'])} entries)")
+
+    # Verify the snapshot before it is encrypted or shipped anywhere —
+    # a corrupt backup must never leave this host.
+    problems, counts = verify_backup.verify(target)
+    if problems:
+        print("backup verification FAILED; refusing to encrypt or keep "
+              "the snapshot:")
+        for problem in problems:
+            print(f"  FAIL  {problem}")
+        print(f"unverified snapshot left in place for inspection: {target}")
+        return 1
+    print(f"backup verified (doc rows: {counts})")
 
     passphrase = os.getenv("FIELDPROOF_BACKUP_PASSPHRASE", "")
     final = target

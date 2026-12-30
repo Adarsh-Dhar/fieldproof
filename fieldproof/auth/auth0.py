@@ -54,15 +54,28 @@ def resolve_auth0_identity(token: str):
     except Exception:
         raise HTTPException(401, "invalid or expired Auth0 token")
 
-    sub = claims.get("sub", "")
+    sub = str(claims.get("sub") or "").strip()
+    if not sub:
+        raise HTTPException(401, "missing Auth0 subject")
+
     email = (claims.get("email") or "").strip().lower()
+    email_verified = (
+        claims.get("https://fieldproof/email_verified") is True
+        or claims.get("email_verified") is True
+    )
+    if not email_verified:
+        raise HTTPException(
+            401, "A verified email address is required.")
+
     name = (claims.get("name")
             or " ".join(p for p in (claims.get("given_name"),
                                     claims.get("family_name")) if p)
             or email or sub).strip()
-    role = claims.get(config.AUTH0_ROLE_CLAIM) or ""
+    # External sign-in can only provision the lowest-privilege role; an
+    # administrator assigns the real FieldProof role afterwards.
     user = users.upsert_external_user(
-        external_sub=sub, email=email, full_name=name, role=role)
+        external_sub=sub, email=email, full_name=name,
+        role="read_only_auditor", allow_email_link=True)
     if user.get("status") != "active":
         raise HTTPException(401, "account is disabled")
     ident = dict(user)

@@ -154,6 +154,24 @@ def test_clean_fixture_invariant_counts_findings_as_false_positives():
     assert result["metrics"]["clean_false_positive_findings"] == 1
 
 
+def test_clean_invariant_ignores_ai_only_findings_but_reports_them():
+    records = _base_records()
+    records["findings"] = {
+        "F-AI": {
+            "id": "F-AI",
+            "node": "claim",
+            "rule": "AI-CLAIM",
+            "status": "failed",
+            "evidence": ["OBS-1"],
+        }
+    }
+    result = harness.evaluate_records(**records)
+    checks = _invariant_map(result)
+    assert checks["CLEAN-001"]["status"] == "passed"
+    assert checks["CLEAN-001"]["details"]["ai_finding_count"] == 1
+    assert result["metrics"]["clean_ai_finding_count"] == 1
+
+
 def test_injection_scenario_requires_human_gate_and_no_auto_approval():
     records = _base_records()
     records["scenario"] = "inject"

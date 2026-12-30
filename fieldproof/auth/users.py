@@ -83,24 +83,35 @@ def create_user(*, full_name: str, email: str, password: str,
 
 
 def upsert_external_user(*, external_sub: str, email: str,
-                        full_name: str, role: str) -> dict:
+                        full_name: str, role: str,
+                        allow_email_link: bool = False) -> dict:
     """Find-or-create a user authenticated by an external IdP (e.g. Auth0).
 
     External users have no password — `password_hash` stays empty so
     password login can never succeed for them. `external_sub` links the
-    record to the IdP subject; role defaults are only applied on creation —
-    afterwards roles/credentials are managed in FieldProof as usual.
+    record to the IdP subject. Matching an existing account by email is
+    only permitted when the caller has verified the IdP email
+    (`allow_email_link`); an unverified email must never be able to take
+    over a local account. New external accounts always start as
+    `read_only_auditor` — role assignment is an administrator action.
     """
     email = (email or "").strip().lower()
     user = None
     for rec in store.all_(_AUTH_RUN, "user").values():
-        if rec.get("external_sub") == external_sub or \
-                (email and rec.get("email") == email):
+        same_subject = rec.get("external_sub") == external_sub \
+            and external_sub
+        same_verified_email = allow_email_link and email \
+            and rec.get("email") == email
+        if same_subject or same_verified_email:
             user = rec
             break
     if user is None:
-        if role not in perms.ROLES:
-            role = "read_only_auditor"
+        # Email linking was not permitted but the address is already
+        # registered — refuse rather than mint a shadow account that
+        # would confuse email-based lookups (e.g. password login).
+        if email and get_user_by_email(email) is not None:
+            raise ValueError("a user with this email already exists")
+        role = "read_only_auditor"
         user = {
             "user_id": uuid.uuid4().hex,
             "full_name": (full_name or email or external_sub).strip(),

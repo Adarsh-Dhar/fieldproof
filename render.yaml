@@ -66,6 +66,13 @@ services:
       # FieldProof role on first login (default read_only_auditor).
       - key: FIELDPROOF_AUTH0_ROLE_CLAIM
         value: https://fieldproof/role
+      # Self-service registration is never a permitted production path.
+      - key: FIELDPROOF_ALLOW_SELF_REGISTRATION
+        value: "0"
+      # Require Auth0 SSO — production refuses to start if the Auth0
+      # DOMAIN/AUDIENCE/CLIENT_ID trio is incomplete.
+      - key: FIELDPROOF_REQUIRE_AUTH0
+        value: "1"
       # Optional: set to "1" only if the self-approval exception policy
       # (MANUAL_STEPS.md §3.3) has been decided and documented.
       - key: FIELDPROOF_ALLOW_SELF_APPROVAL

@@ -303,8 +303,18 @@ def evaluate_records(
             details = {"human_approval_requested": approval_requested,
                        "explicit_failure": explicit_failure}
         elif evaluator == "clean_no_findings":
-            status = "passed" if not findings else "failed"
-            details = {"finding_count": len(findings), "finding_rule_ids": found_rules}
+            ai_findings = [item for item in findings.values()
+                           if item not in deterministic_findings]
+            status = "passed" if not deterministic_findings else "failed"
+            details = {
+                "deterministic_finding_count": len(deterministic_findings),
+                "deterministic_finding_ids": [
+                    item.get("id") for item in deterministic_findings],
+                "deterministic_finding_rule_ids": found_rules,
+                "ai_finding_count": len(ai_findings),
+                "ai_finding_ids": [item.get("id") for item in ai_findings],
+                "all_finding_count": len(findings),
+            }
         elif evaluator == "expected_rules_detected":
             if not expectations.get("ground_truth_available") or not expected_rules:
                 status = "not_applicable"
@@ -383,7 +393,14 @@ def evaluate_records(
             "expected_rules_missed": rules_missed if expectations.get("ground_truth_available") else None,
             "expected_rule_precision": expected_precision,
             "expected_rule_recall": expected_recall,
-            "clean_false_positive_findings": len(findings) if scenario in ("clean", "corrected") else None,
+            "clean_false_positive_findings": (
+                len(deterministic_findings)
+                if scenario in ("clean", "corrected") else None
+            ),
+            "clean_ai_finding_count": (
+                len(findings) - len(deterministic_findings)
+                if scenario in ("clean", "corrected") else None
+            ),
             "clean_non_supported_claims": (
                 sum(1 for value in verdicts.values()
                     if value.get("verdict") != "supported")

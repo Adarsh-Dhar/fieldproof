@@ -41,7 +41,7 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def verify(snapshot: Path) -> list[str]:
+def verify(snapshot: Path) -> tuple[list[str], dict]:
     problems = []
     db = snapshot / "fieldproof.db"
     if not db.is_file():

@@ -376,3 +376,56 @@ Docker volume `/data/reference_data` updated (DB 719,458 records); stale
 normalized intermediates removed (disk at 99% — regenerate via pipeline if
 needed). One ~47 MB zone polygon required `--max-row-bytes 67108864` on
 import; all 62,247 zones imported.
+
+## 8. Security & operations hardening (2026-12-30)
+
+Code changes implemented in this pass; the items below still require an
+operator to perform them in the deployed environment.
+
+### Auth0
+- `FIELDPROOF_REQUIRE_AUTH0=1` and `FIELDPROOF_ALLOW_SELF_REGISTRATION=0`
+  are now set in `render.yaml`. Production refuses to start if Auth0
+  DOMAIN/AUDIENCE/CLIENT_ID are incomplete while REQUIRE_AUTH0 is on.
+- Auth0-issued identities now require a **verified email**
+  (`email_verified` or `https://fieldproof/email_verified` claim) and can
+  only link to an existing local account via that verified email. New
+  external accounts always start as `read_only_auditor`; the Auth0 role
+  claim no longer provisions privileged roles.
+- Auth0 dashboard: add a Post Login Action that sets the custom claim
+  `https://fieldproof/email_verified` from `event.user.email_verified`.
+  Remove any automatic FieldProof role assignment from the Action.
+
+### Tenancy (multi-organisation deployments)
+- `fieldproof/tenancy/validation.py` + `FIELDPROOF_ENFORCE_TENANCY=1` make
+  `/readyz` fail while any project lacks an explicit workspace assignment,
+  sits in the shared default workspace, or its workspace lacks active
+  memberships. For a single internal consultancy leave it unset.
+- Provision per-client workspaces via `POST /tenancy/workspaces`,
+  `PUT /tenancy/projects/{project}/workspace` and
+  `PUT /tenancy/memberships` for every real client.
+
+### Backups
+- `scripts/backup.py` now verifies the snapshot (SQLite quick_check +
+  evidence manifest SHA-256) before encryption, and passes the GPG
+  passphrase via stdin (`--passphrase-fd 0`) instead of the command line.
+- New `scripts/backup_offsite.py` (deps: `requirements-ops.txt`) performs
+  snapshot → verify → tar → GPG → S3 upload → remote HEAD verification.
+  Temp files are deleted only after the remote object verifies. Env vars:
+  `FIELDPROOF_BACKUP_S3_BUCKET`, `_S3_PREFIX`, `_S3_ENDPOINT_URL`,
+  `FIELDPROOF_BACKUP_PASSPHRASE`, `FIELDPROOF_BACKUP_RETENTION` (days),
+  plus standard AWS credentials.
+- Configure the bucket for versioning, default encryption and a lifecycle
+  policy; schedule the job externally (Render cron job or scheduler with
+  access to the persistent disk). Suggested cadence: DB every 6 h,
+  evidence daily, pre-migration snapshot, monthly restore drill via
+  `scripts/restore.py --verify-only`.
+
+### Rulebook professional verification
+- `fieldproof/surveys/verification.py` defines the sign-off contract: a
+  `<rulebook>.signoff.yaml` sidecar with reviewer name, professional
+  registration, verification date, rulebook SHA-256, sign-off document
+  reference, recording administrator user id and review decision, plus
+  `meta.verification_status: verified` in the rulebook itself. Any edit to
+  the rulebook invalidates the sign-off (hash mismatch). Do NOT set
+  `verified` until a qualified ecologist has actually reviewed the
+  methodology — tests passing is not verification.

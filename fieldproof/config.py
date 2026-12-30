@@ -61,6 +61,15 @@ AUTH0_ROLE_CLAIM = os.getenv(
     "FIELDPROOF_AUTH0_ROLE_CLAIM", "https://fieldproof/role").strip()
 AUTH0_ENABLED = bool(AUTH0_DOMAIN and AUTH0_AUDIENCE
                      and AUTH0_CLIENT_ID)
+# In deployments that rely on SSO, Auth0 must be fully configured — a
+# partially configured tenant silently falls back to password auth.
+REQUIRE_AUTH0 = os.getenv(
+    "FIELDPROOF_REQUIRE_AUTH0", "0").strip().lower() in ("1", "true", "yes")
+# When enabled, /readyz fails if customer projects are not assigned to
+# restricted workspaces with active memberships (multi-organisation
+# deployments). Single-consultancy deployments can leave this off.
+ENFORCE_TENANCY = os.getenv(
+    "FIELDPROOF_ENFORCE_TENANCY", "0").strip().lower() in ("1", "true", "yes")
 TIMEZONE = "Europe/London"
 
 # Audit scope. FieldProof is an evidence audit, not a regulatory certification.
@@ -178,6 +187,9 @@ def validate_production_config() -> list:
         problems.append("FIELDPROOF_ALLOW_SELF_REGISTRATION must be disabled "
                         "in production; public signup is not a permitted "
                         "production registration path")
+    if REQUIRE_AUTH0 and not AUTH0_ENABLED:
+        problems.append("Auth0 is required but DOMAIN, AUDIENCE "
+                        "or CLIENT_ID is missing.")
     return problems
 
 

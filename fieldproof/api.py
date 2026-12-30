@@ -65,6 +65,7 @@ from .biodiversity import privacy as biodiversity_privacy
 from .biodiversity import schemas as biodiversity_schemas
 from .tenancy import access as tenancy_access
 from .tenancy import membership as tenancy_membership
+from .tenancy import validation as tenancy_validation
 from .tenancy import workspaces as tenancy_workspaces
 from .auth import authentication as authn
 from .auth import credentials as auth_credentials
@@ -675,6 +676,13 @@ def readyz():
     _run("configuration",
          lambda: "ok" if not config.validate_production_config()
          else "; ".join(config.validate_production_config()))
+    if config.ENFORCE_TENANCY:
+        def _tenancy_check():
+            problems = tenancy_validation.validate_tenancy()
+            if problems:
+                raise RuntimeError("; ".join(problems))
+            return "ok"
+        _run("tenancy", _tenancy_check)
     ready = all(c["ok"] for c in checks.values())
     return JSONResponse(
         {"ready": ready, "checks": checks,

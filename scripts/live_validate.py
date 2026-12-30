@@ -25,11 +25,10 @@ def log(msg):
 
 
 async def one(project, model):
+    # decide=None: live validation must never auto-approve an audit —
+    # approval is a human decision recorded through the review UI.
     return await cli.audit(project, offline=False, model=model,
-                           decide=lambda m: {"decision": "approve",
-                                             "reviewer": "live-validation",
-                                             "acknowledge": True,
-                                             "comment": "automated live run"})
+                           decide=None)
 
 
 def snapshot(run_id):
