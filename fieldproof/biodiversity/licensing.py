@@ -182,6 +182,13 @@ def _load_permission_decisions(path) -> list[dict]:
                     f"{index}: missing {key}."
                 )
 
+        rid = item.get("record_id")
+        if not isinstance(rid, str) or not rid.strip():
+            raise PermissionDecisionStoreError(
+                f"Invalid permission decision at index "
+                f"{index}: missing record_id."
+            )
+
     return data
 
 
@@ -191,8 +198,10 @@ def record_permission_decision(decision: dict) -> dict:
     Decisions are append-only: a later grant supersedes earlier ones by
     date, and revocations are recorded as new decisions rather than
     edits. Required fields: source_id, decision ("grant"/"deny"),
-    decided_by, scope ("commercial_use"). Grants additionally require a
-    record_id (or explicit "*"), licence, reference and evidence.
+    decided_by, scope ("commercial_use") and record_id — an explicit
+    "*" is required for a source-wide decision; a missing ID is never
+    treated as a wildcard. Grants additionally require a licence,
+    reference and evidence.
     """
     from datetime import datetime, timezone
 
@@ -219,12 +228,14 @@ def record_permission_decision(decision: dict) -> dict:
             "decision must be 'grant' or 'deny'"
         )
 
-    if decision["decision"] == "grant":
-        if not decision.get("record_id"):
-            raise ValueError(
-                "Grant requires a record ID or explicit '*'."
-            )
+    record_id = decision.get("record_id")
+    if not isinstance(record_id, str) or not record_id.strip():
+        raise ValueError(
+            "record_id is required; "
+            "use '*' for a source-wide decision."
+        )
 
+    if decision["decision"] == "grant":
         for field in ("licence", "reference", "evidence"):
             if not str(decision.get(field) or "").strip():
                 raise ValueError(
@@ -245,7 +256,7 @@ def record_permission_decision(decision: dict) -> dict:
 
     record = dict(decision)
     record["scope"] = scope
-    record.setdefault("record_id", None)
+    record["record_id"] = record_id.strip()
     record.setdefault("licence", None)
     record.setdefault("reference", None)
     record.setdefault("evidence", None)
@@ -332,7 +343,11 @@ def _decision_scope(decision: dict) -> str:
 
 def _decision_record_key(decision: dict) -> str:
     rid = decision.get("record_id")
-    return "*" if rid in (None, "") else str(rid)
+
+    if not isinstance(rid, str) or not rid.strip():
+        return ""
+
+    return rid.strip()
 
 
 def _is_commercial_decision(decision: dict) -> bool:

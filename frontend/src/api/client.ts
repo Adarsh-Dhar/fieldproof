@@ -1435,7 +1435,7 @@ export interface BioLink {
 
 export interface BioPermissionDecisionIn {
   source_id: string;
-  record_id?: string;
+  record_id: string;
   decision: "grant" | "deny";
   scope?: string;
   licence?: string;

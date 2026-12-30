@@ -112,8 +112,8 @@ class PermissionDecisionIn(BaseModel):
         max_length=200,
     )
 
-    record_id: Optional[str] = Field(
-        default=None,
+    record_id: str = Field(
+        min_length=1,
         max_length=300,
     )
 

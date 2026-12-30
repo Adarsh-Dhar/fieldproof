@@ -1,4 +1,5 @@
 """Licence/permission gating: downloading never grants commercial reuse."""
+import json
 import sys
 from pathlib import Path
 
@@ -246,6 +247,49 @@ def test_corrupt_permission_history_cannot_authorise_grant(tmp_path):
 def test_explicit_false_flag_wins():
     assert licensing.allows_commercial_use(
         _src(license="CC BY 4.0", commercial_use_allowed=False)) is False
+
+
+def test_historical_grant_without_record_id_cannot_authorise(tmp_path):
+    """A legacy grant with no record_id must not become a wildcard."""
+    orphan = {
+        "source_id": "s", "decision": "grant", "decided_by": "admin",
+        "scope": "commercial_use", "licence": "CC BY 4.0",
+        "reference": "provider-ref", "evidence": "evidence-file",
+    }
+    src = _src(id="s", requires_permission=True,
+               permission_status="pending")
+    record = {"record_id": "any-record", "licence": "CC BY 4.0"}
+
+    # Even if such a decision reaches the evaluator, it authorises nothing.
+    assert licensing.has_verified_commercial_grant(
+        src, record, [orphan]) is False
+    assert licensing._latest_applicable_decisions(
+        "s", "any-record", [orphan]) == []
+
+    # Persisted history containing it fails closed as corrupt.
+    path = tmp_path / "refdata" / "permission_decisions.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps([orphan]), encoding="utf-8")
+
+    with pytest.raises(licensing.PermissionDecisionStoreError):
+        licensing.permission_decisions()
+    with pytest.raises(licensing.PermissionDecisionStoreError):
+        licensing.verified_commercial_grants("s", "any-record")
+    with pytest.raises(licensing.PermissionDecisionStoreError):
+        licensing.record_permission_decision({
+            "source_id": "s", "record_id": "*",
+            "decision": "deny", "decided_by": "admin",
+            "scope": "commercial_use"})
+    assert json.loads(path.read_text(encoding="utf-8")) == [orphan]
+
+
+def test_permission_decision_requires_record_id():
+    with pytest.raises(ValueError):
+        licensing.record_permission_decision({
+            "source_id": "source-1",
+            "decision": "deny",
+            "decided_by": "admin-1",
+            "scope": "commercial_use"})
 
 
 def test_permission_summary_states():
