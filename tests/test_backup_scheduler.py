@@ -158,6 +158,23 @@ def test_state_with_bad_timestamp_is_quarantined(sched_env, monkeypatch):
         "backup_state.json.corrupt-*"))
 
 
+def test_failed_quarantine_raises_instead_of_empty_state(
+        sched_env, monkeypatch):
+    """A corrupt state file that cannot be renamed aside must stop the
+    scheduler with an error — read_state must never return {} and let a
+    fresh backup cycle proceed as if no state existed."""
+    config.BACKUP_STATE_FILE.write_text("{not valid json")
+
+    def boom(self, target):
+        raise OSError("rename denied")
+
+    monkeypatch.setattr(Path, "replace", boom)
+    with pytest.raises(RuntimeError, match="quarantine"):
+        bs.read_state(config.BACKUP_STATE_FILE)
+    # The corrupt file is left in place for operator inspection.
+    assert config.BACKUP_STATE_FILE.read_text() == "{not valid json"
+
+
 def test_state_read_io_error_is_not_treated_as_success(
         sched_env, monkeypatch):
     """An unreadable state file must surface as a failure (retry), never

@@ -260,13 +260,19 @@ def backup_reference_data(target: Path) -> list[str]:
     the manifests record provenance so the pack can be rebuilt.
 
     Returns the list of written paths (relative to `target`). Returns []
-    when no reference database is present (e.g. dev machines).
+    when no reference database is present (e.g. dev machines) unless
+    ``config.REQUIRE_REFERENCE_DATA`` is set, in which case a missing
+    database raises — a "successful" backup without required reference
+    data would fail restoration anyway.
     """
     import hashlib
 
     ref_db = config.REFERENCE_DB
     ref_dir = config.REFERENCE_DATA_DIR
     if not ref_db.is_file():
+        if config.REQUIRE_REFERENCE_DATA:
+            raise RuntimeError(
+                "Required biodiversity reference database is missing")
         return []
 
     root = target / "reference_data"

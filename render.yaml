@@ -54,8 +54,11 @@ services:
         sync: false
       - key: GOOGLE_API_KEY
         sync: false
-      # Optional Auth0 SSO — see ops/AUTH0.md. Leave unset to use
-      # self-hosted email/password accounts only.
+      # Auth0 SSO — REQUIRED in this production configuration:
+      # FIELDPROOF_REQUIRE_AUTH0=1 below makes the service refuse to
+      # start without the DOMAIN/AUDIENCE/CLIENT_ID trio (see
+      # ops/AUTH0.md). Auth0 is optional only for local development,
+      # where password/API-key login remains available.
       - key: FIELDPROOF_AUTH0_DOMAIN
         sync: false
       - key: FIELDPROOF_AUTH0_AUDIENCE

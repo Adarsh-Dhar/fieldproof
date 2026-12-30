@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 import sys
 from pathlib import Path
@@ -70,8 +71,13 @@ def verify(snapshot: Path) -> tuple[list[str], dict]:
     if adk.is_file() and not _quick_check(adk):
         problems.append("adk_sessions.db failed quick_check")
 
-    # Biodiversity reference-data snapshot (optional — present when the
-    # deployment runs with FIELDPROOF_REFERENCE_DATA_DIR populated).
+    # Biodiversity reference-data snapshot. Optional for local
+    # development; mandatory when FIELDPROOF_REQUIRE_REFERENCE_DATA=1 —
+    # a deployment that requires reference data must not accept a
+    # backup that silently dropped it.
+    ref_required = os.getenv(
+        "FIELDPROOF_REQUIRE_REFERENCE_DATA", "0"
+    ).strip().lower() in ("1", "true", "yes")
     ref_root = snapshot / "reference_data"
     if ref_root.is_dir():
         ref_db = ref_root / "fieldproof_reference_data.sqlite"
@@ -84,6 +90,10 @@ def verify(snapshot: Path) -> tuple[list[str], dict]:
                      "reference_data_backup_manifest.json"):
             if not (ref_root / name).is_file():
                 problems.append(f"reference_data/{name} missing")
+    elif ref_required:
+        problems.append(
+            "reference_data/ snapshot missing "
+            "(FIELDPROOF_REQUIRE_REFERENCE_DATA=1)")
 
     for name in ("projects", "runs"):
         root = snapshot / name

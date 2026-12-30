@@ -3,9 +3,30 @@ __pycache__/
 *.py[cod]
 .venv/
 
-# Env / secrets
+# Environment and secrets
 .env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
 fieldproof/.env
+
+# Private keys
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+
+# Backups
+backups/
 local-backups/
 
 # Generated runs, local DB and logs

@@ -1,3 +1,35 @@
+# VCS / editor
+.git
+.gitignore
+.DS_Store
+
+# Dependencies and build output
 node_modules
 dist
+coverage
+*.tsbuildinfo
+
+# Environment and secrets — never bake local env files or keys into the
+# frontend image build context.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local databases and backup artifacts
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+backups/
+local-backups/
+
+# Logs and stray exports
 *.log

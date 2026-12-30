@@ -24,13 +24,17 @@ def _quarantine(path: Path, reason: str) -> Path:
         f"{path.name}.corrupt-{stamp}")
     try:
         path.replace(quarantined)
-    except OSError:
-        # If the rename fails, leave the file in place — read_state will
-        # keep reporting it as invalid rather than silently succeeding.
-        log.warning(
-            "Could not quarantine corrupt backup state %s (%s)",
-            path, reason)
-        return path
+    except OSError as exc:
+        # A corrupt state file that cannot be moved aside must stop the
+        # scheduler: returning the original path would let read_state()
+        # report {} and silently schedule a fresh backup cycle.
+        log.exception(
+            "Could not quarantine corrupt backup state %s",
+            path,
+        )
+        raise RuntimeError(
+            "Cannot safely quarantine corrupt backup state"
+        ) from exc
     log.warning(
         "Quarantined corrupt backup state %s -> %s (%s)",
         path, quarantined, reason)

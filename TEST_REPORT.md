@@ -1586,3 +1586,74 @@ reference-data readiness work.
   `FIELDPROOF_REQUIRE_REFERENCE_DATA`.
 - Workspace provisioning before enabling `FIELDPROOF_ENFORCE_TENANCY`
   (single-consultancy deployments should leave it off).
+
+## 19. Final review corrections — verification (2026-12-30)
+
+Baseline: `main` @ `6fec3286ccef98d24a29af9ef80f652b933f5288`
+(see `release/BASELINE.md`). Corrections applied on top of that commit;
+no features rebuilt or refactored.
+
+### Changes
+
+- `.gitignore` — now excludes `.env` / `.env.*` at any depth
+  (`.env.example` preserved), private keys (`*.pem`, `*.key`, `*.p12`,
+  `*.pfx`), SQLite files (`*.db`, `*.sqlite`, `*.sqlite3`, `*.db-wal`,
+  `*.db-shm`), `backups/` and `local-backups/`.
+- `frontend/.dockerignore` (new/extended) — keeps `node_modules`,
+  `dist`, env files, keys, databases, backups and logs out of the
+  frontend Docker build context.
+- `scripts/backup_scheduler.py` — `_quarantine()` now raises
+  `RuntimeError` when a corrupt state file cannot be renamed aside;
+  `read_state()` can no longer return `{}` and let scheduling continue
+  as if no state existed. The scheduler loop treats it as a failed
+  cycle (logged, retried) and never runs a backup on unreadable state.
+- `fieldproof/store.py` — `backup_reference_data()` raises
+  `RuntimeError` when `FIELDPROOF_REQUIRE_REFERENCE_DATA=1` and the
+  reference DB is missing; optional local-dev behaviour unchanged.
+- `scripts/verify_backup.py` — `verify()` reports a problem when
+  `reference_data/` is absent and `FIELDPROOF_REQUIRE_REFERENCE_DATA=1`;
+  optional mode still accepts snapshots without it.
+- `tests/test_backup_scheduler.py` — new regression test simulating a
+  failed `Path.replace()` during quarantine.
+- `tests/test_backup_reference_data.py` — four new tests covering
+  required/optional reference-data backup, verification and restore.
+- `ops/AUTH0.md` + `render.yaml` — corrected: Auth0 is optional for
+  local development but mandatory under the current production Render
+  configuration (`FIELDPROOF_REQUIRE_AUTH0=1`); self-registration is
+  disabled in production and password/API-key login is not the
+  production fallback.
+- `.github/workflows/ci.yml` — push triggers now include `release/**`.
+- `release/BASELINE.md` — records the real branch and commit hash.
+
+### Tests executed (this environment, `.venv` Python 3.13)
+
+- `python -m compileall -q fieldproof scripts evaluation tests` — clean.
+- `pytest tests -q` — **629 passed** (624 prior + 5 new regression tests).
+- Frontend `npm test` (vitest run) — **196 passed (29 files)**.
+- Frontend `npm run build` — clean production build.
+- `docker build -f Dockerfile.backend` — success (`fieldproof-backend:verify`).
+- `docker build` in `frontend/` — success (`fieldproof-web:verify`);
+  build context correctly excluded `node_modules`/`dist`/env files.
+- `gitleaks git --redact .` — 70 commits scanned, **no leaks found**.
+
+### Notes
+
+- An earlier full-suite run failed with mass `OSError: could not create
+  …` because the boot volume was temporarily 100% full; after space was
+  freed the identical suite passed 629/629. Not a code defect.
+- Docker verification images (`fieldproof-backend:verify`,
+  `fieldproof-web:verify`) are local-only and can be removed with
+  `docker rmi`.
+
+### Remaining manual/external actions (unchanged)
+
+- Auth0 tenant/SPA/API/Post Login Action setup per `ops/AUTH0.md`;
+  set `FIELDPROOF_AUTH0_*` on Render (required — `FIELDPROOF_REQUIRE_AUTH0=1`).
+- S3 bucket credentials + bucket versioning/encryption/lifecycle;
+  verify a restore drill.
+- Import + validate the reference DB on `/data` before enabling
+  `FIELDPROOF_REQUIRE_REFERENCE_DATA`.
+- Workspace provisioning before enabling `FIELDPROOF_ENFORCE_TENANCY`.
+- Qualified ecologist sign-off on the deployed rulebook; licence
+  decision; publication approval. Do NOT mark verified without the
+  real review.

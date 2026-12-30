@@ -95,6 +95,79 @@ def test_backup_without_reference_db_still_works(
     assert problems == []
 
 
+def test_backup_without_reference_db_fails_when_required(
+        tmp_path, monkeypatch):
+    """FIELDPROOF_REQUIRE_REFERENCE_DATA=1 must turn a missing reference
+    DB into a hard backup failure, not a silently incomplete snapshot."""
+    monkeypatch.setattr(config, "REQUIRE_REFERENCE_DATA", True)
+    monkeypatch.setattr(config, "REFERENCE_DATA_DIR", tmp_path / "none")
+    monkeypatch.setattr(config, "REFERENCE_DB",
+                        tmp_path / "none" / "fieldproof_reference_data.sqlite")
+    monkeypatch.setattr(config, "PROJECTS", tmp_path / "projects")
+    monkeypatch.setattr(config, "OUTPUT", tmp_path / "runs")
+    (tmp_path / "projects").mkdir()
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "projects" / "e.txt").write_text("evidence")
+    (tmp_path / "runs" / "r.txt").write_text("run")
+    with pytest.raises(RuntimeError, match="reference database"):
+        store.backup_all(tmp_path / "backups")
+
+
+def test_verify_fails_when_reference_data_required_but_absent(
+        tmp_path, monkeypatch):
+    """A snapshot with no reference_data/ tree must fail verification
+    when the deployment requires reference data."""
+    monkeypatch.setattr(config, "REFERENCE_DATA_DIR", tmp_path / "none")
+    monkeypatch.setattr(config, "REFERENCE_DB",
+                        tmp_path / "none" / "fieldproof_reference_data.sqlite")
+    monkeypatch.setattr(config, "PROJECTS", tmp_path / "projects")
+    monkeypatch.setattr(config, "OUTPUT", tmp_path / "runs")
+    (tmp_path / "projects").mkdir()
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "projects" / "e.txt").write_text("evidence")
+    (tmp_path / "runs" / "r.txt").write_text("run")
+    result = store.backup_all(tmp_path / "backups")
+    snap = Path(result["backup_dir"])
+    assert not (snap / "reference_data").exists()
+
+    monkeypatch.setenv("FIELDPROOF_REQUIRE_REFERENCE_DATA", "1")
+    problems, _ = verify_backup.verify(snap)
+    assert any("reference_data" in p for p in problems)
+
+    # Optional mode (local development) still accepts the same snapshot.
+    monkeypatch.delenv("FIELDPROOF_REQUIRE_REFERENCE_DATA")
+    problems, _ = verify_backup.verify(snap)
+    assert problems == []
+
+
+def test_verify_passes_with_reference_data_when_required(
+        ref_pack, tmp_path, monkeypatch):
+    monkeypatch.setenv("FIELDPROOF_REQUIRE_REFERENCE_DATA", "1")
+    result = store.backup_all(tmp_path / "backups")
+    snap = Path(result["backup_dir"])
+    problems, _ = verify_backup.verify(snap)
+    assert problems == []
+
+
+def test_restore_still_works_without_reference_data_when_optional(
+        tmp_path, monkeypatch):
+    """Optional local-dev backups restore cleanly with no reference pack."""
+    monkeypatch.setattr(config, "REFERENCE_DATA_DIR", tmp_path / "none")
+    monkeypatch.setattr(config, "REFERENCE_DB",
+                        tmp_path / "none" / "fieldproof_reference_data.sqlite")
+    monkeypatch.setattr(config, "PROJECTS", tmp_path / "projects")
+    monkeypatch.setattr(config, "OUTPUT", tmp_path / "runs")
+    (tmp_path / "projects").mkdir()
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "projects" / "e.txt").write_text("evidence")
+    (tmp_path / "runs" / "r.txt").write_text("run")
+    result = store.backup_all(tmp_path / "backups")
+    snap = Path(result["backup_dir"])
+    out = restore_mod.restore(snap, tmp_path / "restored")
+    assert (tmp_path / "restored" / "projects" / "e.txt").is_file()
+    assert "reference_data/" not in out["restored"]
+
+
 def test_verify_flags_missing_reference_metadata(ref_pack, tmp_path):
     result = store.backup_all(tmp_path / "backups")
     snap = Path(result["backup_dir"])
