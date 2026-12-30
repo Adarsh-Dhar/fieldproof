@@ -114,10 +114,23 @@ curl https://<service>.onrender.com/readyz    # readiness incl. degraded state
   directory/environment (`--verify-only` runs verification without
   writing). Never restore over live paths.
 - `scripts/backup_offsite.py` — encrypted snapshot → S3-compatible
-  bucket, verified by remote object size AND streamed SHA-256 (ETags are
-  not trusted). Env: `FIELDPROOF_BACKUP_S3_BUCKET`, `_S3_PREFIX`,
+  bucket, verified by remote object existence, size AND streamed
+  SHA-256 (ETags are not trusted; same-size corruption is rejected).
+  Env: `FIELDPROOF_BACKUP_S3_BUCKET`, `_S3_PREFIX`,
   `_S3_ENDPOINT_URL`, `FIELDPROOF_BACKUP_PASSPHRASE`,
-  `FIELDPROOF_BACKUP_RETENTION`. Requires `requirements-ops.txt`.
+  `FIELDPROOF_BACKUP_RETENTION`, plus standard AWS credentials
+  (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`)
+  or the endpoint's own credential mechanism. Requires
+  `requirements-ops.txt`.
+- Backups include the biodiversity reference pack when
+  `FIELDPROOF_REFERENCE_DATA_DIR` is populated: the reference SQLite DB
+  (via the SQLite backup API), `source_inventory.csv`, `sources.json`,
+  `reports/` (dataset manifests, acquisition status, licence/access
+  ledger) and `schemas/`. Raw third-party payloads under `raw/` are
+  deliberately excluded — redistribution rights are not established for
+  every source; rebuild them per `docs/DATA_SOURCES.md`. On restore,
+  point `FIELDPROOF_REFERENCE_DATA_DIR` at the restored
+  `reference_data/` tree and re-run `reference_data/validate_pack.py`.
 - Scheduled backups: the API process runs `scripts/backup_scheduler.py`
   when `FIELDPROOF_BACKUP_INTERVAL_SECONDS` > 0 (render.yaml: 21600 =
   6 h, retry 900 s, state in `/data/backup_state.json`). It backs up

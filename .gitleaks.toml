@@ -1,0 +1,16 @@
+title = "FieldProof gitleaks config"
+
+# Extends the default ruleset. The only allowlisted "secrets" are
+# UUID-shaped values: GBIF dataset keys (e.g. in reference_data/sources.json
+# and tests/reference_data/) are public dataset identifiers, not
+# credentials. Real API keys/tokens do not match a bare UUID pattern.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "GBIF dataset keys are public UUID identifiers, not secrets"
+regexTarget = "secret"
+regexes = [
+  '''^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$''',
+]

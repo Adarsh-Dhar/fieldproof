@@ -299,8 +299,21 @@ Architecture and agent details:
   safe-degradation policy.
 - [`docs/EVALUATION.md`](docs/EVALUATION.md) — synthetic benchmark methodology and
   interpretation limits.
+- [`docs/QUICKSTART.md`](docs/QUICKSTART.md) — shortest path to a running system.
+- [`docs/BACKUP.md`](docs/BACKUP.md) — backup contents, verification, off-site
+  encryption/checksums, scheduler and restore drills.
+- [`docs/PRIVACY.md`](docs/PRIVACY.md) — sensitive-location handling, access
+  tiers and data minimisation.
+- [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) — audit pipeline, finding classes
+  and rulebook sign-off governance.
+- [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) — biodiversity reference
+  sources, licence enforcement and refresh procedure.
 - [`docs/THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md) — direct dependency and
-  external-service disclosure.
+  external-service disclosure (summary: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).
+- [`SECURITY.md`](SECURITY.md) — vulnerability reporting and security posture.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — dev setup, test commands and ground rules.
+- [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md) — honest list of what this
+  release does not do.
 
 To generate a local package inventory (including npm lockfile transitive
 packages and Python license metadata available in the active environment):

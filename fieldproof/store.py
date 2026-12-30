@@ -229,11 +229,100 @@ def restore_db(src: Path, dest: Path) -> Path:
     return dest
 
 
+REFERENCE_BACKUP_FILES = (
+    "source_inventory.csv",
+    "sources.json",
+)
+REFERENCE_BACKUP_DIRS = ("reports", "schemas")
+
+
+def _backup_sqlite_file(src: Path, dest: Path) -> None:
+    """Consistent copy of an arbitrary SQLite DB via the backup API."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    s = sqlite3.connect(str(src))
+    try:
+        d = sqlite3.connect(str(dest))
+        try:
+            s.backup(d)
+        finally:
+            d.close()
+    finally:
+        s.close()
+
+
+def backup_reference_data(target: Path) -> list[str]:
+    """Snapshot the external biodiversity reference pack.
+
+    Includes the reference SQLite DB (via the backup API), the source
+    inventory, dataset manifests, acquisition status reports and licence /
+    attribution metadata. Raw third-party payloads under ``raw/`` are NOT
+    copied — redistribution rights are not established for every source;
+    the manifests record provenance so the pack can be rebuilt.
+
+    Returns the list of written paths (relative to `target`). Returns []
+    when no reference database is present (e.g. dev machines).
+    """
+    import hashlib
+
+    ref_db = config.REFERENCE_DB
+    ref_dir = config.REFERENCE_DATA_DIR
+    if not ref_db.is_file():
+        return []
+
+    root = target / "reference_data"
+    root.mkdir(parents=True, exist_ok=True)
+    written = []
+
+    db_copy = root / "fieldproof_reference_data.sqlite"
+    _backup_sqlite_file(ref_db, db_copy)
+    written.append(str(db_copy))
+
+    for name in REFERENCE_BACKUP_FILES:
+        src = ref_dir / name
+        if src.is_file():
+            dst = root / name
+            shutil.copy2(src, dst)
+            written.append(str(dst))
+
+    for dirname in REFERENCE_BACKUP_DIRS:
+        src_dir = ref_dir / dirname
+        if not src_dir.is_dir():
+            continue
+        dst_dir = root / dirname
+        shutil.copytree(
+            src_dir, dst_dir,
+            ignore=shutil.ignore_patterns("*.db", "*.db-wal", "*.db-shm"))
+        written.append(str(dst_dir))
+
+    digest = hashlib.sha256()
+    with db_copy.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+
+    manifest = {
+        "reference_db": str(db_copy),
+        "reference_db_sha256": digest.hexdigest(),
+        "source_dir": str(ref_dir),
+        "files": [str(p) for p in sorted(root.rglob("*")) if p.is_file()],
+        "note": ("Raw third-party source payloads (reference_data/raw/) "
+                 "are intentionally excluded: redistribution rights are "
+                 "not established for every dataset. Rebuild them with "
+                 "reference_data/download_sources.py --all-open, "
+                 "normalize_sources.py and import_into_sqlite.py."),
+    }
+    manifest_path = root / "reference_data_backup_manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2))
+    written.append(str(manifest_path))
+    return written
+
+
 def backup_all(dest_dir: Path) -> dict:
     """Backup fieldproof.db, adk_sessions.db and project evidence dirs.
 
     Returns a manifest of what was written. Project evidence and run
     snapshots are copied as files (they are immutable once written).
+    When a biodiversity reference database is configured it is snapshotted
+    under ``reference_data/`` via backup_reference_data().
     """
     dest_dir = Path(dest_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
@@ -269,6 +358,8 @@ def backup_all(dest_dir: Path) -> dict:
                         ignore=shutil.ignore_patterns("*.db", "*.db-wal",
                                                       "*.db-shm"))
         written.append(str(dst_root))
+
+    written.extend(backup_reference_data(target))
     return {"backup_dir": str(target), "files": written}
 
 

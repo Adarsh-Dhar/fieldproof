@@ -1,5 +1,52 @@
 # FieldProof — Full Agent Test Report
 
+## Release-candidate verification — v0.1.0-beta (2026-12-30)
+
+All results below were **actually executed** on the release-candidate
+working tree (see `release/VERSION`, `git log` for the commit). Nothing
+in this section is projected or carried over from earlier runs. The
+historical sections below (§1 onward, dated 2026-12-21) describe earlier
+test campaigns and predate this commit; live-model results there are
+historical evidence only.
+
+| Check | Command | Result |
+|---|---|---|
+| Python compile | `python -m compileall -q fieldproof scripts evaluation tests` | PASS (no output) |
+| Backend tests | `python -m pytest tests -q` | **624 passed**, 0 failed (552 s) |
+| Frontend install | `cd frontend && npm ci` | PASS |
+| Frontend tests | `npm test -- --run` | **196 passed** (29 files) |
+| Frontend build | `npm run build` | PASS (`tsc -b && vite build`; chunk-size warning only) |
+| Compose config | `docker compose config -q` | PASS |
+| Docker build | `docker compose build` | PASS — `fieldproof-api` + `fieldproof-web` images built (first attempt failed at image export on a full Docker host disk; `docker builder prune` freed space and the rebuild succeeded) |
+| Secret scan | `gitleaks git . --config .gitleaks.toml` | **no leaks found** (8 initial hits were GBIF public dataset-key UUIDs, allowlisted) |
+
+Focused suites re-run after the final code change (backup reference-data
++ scheduler quarantine): `tests/test_backup_reference_data.py` (6),
+`tests/test_backup_scheduler.py` (12), `tests/test_backup_offsite.py`
+(9), `tests/test_evaluation_harness.py`, `tests/test_reference_readiness.py`,
+`tests/reference_data/test_reference_licensing.py`,
+`tests/test_biodiversity_privacy.py` — **71 passed**.
+
+New coverage added in this pass:
+
+- `store.backup_reference_data()` — reference SQLite DB via the backup
+  API, source inventory, dataset manifests (`reports/`, `schemas/`),
+  acquisition status and licence/attribution metadata; raw third-party
+  payloads excluded; `reference_data_backup_manifest.json` written.
+- `verify_backup.py` — quick_check + required-metadata checks for the
+  `reference_data/` snapshot section; `restore.py` restores it.
+- `backup_scheduler.read_state()` — malformed JSON / non-object state /
+  unparseable `last_success_at` quarantined to `*.corrupt-<UTC>` and
+  treated as "no valid state" (fresh verified backup runs); state I/O
+  errors propagate as failures, never silent success.
+
+Not executed (by design — no live credentials/side effects in CI or this
+run): live Gemini audits, Auth0 round-trips, real S3 uploads, NBN/GBIF
+live downloads. See `docs/EVALUATION.md` and `ops/DEPLOY.md` for the
+manual procedures.
+
+---
+
 Date: 2026-12-21
 Workspace: `/Users/adarsh/Documents/fieldproof-zyrelix`
 Model under test: `gemini-3.1-flash-lite` (free tier, `GOOGLE_API_KEY` from `.env`)

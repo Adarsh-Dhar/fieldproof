@@ -13,11 +13,63 @@ from scripts.backup_offsite import run_backup
 log = logging.getLogger("fieldproof.backups")
 
 
+def _quarantine(path: Path, reason: str) -> Path:
+    """Move an unusable state file aside so a fresh backup can run.
+
+    The corrupt file is preserved (never deleted) for inspection; the
+    timestamped name avoids clobbering earlier quarantined files.
+    """
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    quarantined = path.with_name(
+        f"{path.name}.corrupt-{stamp}")
+    try:
+        path.replace(quarantined)
+    except OSError:
+        # If the rename fails, leave the file in place — read_state will
+        # keep reporting it as invalid rather than silently succeeding.
+        log.warning(
+            "Could not quarantine corrupt backup state %s (%s)",
+            path, reason)
+        return path
+    log.warning(
+        "Quarantined corrupt backup state %s -> %s (%s)",
+        path, quarantined, reason)
+    return quarantined
+
+
 def read_state(path: Path) -> dict:
+    """Read scheduler state; {} when absent or unusable.
+
+    Malformed JSON or a non-object payload is quarantined and treated as
+    'no valid successful state' so the loop schedules a fresh verified
+    backup. I/O errors propagate — they must never be mistaken for a
+    successful backup.
+    """
     if not path.exists():
         return {}
 
-    return json.loads(path.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        if isinstance(exc, OSError):
+            raise
+        _quarantine(path, f"invalid JSON: {exc}")
+        return {}
+
+    if not isinstance(data, dict):
+        _quarantine(path, "state is not a JSON object")
+        return {}
+
+    last_success = data.get("last_success_at")
+    if last_success:
+        try:
+            datetime.fromisoformat(
+                str(last_success).replace("Z", "+00:00"))
+        except ValueError:
+            _quarantine(path, "unparseable last_success_at")
+            return {}
+
+    return data
 
 
 def write_state(path: Path, data: dict) -> None:

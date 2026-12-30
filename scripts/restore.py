@@ -55,7 +55,7 @@ def restore(snapshot: Path, output_dir: Path) -> dict:
         _restore_sqlite(src_adk, output_dir / "adk_sessions.db")
         restored.append("adk_sessions.db")
 
-    for name in ("projects", "runs"):
+    for name in ("projects", "runs", "reference_data"):
         src_root = snapshot / name
         if not src_root.is_dir():
             continue

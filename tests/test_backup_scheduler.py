@@ -116,6 +116,74 @@ def test_state_survives_restart(sched_env, monkeypatch):
     assert calls == [1]
 
 
+def test_corrupt_state_json_is_quarantined_and_backups_run(
+        sched_env, monkeypatch):
+    """Malformed state must not crash or fake success: it is moved aside
+    and a fresh verified backup is triggered."""
+    calls = []
+    monkeypatch.setattr(bs, "run_backup",
+                        lambda *a, **k: calls.append(1) or {"key": "kq"})
+    config.BACKUP_STATE_FILE.write_text("{not valid json")
+    _run_loop(config.BACKUP_STATE_FILE)
+    assert calls == [1]
+    quarantined = list(config.BACKUP_STATE_FILE.parent.glob(
+        "backup_state.json.corrupt-*"))
+    assert len(quarantined) == 1
+    # The corrupt bytes are preserved for inspection, not deleted.
+    assert "not valid json" in quarantined[0].read_text()
+    state = json.loads(config.BACKUP_STATE_FILE.read_text())
+    assert state["status"] == "success"
+
+
+def test_non_object_state_is_quarantined(sched_env, monkeypatch):
+    calls = []
+    monkeypatch.setattr(bs, "run_backup",
+                        lambda *a, **k: calls.append(1) or {"key": "kq2"})
+    config.BACKUP_STATE_FILE.write_text('["a", "list"]')
+    _run_loop(config.BACKUP_STATE_FILE)
+    assert calls == [1]
+    assert list(config.BACKUP_STATE_FILE.parent.glob(
+        "backup_state.json.corrupt-*"))
+
+
+def test_state_with_bad_timestamp_is_quarantined(sched_env, monkeypatch):
+    calls = []
+    monkeypatch.setattr(bs, "run_backup",
+                        lambda *a, **k: calls.append(1) or {"key": "kq3"})
+    config.BACKUP_STATE_FILE.write_text(json.dumps(
+        {"last_success_at": "not-a-timestamp", "status": "success"}))
+    _run_loop(config.BACKUP_STATE_FILE)
+    assert calls == [1]
+    assert list(config.BACKUP_STATE_FILE.parent.glob(
+        "backup_state.json.corrupt-*"))
+
+
+def test_state_read_io_error_is_not_treated_as_success(
+        sched_env, monkeypatch):
+    """An unreadable state file must surface as a failure (retry), never
+    silently schedule-or-skip as if a backup had succeeded."""
+    attempts = []
+
+    def flaky(*a, **k):
+        attempts.append(1)
+        raise RuntimeError("should not be reached while state unreadable")
+
+    monkeypatch.setattr(bs, "run_backup", flaky)
+
+    real_read = bs.read_state
+
+    def boom(path):
+        raise PermissionError("disk gone")
+
+    monkeypatch.setattr(bs, "read_state", boom)
+    sleeps = []
+    _run_loop(config.BACKUP_STATE_FILE, sleeps=sleeps)
+    monkeypatch.setattr(bs, "read_state", real_read)
+    assert attempts == []
+    assert sleeps and sleeps[0] == 900  # retried as a failure
+    assert not config.BACKUP_STATE_FILE.exists()
+
+
 def test_interval_under_one_hour_rejected(sched_env):
     with pytest.raises(ValueError, match="at least one hour"):
         asyncio.run(bs.backup_loop(60, 900, config.BACKUP_STATE_FILE))
