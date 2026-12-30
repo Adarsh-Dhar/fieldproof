@@ -8,7 +8,7 @@
 - **Verification status:** `pending_ecologist_review`
 - **Rulebook version:** FieldProof Freshwater fish survey rulebook v0.1 (prototype)
 - **Rulebook file:** `fieldproof/surveys/rules/freshwater_fish.yaml`
-- **Rulebook SHA-256:** `ed6b9e55f81d6112fa948c3b45575e160d90eda40e6cb55ed3a69bc0be5c029f`
+- **Rulebook SHA-256:** `a25d3f64949c0780dfa9935e615cdac9fef5a183c6882a9d427f1d784c6d5b04`
 - **Protocol rules encoded:** False
 
 ## 1. Rulebook YAML (verbatim)
@@ -33,6 +33,10 @@ rules:
   - {id: FISH-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
   - {id: FISH-RECORD-DOC, title: "Records carry the required documentation fields", rule_type: required_documentation}
   - {id: FISH-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - id: FISH-WATER-TEMP
+    title: "Electric-fishing water temperature within EA limits (18C salmonids / 20C coarse)"
+    rule_type: guidance_condition
+    source: {organization: "Environment Agency", document: "Electrofishing SOP (SD22)", section: "water temperature"}
   - {id: FISH-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: FISH-ID, title: "Record identifiers are unique", rule_type: required_documentation}
   - {id: FISH-LINK, title: "Records link to their units and visits correctly", rule_type: required_documentation}
@@ -45,7 +49,7 @@ rules:
   - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
 ```
 
-17 rules defined. Rule IDs declared in the YAML: 17.
+18 rules defined. Rule IDs declared in the YAML: 18.
 
 ## 2. Evidence schema
 
@@ -65,7 +69,7 @@ Rule IDs the module code can emit:
 
 ## 4. Guidance sources
 
-- Environment Agency — https://www.gov.uk/government/organisations/environment-agency (**listed only — not encoded into deterministic checks**)
+- Environment Agency electrofishing SOP (SD22) — https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/806271/EA_electrofishing_SOP.pdf (encoded into checks)
 
 ## 5. AI-agent constraints
 
@@ -155,7 +159,7 @@ Otherwise set accept=true.
 | Professional qualification / registration | |
 | Registration body & number | |
 | Rulebook file reviewed | `freshwater_fish.yaml` |
-| Rulebook SHA-256 | `ed6b9e55f81d6112fa948c3b45575e160d90eda40e6cb55ed3a69bc0be5c029f` |
+| Rulebook SHA-256 | `a25d3f64949c0780dfa9935e615cdac9fef5a183c6882a9d427f1d784c6d5b04` |
 | Guidance documents reviewed | |
 | Approved conditions or required changes | |
 | Decision | approved / approved_with_conditions / changes_required |

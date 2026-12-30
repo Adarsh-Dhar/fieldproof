@@ -8,7 +8,7 @@
 - **Verification status:** `pending_ecologist_review`
 - **Rulebook version:** FieldProof Dormouse nest-tube survey rulebook v0.1 (prototype)
 - **Rulebook file:** `fieldproof/surveys/rules/dormice.yaml`
-- **Rulebook SHA-256:** `6b16653635725924d5025f1d3be92a33811b4b5c4cbe58548ac9381435c477bf`
+- **Rulebook SHA-256:** `d6b57b503ded8d7d79b991cce1bf2e75e9160a94b3fbaceca3f3bb5fe69553ee`
 - **Protocol rules encoded:** False
 
 ## 1. Rulebook YAML (verbatim)
@@ -33,6 +33,14 @@ rules:
   - {id: DOR-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
   - {id: DOR-RECORD-DOC, title: "Records carry the required documentation fields", rule_type: required_documentation}
   - {id: DOR-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - id: DOR-ACTIVE-SEASON
+    title: "Visits fall within the dormouse active season (May-October)"
+    rule_type: guidance_condition
+    source: {organization: "PTES", document: "Surveying dormice in different habitats / Dormouse Conservation Handbook (2025)", section: "survey season"}
+  - id: DOR-TUBE-COUNT
+    title: "Nest-tube effort approaches the recommended minimum (~50 tubes)"
+    rule_type: guidance_condition
+    source: {organization: "PTES", document: "Dormouse Conservation Handbook (2025)", section: "nest tubes"}
   - {id: DOR-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: DOR-ID, title: "Record identifiers are unique", rule_type: required_documentation}
   - {id: DOR-LINK, title: "Records link to their units and visits correctly", rule_type: required_documentation}
@@ -45,7 +53,7 @@ rules:
   - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
 ```
 
-17 rules defined. Rule IDs declared in the YAML: 17.
+19 rules defined. Rule IDs declared in the YAML: 19.
 
 ## 2. Evidence schema
 
@@ -65,7 +73,7 @@ Rule IDs the module code can emit:
 
 ## 4. Guidance sources
 
-- PTES dormouse monitoring — https://ptes.org/ (**listed only — not encoded into deterministic checks**)
+- PTES dormouse monitoring / Dormouse Conservation Handbook (2025) — https://ptes.org/campaigns/dormice/surveying-and-monitoring-hazel-dormice/ (encoded into checks)
 
 ## 5. AI-agent constraints
 
@@ -155,7 +163,7 @@ Otherwise set accept=true.
 | Professional qualification / registration | |
 | Registration body & number | |
 | Rulebook file reviewed | `dormice.yaml` |
-| Rulebook SHA-256 | `6b16653635725924d5025f1d3be92a33811b4b5c4cbe58548ac9381435c477bf` |
+| Rulebook SHA-256 | `d6b57b503ded8d7d79b991cce1bf2e75e9160a94b3fbaceca3f3bb5fe69553ee` |
 | Guidance documents reviewed | |
 | Approved conditions or required changes | |
 | Decision | approved / approved_with_conditions / changes_required |

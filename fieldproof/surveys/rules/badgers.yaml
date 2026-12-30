@@ -17,6 +17,10 @@ rules:
   - {id: BDG-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
   - {id: BDG-RECORD-DOC, title: "Records carry the required documentation fields", rule_type: required_documentation}
   - {id: BDG-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - id: BDG-BAIT-MARKING-WINDOW
+    title: "Bait-marking visits fall within the published windows (Feb-Apr or Oct-Nov)"
+    rule_type: guidance_condition
+    source: {organization: "Natural England", document: "Badgers: advice for making planning decisions (standing advice)", section: "survey timetable"}
   - {id: BDG-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: BDG-ID, title: "Record identifiers are unique", rule_type: required_documentation}
   - {id: BDG-LINK, title: "Records link to their units and visits correctly", rule_type: required_documentation}

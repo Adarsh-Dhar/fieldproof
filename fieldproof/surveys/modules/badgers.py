@@ -1,11 +1,40 @@
 """England badger sett survey: evidence-traceability prototype."""
 from pathlib import Path
 
+from ... import checks
+from ...ingest import records
+from .. import common as c
 from ..base import SurveyModule
 from .. import prototype as p
 
+
+def _bait_marking_window(run):
+    """Bait-marking territory surveys: Feb-Apr or Oct-Nov only.
+
+    Source: Natural England standing advice 'Badgers: advice for making
+    planning decisions', survey timetable (Table 2). Applies only when the
+    recorded method is bait marking; other sett-survey methods are not
+    window-restricted by that source.
+    """
+    out = []
+    for v in records(run, "survey"):
+        if "bait" not in c.val(v, "method").lower():
+            continue
+        day = c.parse_date(v.get("survey_date"))
+        if day is None:
+            continue
+        if not ((2 <= day.month <= 4) or (10 <= day.month <= 11)):
+            out.append(checks.review(
+                "timing", "BDG-BAIT-MARKING-WINDOW", v["id"], "medium",
+                f"{v['id']}: bait-marking visit outside the published "
+                "windows (Feb-Apr or Oct-Nov, NE standing advice)",
+                [v["id"]]))
+    return out
+
+
 CFG = {
     "prefix": "BDG",
+    "extra_checks": {"timing": _bait_marking_window},
     "unit": {"kind": "sett", "label": "sett", "established": "established_at"},
     "record": {
         "kind": "sett_check", "filename": "sett_checks.csv",
@@ -55,8 +84,9 @@ MODULE = SurveyModule(
         "(spoil, latrines, footprints, bedding). A sign on one visit shows "
         "use on that occasion only; an empty check is a non-detection on "
         "that visit, not proof a sett is disused."),
-    guidance_sources=({"title": "Natural England standing advice",
-                       "url": "https://www.gov.uk/government/organisations/natural-england",
-                       "encoded": False},),
+    guidance_sources=(
+        {"title": "Natural England standing advice: badgers",
+         "url": "https://www.gov.uk/guidance/badgers-advice-for-making-planning-decisions",
+         "encoded": True},),
     generic_query_terms=frozenset({"badger", "badgers"}),
 )

@@ -1,11 +1,49 @@
 """England freshwater fish survey: evidence-traceability prototype."""
 from pathlib import Path
 
+from ... import checks
+from ...ingest import records
+from .. import common as c
 from ..base import SurveyModule
 from .. import prototype as p
 
+# Genera treated as salmonids for the EA electric-fishing temperature limit.
+SALMONID_GENERA = {"salmo", "salvelinus", "coregonus", "thymallus"}
+
+
+def _water_temperature(run):
+    """EA electric-fishing SOP: avoid extremes of water temperature.
+
+    Maximum water temperature 20C for coarse fish, 18C for salmonids
+    (EA electrofishing SOP, SD22). Only evaluated for records whose method
+    is electric fishing; other methods have no encoded temperature rule.
+    """
+    out = []
+    for r in records(run, "record"):
+        if "electric" not in c.val(r, "method").lower():
+            continue
+        temp = checks.number(r.get("water_temperature"))
+        if temp is None:
+            out.append(checks.review(
+                "methodology", "FISH-WATER-TEMP", r["id"], "medium",
+                f"{r['id']}: electric-fishing record has no water "
+                "temperature; EA guidance sets maxima (18C salmonids, "
+                "20C coarse)", [r["id"]]))
+            continue
+        genus = c.val(r, "species").split(" ", 1)[0].lower()
+        limit = 18 if genus in SALMONID_GENERA else 20
+        if temp > limit:
+            out.append(checks.finding(
+                "methodology", "FISH-WATER-TEMP", r["id"], "high",
+                f"{r['id']}: water temperature {temp:g}C exceeds the EA "
+                f"{limit}C limit for {'salmonids' if limit == 18 else 'coarse fish'}",
+                [r["id"]]))
+    return out
+
+
 CFG = {
     "prefix": "FISH",
+    "extra_checks": {"methodology": _water_temperature},
     "unit": {"kind": "waterbody", "label": "waterbody"},
     "record": {
         "kind": "record", "filename": "fish_records.csv",
@@ -43,7 +81,9 @@ RECORD = p.table("record", "fish_records.csv",
                       "species": ("species", "species_scientific_name",
                                   "scientific_name", "taxon"),
                       "count": ("count", "total", "individuals"),
-                      "life_stage": ("life_stage", "size_class")})
+                      "life_stage": ("life_stage", "size_class"),
+                      "water_temperature": ("water_temperature",
+                                            "water_temp", "temperature")})
 
 MODULE = SurveyModule(
     id="england.freshwater_fish_survey",
@@ -63,8 +103,9 @@ MODULE = SurveyModule(
         "record shows that species in that waterbody on that occasion "
         "only; a species not recorded was not detected, which is not "
         "proof of absence. Catchability differs between methods."),
-    guidance_sources=({"title": "Environment Agency",
-                       "url": "https://www.gov.uk/government/organisations/environment-agency",
-                       "encoded": False},),
+    guidance_sources=(
+        {"title": "Environment Agency electrofishing SOP (SD22)",
+         "url": "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/806271/EA_electrofishing_SOP.pdf",
+         "encoded": True},),
     generic_query_terms=frozenset({"fish", "freshwater fish"}),
 )

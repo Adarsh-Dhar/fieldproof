@@ -8,7 +8,7 @@
 - **Verification status:** `pending_ecologist_review`
 - **Rulebook version:** FieldProof Butterfly transect survey rulebook v0.1 (prototype)
 - **Rulebook file:** `fieldproof/surveys/rules/butterfly_transects.yaml`
-- **Rulebook SHA-256:** `a134bb3f02e948dadaa8a2cb4f4b4f2b3019dd89e4047fb86fa06a7f30ebbd6f`
+- **Rulebook SHA-256:** `aaf74993686ea63eff1c9dd87ac0781ac1c5b957d943a8efacf08c5c8da570c8`
 - **Protocol rules encoded:** False
 
 ## 1. Rulebook YAML (verbatim)
@@ -33,6 +33,10 @@ rules:
   - {id: BFT-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
   - {id: BFT-RECORD-DOC, title: "Records carry the required documentation fields", rule_type: required_documentation}
   - {id: BFT-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - id: BFT-SEASON
+    title: "Visits fall within the UKBMS main transect season (April-September)"
+    rule_type: guidance_condition
+    source: {organization: "UKBMS", document: "G2 Transect field guidance notes", section: "when to make transect counts"}
   - {id: BFT-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: BFT-ID, title: "Record identifiers are unique", rule_type: required_documentation}
   - {id: BFT-LINK, title: "Records link to their units and visits correctly", rule_type: required_documentation}
@@ -46,7 +50,7 @@ rules:
   - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
 ```
 
-18 rules defined. Rule IDs declared in the YAML: 18.
+19 rules defined. Rule IDs declared in the YAML: 19.
 
 ## 2. Evidence schema
 
@@ -65,6 +69,7 @@ Rule IDs the module code can emit:
 
 ## 4. Guidance sources
 
+- UKBMS G2 Transect field guidance notes — https://ukbms.org/sites/default/files/downloads/UKBMS%20G2%20Transect%20field%20guidance%20%20notes.pdf (encoded into checks)
 - Butterfly Conservation — https://butterfly-conservation.org/ (**listed only — not encoded into deterministic checks**)
 
 ## 5. AI-agent constraints
@@ -155,7 +160,7 @@ Otherwise set accept=true.
 | Professional qualification / registration | |
 | Registration body & number | |
 | Rulebook file reviewed | `butterfly_transects.yaml` |
-| Rulebook SHA-256 | `a134bb3f02e948dadaa8a2cb4f4b4f2b3019dd89e4047fb86fa06a7f30ebbd6f` |
+| Rulebook SHA-256 | `aaf74993686ea63eff1c9dd87ac0781ac1c5b957d943a8efacf08c5c8da570c8` |
 | Guidance documents reviewed | |
 | Approved conditions or required changes | |
 | Decision | approved / approved_with_conditions / changes_required |

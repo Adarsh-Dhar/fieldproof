@@ -209,5 +209,14 @@ def integrity(cfg):
 
 
 def checks_for(cfg):
-    return {"coverage": coverage(cfg), "timing": timing(cfg),
-            "methodology": methodology(cfg), "integrity": integrity(cfg)}
+    out = {"coverage": coverage(cfg), "timing": timing(cfg),
+           "methodology": methodology(cfg), "integrity": integrity(cfg)}
+    # Modules may attach bespoke, sourced checks to a node:
+    #   "extra_checks": {"methodology": fn}  (fn(run) -> [findings])
+    for node, fn in (cfg.get("extra_checks") or {}).items():
+        base = out[node]
+
+        def wrapped(run, base=base, fn=fn):
+            return base(run) + fn(run)
+        out[node] = wrapped
+    return out

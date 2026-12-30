@@ -62,7 +62,25 @@ def methodology(run):
         "MAC-REPORT-TAXONOMY": (
             "the taxonomic resolution or identification source",
             ("taxonomic", "identification", "resolution"))})
+    out += _sampling_season(run)
     return out + c.protocol_not_assessed("MAC-PROTOCOL-NOT-ASSESSED")
+
+
+def _sampling_season(run):
+    """RIVPACS reference covers spring/summer/autumn; winter is not
+    adequately represented and winter samples are not recommended
+    (EA LIT 11610 freshwater macro-invertebrate sampling guidance).
+    """
+    out = []
+    for v in records(run, "survey"):
+        day = c.parse_date(v.get("survey_date"))
+        if day is not None and day.month in (12, 1, 2):
+            out.append(checks.review(
+                "methodology", "MAC-SEASON", v["id"], "medium",
+                f"{v['id']}: winter visit; RIVPACS reference data do not "
+                "adequately represent winter sampling — confirm the "
+                "survey purpose allows it", [v["id"]]))
+    return out
 
 
 def integrity(run):
@@ -153,9 +171,14 @@ MODULE = SurveyModule(
         "from each sample. An identification belongs to its sample only; "
         "a taxon absent from the identifications was not recorded, which "
         "is not proof of absence. Taxonomic resolution varies by analyst."),
-    guidance_sources=({"title": "Freshwater Biological Association",
-                       "url": "https://www.fba.org.uk/",
-                       "encoded": False},),
+    guidance_sources=(
+        {"title": "EA LIT 11610 Freshwater macro-invertebrate sampling "
+                   "in rivers (RIVPACS guidance)",
+         "url": "https://wiki.therrc.co.uk/images/c/cd/LIT%2B11610%2B-%2BFreshwater%2Bmacro-invertebrate%2Bsampling%2Bin%2Brivers%2B09-12-2017.pdf",
+         "encoded": True},
+        {"title": "Freshwater Biological Association",
+         "url": "https://www.fba.org.uk/",
+         "encoded": False},),
     generic_query_terms=frozenset({"macroinvertebrate",
                                     "macroinvertebrates",
                                     "invertebrate", "invertebrates"}),

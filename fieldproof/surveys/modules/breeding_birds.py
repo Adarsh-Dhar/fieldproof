@@ -38,7 +38,25 @@ def methodology(run):
         "BRD-REPORT-CODES": ("the source of breeding behaviour codes",
                              ("breeding code", "behaviour code", "evidence code"))})
     out += _visit_effort(run)
+    out += _season(run)
     return out + c.protocol_not_assessed("BRD-PROTOCOL-NOT-ASSESSED")
+
+
+def _season(run):
+    """Breeding bird surveys target the breeding season (roughly March to
+    July in England). Bird Survey Guidelines; flagged as review because the
+    breeding season varies with species and latitude.
+    """
+    out = []
+    for v in records(run, "survey"):
+        day = c.parse_date(v.get("survey_date"))
+        if day is not None and not (3 <= day.month <= 7):
+            out.append(checks.review(
+                "methodology", "BRD-SEASON", v["id"], "medium",
+                f"{v['id']}: visit outside the typical breeding season "
+                "(March-July); confirm the survey objective allows it",
+                [v["id"]]))
+    return out
 
 
 def _visit_effort(run):

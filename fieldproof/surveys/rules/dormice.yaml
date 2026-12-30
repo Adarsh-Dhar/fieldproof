@@ -17,6 +17,14 @@ rules:
   - {id: DOR-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
   - {id: DOR-RECORD-DOC, title: "Records carry the required documentation fields", rule_type: required_documentation}
   - {id: DOR-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - id: DOR-ACTIVE-SEASON
+    title: "Visits fall within the dormouse active season (May-October)"
+    rule_type: guidance_condition
+    source: {organization: "PTES", document: "Surveying dormice in different habitats / Dormouse Conservation Handbook (2025)", section: "survey season"}
+  - id: DOR-TUBE-COUNT
+    title: "Nest-tube effort approaches the recommended minimum (~50 tubes)"
+    rule_type: guidance_condition
+    source: {organization: "PTES", document: "Dormouse Conservation Handbook (2025)", section: "nest tubes"}
   - {id: DOR-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: DOR-ID, title: "Record identifiers are unique", rule_type: required_documentation}
   - {id: DOR-LINK, title: "Records link to their units and visits correctly", rule_type: required_documentation}

@@ -8,7 +8,7 @@
 - **Verification status:** `pending_ecologist_review`
 - **Rulebook version:** FieldProof Pollinator survey rulebook v0.1 (prototype)
 - **Rulebook file:** `fieldproof/surveys/rules/pollinators.yaml`
-- **Rulebook SHA-256:** `c7cd04ab3d6713f210548890d18a3f27a7f62fd1c07af9ba555832dfde962d1a`
+- **Rulebook SHA-256:** `e0f046245480dcfa83477b94e1b1554a5f012ad0afdcfb347ad45d5b3b270d81`
 - **Protocol rules encoded:** False
 
 ## 1. Rulebook YAML (verbatim)
@@ -33,6 +33,10 @@ rules:
   - {id: POL-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
   - {id: POL-RECORD-DOC, title: "Records carry the required documentation fields", rule_type: required_documentation}
   - {id: POL-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - id: POL-FIT-WINDOW
+    title: "Visits fall within the UK PoMS FIT count window (1 April - 30 September)"
+    rule_type: guidance_condition
+    source: {organization: "UK PoMS", document: "FIT Count survey guidance v7", section: "planning your FIT count"}
   - {id: POL-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: POL-ID, title: "Record identifiers are unique", rule_type: required_documentation}
   - {id: POL-LINK, title: "Records link to their units and visits correctly", rule_type: required_documentation}
@@ -45,7 +49,7 @@ rules:
   - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
 ```
 
-17 rules defined. Rule IDs declared in the YAML: 17.
+18 rules defined. Rule IDs declared in the YAML: 18.
 
 ## 2. Evidence schema
 
@@ -64,6 +68,7 @@ Rule IDs the module code can emit:
 
 ## 4. Guidance sources
 
+- UK Pollinator Monitoring Scheme FIT Count guidance — https://ukpoms.org.uk/sites/default/files/pdf/FIT%20Count%20survey%20guidance%20v7.pdf (encoded into checks)
 - UK National Pollinator Strategy — https://www.gov.uk/government/publications/the-national-pollinator-strategy (**listed only — not encoded into deterministic checks**)
 
 ## 5. AI-agent constraints
@@ -154,7 +159,7 @@ Otherwise set accept=true.
 | Professional qualification / registration | |
 | Registration body & number | |
 | Rulebook file reviewed | `pollinators.yaml` |
-| Rulebook SHA-256 | `c7cd04ab3d6713f210548890d18a3f27a7f62fd1c07af9ba555832dfde962d1a` |
+| Rulebook SHA-256 | `e0f046245480dcfa83477b94e1b1554a5f012ad0afdcfb347ad45d5b3b270d81` |
 | Guidance documents reviewed | |
 | Approved conditions or required changes | |
 | Decision | approved / approved_with_conditions / changes_required |

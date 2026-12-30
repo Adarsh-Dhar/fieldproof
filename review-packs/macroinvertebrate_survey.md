@@ -8,7 +8,7 @@
 - **Verification status:** `pending_ecologist_review`
 - **Rulebook version:** FieldProof Freshwater macroinvertebrate survey rulebook v0.1 (prototype)
 - **Rulebook file:** `fieldproof/surveys/rules/macroinvertebrates.yaml`
-- **Rulebook SHA-256:** `8b12f993ad64ce609616958965612944d78d19daaf23d8da73e73e8bc1b22e38`
+- **Rulebook SHA-256:** `d4c9372fbb26e9bacb596b12548eed2f9ac060d14ddfe95e9dd7115a8bc46ac6`
 - **Protocol rules encoded:** False
 
 ## 1. Rulebook YAML (verbatim)
@@ -35,6 +35,10 @@ rules:
   - {id: MAC-LAB-DOC, title: "Identifications record analyst and reference", rule_type: required_documentation}
   - {id: MAC-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
   - {id: MAC-REPORT-TAXONOMY, title: "Report states the taxonomic resolution or identification source", rule_type: required_documentation}
+  - id: MAC-SEASON
+    title: "Visits outside the winter non-recommended period (Dec-Feb)"
+    rule_type: guidance_condition
+    source: {organization: "Environment Agency", document: "LIT 11610 Freshwater macro-invertebrate sampling in rivers (RIVPACS guidance)", section: "sampling seasons"}
   - {id: MAC-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: MAC-ID, title: "Record identifiers are unique", rule_type: required_documentation}
   - {id: MAC-LINK, title: "Samples and identifications link correctly", rule_type: required_documentation}
@@ -44,7 +48,7 @@ rules:
   - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
 ```
 
-16 rules defined. Rule IDs declared in the YAML: 16.
+17 rules defined. Rule IDs declared in the YAML: 17.
 
 ## 2. Evidence schema
 
@@ -65,6 +69,7 @@ Rule IDs the module code can emit:
 
 ## 4. Guidance sources
 
+- EA LIT 11610 Freshwater macro-invertebrate sampling in rivers (RIVPACS guidance) — https://wiki.therrc.co.uk/images/c/cd/LIT%2B11610%2B-%2BFreshwater%2Bmacro-invertebrate%2Bsampling%2Bin%2Brivers%2B09-12-2017.pdf (encoded into checks)
 - Freshwater Biological Association — https://www.fba.org.uk/ (**listed only — not encoded into deterministic checks**)
 
 ## 5. AI-agent constraints
@@ -155,7 +160,7 @@ Otherwise set accept=true.
 | Professional qualification / registration | |
 | Registration body & number | |
 | Rulebook file reviewed | `macroinvertebrates.yaml` |
-| Rulebook SHA-256 | `8b12f993ad64ce609616958965612944d78d19daaf23d8da73e73e8bc1b22e38` |
+| Rulebook SHA-256 | `d4c9372fbb26e9bacb596b12548eed2f9ac060d14ddfe95e9dd7115a8bc46ac6` |
 | Guidance documents reviewed | |
 | Approved conditions or required changes | |
 | Decision | approved / approved_with_conditions / changes_required |

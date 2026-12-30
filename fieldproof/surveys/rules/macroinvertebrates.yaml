@@ -19,6 +19,10 @@ rules:
   - {id: MAC-LAB-DOC, title: "Identifications record analyst and reference", rule_type: required_documentation}
   - {id: MAC-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
   - {id: MAC-REPORT-TAXONOMY, title: "Report states the taxonomic resolution or identification source", rule_type: required_documentation}
+  - id: MAC-SEASON
+    title: "Visits outside the winter non-recommended period (Dec-Feb)"
+    rule_type: guidance_condition
+    source: {organization: "Environment Agency", document: "LIT 11610 Freshwater macro-invertebrate sampling in rivers (RIVPACS guidance)", section: "sampling seasons"}
   - {id: MAC-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: MAC-ID, title: "Record identifiers are unique", rule_type: required_documentation}
   - {id: MAC-LINK, title: "Samples and identifications link correctly", rule_type: required_documentation}

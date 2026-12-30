@@ -1,11 +1,35 @@
 """England pollinator survey: evidence-traceability prototype."""
 from pathlib import Path
 
+from ... import checks
+from ...ingest import records
+from .. import common as c
 from ..base import SurveyModule
 from .. import prototype as p
 
+
+def _fit_window(run):
+    """UK PoMS Flower-Insect Timed Counts run 1 April - 30 September.
+
+    Source: UKPoMS FIT Count survey guidance v7. The temperature limits
+    (13C sunny / 15C cloudy) cannot be checked: the evidence schema does
+    not record temperature or cloud, so they remain not assessed.
+    """
+    out = []
+    for v in records(run, "survey"):
+        day = c.parse_date(v.get("survey_date"))
+        if day is not None and not (4, 1) <= (day.month, day.day) <= (9, 30):
+            out.append(checks.review(
+                "methodology", "POL-FIT-WINDOW", v["id"], "medium",
+                f"{v['id']}: visit outside the UK PoMS FIT count window "
+                "(1 April - 30 September); confirm the survey purpose "
+                "allows it", [v["id"]]))
+    return out
+
+
 CFG = {
     "prefix": "POL",
+    "extra_checks": {"methodology": _fit_window},
     "survey": True,
     "record": {
         "kind": "observation", "filename": "pollinator_observations.csv",
@@ -54,9 +78,13 @@ MODULE = SurveyModule(
         "species and substrate. A record shows pollinators on that "
         "substrate during that visit only; pollinators not recorded were "
         "not seen, which is not proof of absence."),
-    guidance_sources=({"title": "UK National Pollinator Strategy",
-                       "url": "https://www.gov.uk/government/publications/the-national-pollinator-strategy",
-                       "encoded": False},),
+    guidance_sources=(
+        {"title": "UK Pollinator Monitoring Scheme FIT Count guidance",
+         "url": "https://ukpoms.org.uk/sites/default/files/pdf/FIT%20Count%20survey%20guidance%20v7.pdf",
+         "encoded": True},
+        {"title": "UK National Pollinator Strategy",
+         "url": "https://www.gov.uk/government/publications/the-national-pollinator-strategy",
+         "encoded": False},),
     generic_query_terms=frozenset({"pollinator", "pollinators", "bee",
                                     "bees", "hoverfly", "hoverflies"}),
 )

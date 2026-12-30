@@ -8,7 +8,7 @@
 - **Verification status:** `pending_ecologist_review`
 - **Rulebook version:** FieldProof Breeding bird site survey rulebook v0.1 (prototype)
 - **Rulebook file:** `fieldproof/surveys/rules/breeding_birds.yaml`
-- **Rulebook SHA-256:** `89e684abed906480d0cbadbbb5b2752529b3d43b566893ac12d1935f9c63a6ed`
+- **Rulebook SHA-256:** `ea7666202fe40e1c4786e7fc485969dc2086a545499b9e86eaeaafdaf38df2e3`
 - **Protocol rules encoded:** False
 
 ## 1. Rulebook YAML (verbatim)
@@ -38,6 +38,10 @@ rules:
     title: "Survey effort approaches the recommended six breeding-season visits"
     rule_type: guidance_condition
     source: {organization: "Bird Survey Guidelines partnership (BTO/JNCC/NE/BSD)", document: "Bird Survey Guidelines - Survey methodology", section: "survey effort"}
+  - id: BRD-SEASON
+    title: "Visits within the typical breeding season (March-July)"
+    rule_type: guidance_condition
+    source: {organization: "British Trust for Ornithology / Bird Survey Guidelines", document: "Survey methodology", section: "breeding season"}
   - {id: BRD-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: BRD-ID, title: "Record identifiers are unique", rule_type: required_documentation}
   - {id: BRD-LINK, title: "Observations link to visits", rule_type: required_documentation}
@@ -49,7 +53,7 @@ rules:
   - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
 ```
 
-18 rules defined. Rule IDs declared in the YAML: 18.
+19 rules defined. Rule IDs declared in the YAML: 19.
 
 ## 2. Evidence schema
 
@@ -158,7 +162,7 @@ Otherwise set accept=true.
 | Professional qualification / registration | |
 | Registration body & number | |
 | Rulebook file reviewed | `breeding_birds.yaml` |
-| Rulebook SHA-256 | `89e684abed906480d0cbadbbb5b2752529b3d43b566893ac12d1935f9c63a6ed` |
+| Rulebook SHA-256 | `ea7666202fe40e1c4786e7fc485969dc2086a545499b9e86eaeaafdaf38df2e3` |
 | Guidance documents reviewed | |
 | Approved conditions or required changes | |
 | Decision | approved / approved_with_conditions / changes_required |

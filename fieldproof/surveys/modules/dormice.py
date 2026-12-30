@@ -1,11 +1,42 @@
 """England dormouse nest-tube survey: evidence-traceability prototype."""
 from pathlib import Path
 
+from ... import checks
+from ...ingest import records
+from .. import common as c
 from ..base import SurveyModule
 from .. import prototype as p
 
+
+def _active_season(run):
+    """PTES: dormouse surveys should run in the active season May-Oct."""
+    out = []
+    for v in records(run, "survey"):
+        day = c.parse_date(v.get("survey_date"))
+        if day is not None and not (5 <= day.month <= 10):
+            out.append(checks.review(
+                "methodology", "DOR-ACTIVE-SEASON", v["id"], "medium",
+                f"{v['id']}: visit outside the dormouse active season "
+                "(May-Oct, PTES guidance)", [v["id"]]))
+    return out
+
+
+def _tube_count(run):
+    """Dormouse Conservation Handbook: at least ~50 tubes to sample a site."""
+    n = len(records(run, "nest_box"))
+    if n and n < 50:
+        return [checks.review(
+            "methodology", "DOR-TUBE-COUNT", "site", "medium",
+            f"{n} nest tube(s) deployed; the Dormouse Conservation Handbook "
+            "recommends at least 50 tubes to sample a site — confirm the "
+            "survey design is proportionate", [])]
+    return []
+
+
 CFG = {
     "prefix": "DOR",
+    "extra_checks": {"methodology": (
+        lambda run: _active_season(run) + _tube_count(run))},
     "unit": {"kind": "nest_box", "label": "nest box",
              "established": "installed_at"},
     "record": {
@@ -60,8 +91,10 @@ MODULE = SurveyModule(
         "non-detection on that occasion, not proof dormice are absent. "
         "Nut searches are a different method and are not interchangeable "
         "with tube checks."),
-    guidance_sources=({"title": "PTES dormouse monitoring",
-                       "url": "https://ptes.org/",
-                       "encoded": False},),
+    guidance_sources=(
+        {"title": "PTES dormouse monitoring / Dormouse Conservation "
+                   "Handbook (2025)",
+         "url": "https://ptes.org/campaigns/dormice/surveying-and-monitoring-hazel-dormice/",
+         "encoded": True},),
     generic_query_terms=frozenset({"dormouse", "dormice"}),
 )

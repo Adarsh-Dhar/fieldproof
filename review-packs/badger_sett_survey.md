@@ -8,7 +8,7 @@
 - **Verification status:** `pending_ecologist_review`
 - **Rulebook version:** FieldProof Badger sett survey rulebook v0.1 (prototype)
 - **Rulebook file:** `fieldproof/surveys/rules/badgers.yaml`
-- **Rulebook SHA-256:** `d98a4bb7772fd6db6cd845b2a2d220e09e7a09b70e0776699c58eb9da9d06211`
+- **Rulebook SHA-256:** `8b8c58612d74c431fc2d7ffee9d4a20df183593bebd71f1346cfed59880c77f4`
 - **Protocol rules encoded:** False
 
 ## 1. Rulebook YAML (verbatim)
@@ -33,6 +33,10 @@ rules:
   - {id: BDG-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
   - {id: BDG-RECORD-DOC, title: "Records carry the required documentation fields", rule_type: required_documentation}
   - {id: BDG-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - id: BDG-BAIT-MARKING-WINDOW
+    title: "Bait-marking visits fall within the published windows (Feb-Apr or Oct-Nov)"
+    rule_type: guidance_condition
+    source: {organization: "Natural England", document: "Badgers: advice for making planning decisions (standing advice)", section: "survey timetable"}
   - {id: BDG-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: BDG-ID, title: "Record identifiers are unique", rule_type: required_documentation}
   - {id: BDG-LINK, title: "Records link to their units and visits correctly", rule_type: required_documentation}
@@ -45,7 +49,7 @@ rules:
   - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
 ```
 
-17 rules defined. Rule IDs declared in the YAML: 17.
+18 rules defined. Rule IDs declared in the YAML: 18.
 
 ## 2. Evidence schema
 
@@ -65,7 +69,7 @@ Rule IDs the module code can emit:
 
 ## 4. Guidance sources
 
-- Natural England standing advice — https://www.gov.uk/government/organisations/natural-england (**listed only — not encoded into deterministic checks**)
+- Natural England standing advice: badgers — https://www.gov.uk/guidance/badgers-advice-for-making-planning-decisions (encoded into checks)
 
 ## 5. AI-agent constraints
 
@@ -155,7 +159,7 @@ Otherwise set accept=true.
 | Professional qualification / registration | |
 | Registration body & number | |
 | Rulebook file reviewed | `badgers.yaml` |
-| Rulebook SHA-256 | `d98a4bb7772fd6db6cd845b2a2d220e09e7a09b70e0776699c58eb9da9d06211` |
+| Rulebook SHA-256 | `8b8c58612d74c431fc2d7ffee9d4a20df183593bebd71f1346cfed59880c77f4` |
 | Guidance documents reviewed | |
 | Approved conditions or required changes | |
 | Decision | approved / approved_with_conditions / changes_required |

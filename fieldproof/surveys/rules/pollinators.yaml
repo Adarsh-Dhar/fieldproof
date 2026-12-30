@@ -17,6 +17,10 @@ rules:
   - {id: POL-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
   - {id: POL-RECORD-DOC, title: "Records carry the required documentation fields", rule_type: required_documentation}
   - {id: POL-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - id: POL-FIT-WINDOW
+    title: "Visits fall within the UK PoMS FIT count window (1 April - 30 September)"
+    rule_type: guidance_condition
+    source: {organization: "UK PoMS", document: "FIT Count survey guidance v7", section: "planning your FIT count"}
   - {id: POL-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: POL-ID, title: "Record identifiers are unique", rule_type: required_documentation}
   - {id: POL-LINK, title: "Records link to their units and visits correctly", rule_type: required_documentation}

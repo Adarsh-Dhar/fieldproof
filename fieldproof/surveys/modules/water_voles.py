@@ -1,11 +1,38 @@
 """England water vole survey: evidence-traceability prototype."""
 from pathlib import Path
 
+from ... import checks
+from ...ingest import records
+from .. import common as c
 from ..base import SurveyModule
 from .. import prototype as p
 
+
+def _survey_window(run):
+    """PTES NWVMP standard survey window: 15 April - 15 June.
+
+    Programme-specific window; flagged for review rather than failed
+    because non-NWVMP survey purposes may legitimately differ.
+    """
+    out = []
+    for v in records(run, "survey"):
+        day = c.parse_date(v.get("survey_date"))
+        if day is None:
+            continue
+        start = (day.month == 4 and day.day >= 15) or day.month == 5 \
+            or (day.month == 6 and day.day <= 15)
+        if not start:
+            out.append(checks.review(
+                "methodology", "WVO-SURVEY-WINDOW", v["id"], "medium",
+                f"{v['id']}: visit outside the PTES NWVMP survey window "
+                "(15 April - 15 June); confirm the survey purpose allows "
+                "it", [v["id"]]))
+    return out
+
+
 CFG = {
     "prefix": "WVO",
+    "extra_checks": {"methodology": _survey_window},
     "unit": {"kind": "reach", "label": "reach"},
     "record": {
         "kind": "observation", "filename": "vole_observations.csv",
@@ -61,9 +88,10 @@ MODULE = SurveyModule(
         "voles or their field signs (latrines, burrows, grazing). A sign "
         "shows use of that reach on that occasion only; an unsigned reach "
         "is a non-detection, not proof water voles are absent."),
-    guidance_sources=({"title": "PTES water vole monitoring",
-                       "url": "https://ptes.org/",
-                       "encoded": False},),
+    guidance_sources=(
+        {"title": "PTES National Water Vole Monitoring Programme",
+         "url": "https://ptes.org/get-involved/surveys/countryside/national-water-vole-monitoring-programme/",
+         "encoded": True},),
     generic_query_terms=frozenset({"water vole", "water voles",
                                     "voles"}),
 )

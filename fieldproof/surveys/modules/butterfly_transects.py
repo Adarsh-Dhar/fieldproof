@@ -1,11 +1,35 @@
 """England butterfly transect survey: evidence-traceability prototype."""
 from pathlib import Path
 
+from ... import checks
+from ...ingest import records
+from .. import common as c
 from ..base import SurveyModule
 from .. import prototype as p
 
+
+def _season(run):
+    """UKBMS main transect season runs April-September.
+
+    Source: UKBMS G2 transect field guidance (26 weekly counts from early
+    April to end of September). Out-of-season visits are flagged for
+    review, not failed — single-species or ad-hoc programmes differ.
+    """
+    out = []
+    for v in records(run, "survey"):
+        day = c.parse_date(v.get("survey_date"))
+        if day is not None and not (4 <= day.month <= 9):
+            out.append(checks.review(
+                "methodology", "BFT-SEASON", v["id"], "medium",
+                f"{v['id']}: visit outside the UKBMS main transect season "
+                "(April-September); confirm the survey purpose allows it",
+                [v["id"]]))
+    return out
+
+
 CFG = {
     "prefix": "BFT",
+    "extra_checks": {"methodology": _season},
     "survey": True,
     "record": {
         "kind": "count", "filename": "butterfly_counts.csv",
@@ -57,8 +81,12 @@ MODULE = SurveyModule(
         "what was seen on that transect walk on that date only; a species "
         "absent from the counts was not recorded, which is not proof it "
         "is absent from the site."),
-    guidance_sources=({"title": "Butterfly Conservation",
-                       "url": "https://butterfly-conservation.org/",
-                       "encoded": False},),
+    guidance_sources=(
+        {"title": "UKBMS G2 Transect field guidance notes",
+         "url": "https://ukbms.org/sites/default/files/downloads/UKBMS%20G2%20Transect%20field%20guidance%20%20notes.pdf",
+         "encoded": True},
+        {"title": "Butterfly Conservation",
+         "url": "https://butterfly-conservation.org/",
+         "encoded": False},),
     generic_query_terms=frozenset({"butterfly", "butterflies"}),
 )

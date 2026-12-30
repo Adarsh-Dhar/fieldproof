@@ -17,6 +17,10 @@ rules:
   - {id: OTT-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
   - {id: OTT-RECORD-DOC, title: "Records carry the required documentation fields", rule_type: required_documentation}
   - {id: OTT-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - id: OTT-WEATHER-DOC
+    title: "Survey conditions are documented (otter sign surveys need good weather/visibility)"
+    rule_type: required_documentation
+    source: {organization: "NatureScot", document: "Otter Survey Guidelines", section: "walkover survey"}
   - {id: OTT-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: OTT-ID, title: "Record identifiers are unique", rule_type: required_documentation}
   - {id: OTT-LINK, title: "Records link to their units and visits correctly", rule_type: required_documentation}

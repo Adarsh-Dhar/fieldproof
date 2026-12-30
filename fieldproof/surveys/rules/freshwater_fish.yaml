@@ -17,6 +17,10 @@ rules:
   - {id: FISH-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
   - {id: FISH-RECORD-DOC, title: "Records carry the required documentation fields", rule_type: required_documentation}
   - {id: FISH-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - id: FISH-WATER-TEMP
+    title: "Electric-fishing water temperature within EA limits (18C salmonids / 20C coarse)"
+    rule_type: guidance_condition
+    source: {organization: "Environment Agency", document: "Electrofishing SOP (SD22)", section: "water temperature"}
   - {id: FISH-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: FISH-ID, title: "Record identifiers are unique", rule_type: required_documentation}
   - {id: FISH-LINK, title: "Records link to their units and visits correctly", rule_type: required_documentation}

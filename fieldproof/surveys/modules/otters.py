@@ -1,11 +1,34 @@
 """England otter survey: evidence-traceability prototype."""
 from pathlib import Path
 
+from ... import checks
+from ...ingest import records
+from .. import common as c
 from ..base import SurveyModule
 from .. import prototype as p
 
+
+def _weather_doc(run):
+    """Otter sign surveys should record survey conditions.
+
+    Source: NatureScot Otter Survey Guidelines (surveys in good weather,
+    good visibility) and species planning advice (avoid periods after
+    heavy rain/flood or frost/snow when signs are washed out or hidden).
+    """
+    if records(run, "weather") or any(
+            c.val(v, "conditions") or c.val(v, "weather_notes")
+            for v in records(run, "survey")):
+        return []
+    return [checks.review("methodology", "OTT-WEATHER-DOC", "report",
+                          "medium",
+                          "No survey conditions are recorded; otter sign "
+                          "surveys should document weather (guidance: "
+                          "avoid post-heavy-rain, flood, frost or snow)")]
+
+
 CFG = {
     "prefix": "OTT",
+    "extra_checks": {"methodology": _weather_doc},
     "unit": {"kind": "reach", "label": "reach"},
     "record": {
         "kind": "sign", "filename": "field_signs.csv",
@@ -58,8 +81,12 @@ MODULE = SurveyModule(
         "footprints, holts). A sign shows otter presence in that reach on "
         "that occasion only; an unsigned reach is a non-detection, not "
         "proof otters are absent."),
-    guidance_sources=({"title": "PTES otter monitoring",
-                       "url": "https://ptes.org/",
-                       "encoded": False},),
+    guidance_sources=(
+        {"title": "NatureScot: Otter Survey Guidelines",
+         "url": "https://www.nature.scot/doc/otter-survey-guidelines",
+         "encoded": True},
+        {"title": "PTES otter monitoring",
+         "url": "https://ptes.org/",
+         "encoded": False},),
     generic_query_terms=frozenset({"otter", "otters"}),
 )

@@ -8,7 +8,7 @@
 - **Verification status:** `pending_ecologist_review`
 - **Rulebook version:** FieldProof Water vole survey rulebook v0.1 (prototype)
 - **Rulebook file:** `fieldproof/surveys/rules/water_voles.yaml`
-- **Rulebook SHA-256:** `26df43893313c1a3e02b9c3b0329bedc2f5c36ee7f26d3002429b22e4ac0b6a8`
+- **Rulebook SHA-256:** `0086d474b9b20d3177d07a4696ff733d5748bff46a40488f2348d01ea1c05fb0`
 - **Protocol rules encoded:** False
 
 ## 1. Rulebook YAML (verbatim)
@@ -33,6 +33,10 @@ rules:
   - {id: WVO-VISIT-DOC, title: "Visits record surveyor and method", rule_type: required_documentation}
   - {id: WVO-RECORD-DOC, title: "Records carry the required documentation fields", rule_type: required_documentation}
   - {id: WVO-REPORT-LIMITATIONS, title: "Report states survey limitations", rule_type: required_documentation}
+  - id: WVO-SURVEY-WINDOW
+    title: "Visits fall within the PTES NWVMP survey window (15 April - 15 June)"
+    rule_type: guidance_condition
+    source: {organization: "PTES", document: "National Water Vole Monitoring Programme guidance", section: "survey timing"}
   - {id: WVO-PROTOCOL-NOT-ASSESSED, title: "Protocol conditions are not assessed", rule_type: required_documentation}
   - {id: WVO-ID, title: "Record identifiers are unique", rule_type: required_documentation}
   - {id: WVO-LINK, title: "Records link to their units and visits correctly", rule_type: required_documentation}
@@ -45,7 +49,7 @@ rules:
   - {id: CLAIM-ABSENCE-LIMIT, title: "Absolute absence claims are never supported", rule_type: required_documentation}
 ```
 
-17 rules defined. Rule IDs declared in the YAML: 17.
+18 rules defined. Rule IDs declared in the YAML: 18.
 
 ## 2. Evidence schema
 
@@ -65,7 +69,7 @@ Rule IDs the module code can emit:
 
 ## 4. Guidance sources
 
-- PTES water vole monitoring — https://ptes.org/ (**listed only — not encoded into deterministic checks**)
+- PTES National Water Vole Monitoring Programme — https://ptes.org/get-involved/surveys/countryside/national-water-vole-monitoring-programme/ (encoded into checks)
 
 ## 5. AI-agent constraints
 
@@ -155,7 +159,7 @@ Otherwise set accept=true.
 | Professional qualification / registration | |
 | Registration body & number | |
 | Rulebook file reviewed | `water_voles.yaml` |
-| Rulebook SHA-256 | `26df43893313c1a3e02b9c3b0329bedc2f5c36ee7f26d3002429b22e4ac0b6a8` |
+| Rulebook SHA-256 | `0086d474b9b20d3177d07a4696ff733d5748bff46a40488f2348d01ea1c05fb0` |
 | Guidance documents reviewed | |
 | Approved conditions or required changes | |
 | Decision | approved / approved_with_conditions / changes_required |

@@ -580,12 +580,47 @@ Sourced rules only; everything else stays `PROTOCOL-NOT-ASSESSED` and
   stop pending at the human-review gate.
 - Tests: `tests/surveys/test_taxonomy_and_variants.py` (14 tests).
 
+### Methodology checks for the remaining 8 modules ✅ (2026-12-30, second pass)
+Each module gained at least one sourced, deterministically-checkable
+requirement; un-encodable conditions remain `*-PROTOCOL-NOT-ASSESSED`.
+- **Badgers** — `BDG-BAIT-MARKING-WINDOW`: bait-marking visits outside
+  Feb–Apr / Oct–Nov flagged (NE badger standing advice).
+- **Dormice** — `DOR-ACTIVE-SEASON` (May–Oct, PTES/Dormouse Conservation
+  Handbook 2025) and `DOR-TUBE-COUNT` (<50 tubes → review).
+- **Otters** — `OTT-WEATHER-DOC`: sign-survey visits must record weather/
+  conditions (NatureScot Otter Survey Guidelines).
+- **Water voles** — `WVO-SURVEY-WINDOW`: visits outside 15 Apr–15 Jun
+  flagged (PTES NWVMP guidance).
+- **Butterflies** — `BFT-SEASON`: counts outside Apr–Sep flagged
+  (UKBMS transect guidance).
+- **Pollinators** — `POL-FIT-WINDOW`: counts outside 1 Apr–30 Sep flagged
+  (UK PoMS FIT guidance v7).
+- **Freshwater fish** — `FISH-WATER-TEMP`: electric-fishing water
+  temperature vs EA SOP limits (18C salmonids / 20C coarse); missing
+  temperature is a review item. Added `water_temperature` field alias.
+- **Macroinvertebrates** — `MAC-SEASON`: Dec–Feb visits flagged
+  (EA LIT 11610 / RIVPACS guidance).
+- **Breeding birds** — added `BRD-SEASON` (visits outside Mar–Jul →
+  review).
+- `prototype.checks_for` gained an `extra_checks` hook so CFG-based
+  modules can add bespoke methodology checks.
+- All 8 rulebook YAMLs updated with sourced rule entries; review packs
+  regenerated (new SHA-256s).
+
+### Evaluation variants ✅
+- `tests/surveys/packs.py`: `make(name, variant=...)` supports `clean`,
+  `flawed`, `overclaim`, `incomplete`, `injection` and `deviation`
+  (survey violates an encoded methodology rule; 66 runs total).
+- Latest scorecard: `acceptance-results/module-eval-variants-2026-12-30/`
+  — deviation variant fired its targeted rule on all 11 modules;
+  clean runs emit no failed deterministic findings; 0 rules outside
+  each module's own rulebook.
+- Tests: `tests/surveys/test_taxonomy_and_variants.py` (14 tests);
+  full suite 686 passed.
+
 ### Still outstanding (honest scope)
-- Methodology engines for the other 8 modules (badger, dormouse, otter,
-  water vole, butterfly, pollinator, fish, macro) — need the same
-  sourced-guidance treatment; not yet encoded.
-- `methodology deviation` scenario variant and live-Gemini runs of the
-  new variants (offline scorecards measure plumbing/deterministic checks
-  only — claim-judgement quality needs live runs).
+- Live-Gemini runs of the new variants (offline scorecards measure
+  plumbing/deterministic checks only — claim-judgement quality needs
+  live runs).
 - Frontend methodology-coverage display and rule-to-source traceability
   in exported reports.

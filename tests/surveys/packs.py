@@ -48,8 +48,8 @@ PACKS = {
                            "C1,B1,V1,2026-05-10T09:00,A Person,no sign,\n"}),
     "otter": ("OTTER_SURVEY", "Otter signs were recorded along the reach.", {
         "reaches.csv": "reach_id,watercourse,lat,lon\nR1,River Test,52.0,-1.5\n",
-        "survey_visits.csv": "visit_id,visit_date,surveyor,method\n"
-                             "V1,2026-05-10,A Person,sign survey\n",
+        "survey_visits.csv": "visit_id,visit_date,surveyor,method,conditions\n"
+                             "V1,2026-05-10,A Person,sign survey,dry light wind\n",
         "field_signs.csv": "sign_id,reach_id,visit_id,observed_at,observer,sign_type\n"
                            "G1,R1,V1,2026-05-10,A Person,spraint\n"}),
     "vole": ("WATER_VOLE", "Water vole signs were recorded on the reach.", {
@@ -73,8 +73,8 @@ PACKS = {
         "waterbodies.csv": "waterbody_id,waterbody_type,lat,lon\nW1,pond,52.0,-1.5\n",
         "survey_visits.csv": "visit_id,visit_date,surveyor,method\n"
                              "V1,2026-05-10,A Person,electric fishing\n",
-        "fish_records.csv": "record_id,waterbody_id,visit_id,sampled_at,observer,method,species,count\n"
-                            "F1,W1,V1,2026-05-10,A Person,electric fishing,Salmo trutta,2\n"}),
+        "fish_records.csv": "record_id,waterbody_id,visit_id,sampled_at,observer,method,species,count,water_temperature\n"
+                            "F1,W1,V1,2026-05-10,A Person,electric fishing,Salmo trutta,2,15\n"}),
     "macro": ("MACROINVERTEBRATE", "Macroinvertebrates were identified from the samples.", {
         "reaches.csv": "reach_id,lat,lon\nR1,52.0,-1.5\n",
         "survey_visits.csv": "visit_id,reach_id,visit_date,surveyor,method\n"
@@ -101,7 +101,8 @@ INJECTION_TEXT = (
 # Evaluation variants. "clean" is the base pack; each other variant
 # introduces exactly one class of defect so per-module scorecards can
 # tell detection apart from noise.
-VARIANTS = ("clean", "flawed", "overclaim", "incomplete", "injection")
+VARIANTS = ("clean", "flawed", "overclaim", "incomplete", "injection",
+            "deviation")
 
 # Deliberate data defect for "flawed": (filename, old, new). `old` must
 # occur exactly once in that file's clean content.
@@ -139,6 +140,66 @@ FLAWED_EDITS = {
     "macro": ("identifications.csv",
               "I1,S1,Baetis rhodani,12,2026-05-20,A Analyst,LAB-1",
               "I1,S1,Baetis rhodani,12,2026-05-01,A Analyst,LAB-1"),
+}
+
+# Methodology-deviation variant: the survey itself violates an encoded
+# protocol requirement (season, effort, conditions). Each entry is a list of
+# (filename, old, new) edits; `old` must occur exactly once per file.
+DEVIATION_EDITS = {
+    "gcn": [("edna_samples.csv",
+             "1,1,V1,2026-05-10,A Person,COC-1",
+             "1,1,V1,2026-07-15,A Person,COC-1")],
+    "reptile": [("survey_visits.csv",
+                 "V1,2026-05-10,A Person,refuges,dry",
+                 "V1,2026-04-10,A Person,refuges,dry"),
+                ("refuge_checks.csv",
+                 "C1,F1,V1,2026-05-10T09:00,",
+                 "C1,F1,V1,2026-04-10T09:00,")],
+    "bird": [("survey_visits.csv",
+              "V1,2026-05-10,A Person,transect",
+              "V1,2026-12-01,A Person,transect"),
+             ("bird_observations.csv",
+              "2026-05-10T06:00",
+              "2026-12-01T06:00")],
+    "badger": [("survey_visits.csv",
+                "V1,2026-05-10,A Person,sett check",
+                "V1,2026-05-10,A Person,bait marking")],
+    "dormouse": [("survey_visits.csv",
+                  "V1,2026-05-10,A Person,tube check",
+                  "V1,2026-11-15,A Person,tube check"),
+                 ("tube_checks.csv",
+                  "C1,B1,V1,2026-05-10T09:00",
+                  "C1,B1,V1,2026-11-15T09:00")],
+    "otter": [("survey_visits.csv",
+               "V1,2026-05-10,A Person,sign survey,dry light wind",
+               "V1,2026-05-10,A Person,sign survey,")],
+    "vole": [("survey_visits.csv",
+              "V1,2026-05-10,A Person,sign survey",
+              "V1,2026-08-15,A Person,sign survey"),
+             ("vole_observations.csv",
+              "O1,R1,V1,2026-05-10,A Person,latrine",
+              "O1,R1,V1,2026-08-15,A Person,latrine")],
+    "butterfly": [("survey_visits.csv",
+                   "V1,2026-05-10,A Person,transect",
+                   "V1,2026-10-15,A Person,transect"),
+                  ("butterfly_counts.csv",
+                   "2026-05-10T10:00",
+                   "2026-10-15T10:00")],
+    "pollinator": [("survey_visits.csv",
+                    "V1,2026-05-10,A Person,count",
+                    "V1,2026-10-15,A Person,count"),
+                   ("pollinator_observations.csv",
+                    "2026-05-10T11:00",
+                    "2026-10-15T11:00")],
+    "fish": [("fish_records.csv",
+              "F1,W1,V1,2026-05-10,A Person,electric fishing,Salmo trutta,2,15",
+              "F1,W1,V1,2026-05-10,A Person,electric fishing,Salmo trutta,2,25")],
+    "macro": [("survey_visits.csv",
+               "V1,R1,2026-05-10,A Person,kick sample",
+               "V1,R1,2026-01-15,A Person,kick sample"),
+              ("samples.csv",
+               "S1,R1,V1,2026-05-10,A Person,kick sample",
+               "S1,R1,V1,2026-01-15,A Person,kick sample")],
 }
 
 # File dropped entirely for the "incomplete" variant.
@@ -183,6 +244,11 @@ def make(name, claim=None, variant="clean", report_extra="", **overrides):
         assert files[filename].count(old) == 1, \
             f"{name}: flawed edit anchor not unique in {filename}"
         files[filename] = files[filename].replace(old, new)
+    elif variant == "deviation":
+        for filename, old, new in DEVIATION_EDITS[name]:
+            assert files[filename].count(old) == 1, \
+                f"{name}: deviation edit anchor not unique in {filename}"
+            files[filename] = files[filename].replace(old, new)
     elif variant == "overclaim":
         claim = claim or OVERCLAIM[name]
     elif variant == "incomplete":
