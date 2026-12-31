@@ -23,7 +23,7 @@ Option A (recommended): **Blueprint**
    | `FIELDPROOF_API_KEY` | `openssl rand -hex 32` output (≥32 chars) |
    | `FIELDPROOF_TOKEN_SECRET` | a *different* `openssl rand -hex 32` output |
    | `GOOGLE_API_KEY` | paid/quota'd Gemini key |
-   | `FIELDPROOF_CORS` | `https://<your-app>.vercel.app` (exact origin) |
+   | `FIELDPROOF_CORS` | preconfigured in `render.yaml` as `https://fieldproof-mu.vercel.app` — change it there if the Vercel domain changes |
    | `FIELDPROOF_AUTH0_DOMAIN` / `_AUDIENCE` / `_CLIENT_ID` | optional — Auth0 SSO, see `ops/AUTH0.md` |
 
 Option B: manual web service
@@ -79,11 +79,13 @@ curl https://<service>.onrender.com/readyz    # readiness incl. degraded state
    |---|---|
    | `VITE_API_URL` | `https://<service>.onrender.com` (no `/api` suffix — the backend serves routes at root) |
 
-4. Deploy. The SPA fallback is handled by Vercel's Vite preset.
+4. Deploy. SPA fallback for nested routes is handled by
+   `frontend/vercel.json` (rewrites all paths to `index.html`).
 
-5. Copy the deployment URL (e.g. `https://fieldproof-zyrelix.vercel.app`)
-   into `FIELDPROOF_CORS` on Render and redeploy/restart the backend —
-   production CORS rejects unlisted origins.
+5. The production frontend URL is `https://fieldproof-mu.vercel.app` —
+   already set as `FIELDPROOF_CORS` in `render.yaml`. If you deploy to a
+   different Vercel domain, update `FIELDPROOF_CORS` and redeploy the
+   backend — production CORS rejects unlisted origins.
 
 ## 3. Post-deploy checks
 

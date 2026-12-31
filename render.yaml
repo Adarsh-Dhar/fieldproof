@@ -9,6 +9,7 @@
 services:
   - type: web
     name: fieldproof-api
+    region: singapore
     runtime: docker
     plan: starter
     dockerfilePath: Dockerfile.backend
@@ -41,11 +42,11 @@ services:
         value: gemini-3.1-flash-lite
       - key: FIELDPROOF_AGENT_MIN_INTERVAL
         value: "6.5"
-      # Browser origins allowed to call the API. Set to your Vercel URL,
-      # e.g. https://fieldproof-zyrelix.vercel.app — no wildcards allowed
-      # in production (the app refuses to start otherwise).
+      # Browser origins allowed to call the API — the production Vercel
+      # frontend. No wildcards allowed in production (the app refuses to
+      # start otherwise).
       - key: FIELDPROOF_CORS
-        sync: false
+        value: https://fieldproof-mu.vercel.app
       # Secrets — generate with `openssl rand -hex 32`, ≥32 chars, distinct.
       - key: FIELDPROOF_API_KEY
         sync: false
