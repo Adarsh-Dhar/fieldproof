@@ -48,13 +48,25 @@ INDEX_DDL = (
 )
 
 
+def _commit(conn) -> None:
+    """Commit when the connection supports it. Remote libsql connections
+    autocommit each statement; local sqlite3 connections need explicit
+    commits so the long FTS rebuild does not sit inside one giant
+    transaction with the DDL."""
+    commit = getattr(conn, "commit", None)
+    if callable(commit):
+        commit()
+
+
 def _build(conn) -> None:
     conn.execute(FTS_DDL)
     for ddl in INDEX_DDL:
         conn.execute(ddl)
+    _commit(conn)
     started = time.time()
     conn.execute(
         "INSERT INTO extref_text_fts(extref_text_fts) VALUES('rebuild')")
+    _commit(conn)
     count = conn.execute("SELECT COUNT(*) FROM extref_text_fts").fetchone()[0]
     print(f"extref_text_fts rebuilt: {count} rows in "
           f"{time.time() - started:.1f}s")
