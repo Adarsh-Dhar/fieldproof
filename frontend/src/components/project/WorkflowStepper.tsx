@@ -1,7 +1,7 @@
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useSelection } from "../../api/selection";
 import { useProjectMeta } from "./useProjectMeta";
-import { api } from "../../api/client";
+import { api, EVIDENCE_CHANGED_EVENT } from "../../api/client";
 import { useEffect, useState } from "react";
 import type { ProjectReadiness } from "../../api/client";
 
@@ -22,10 +22,21 @@ export default function WorkflowStepper() {
   const { meta } = useProjectMeta(id);
   const [readiness, setReadiness] = useState<ProjectReadiness | null>(null);
 
-  useEffect(() => {
-    setReadiness(null);
+  const refreshReadiness = () => {
     if (!id) return;
     api.readiness(id).then(setReadiness).catch(() => setReadiness(null));
+  };
+  useEffect(() => {
+    setReadiness(null);
+    refreshReadiness();
+    const onEvidenceChanged = (e: Event) => {
+      const changed = (e as CustomEvent).detail?.project;
+      if (!changed || changed === id) refreshReadiness();
+    };
+    window.addEventListener(EVIDENCE_CHANGED_EVENT, onEvidenceChanged);
+    return () =>
+      window.removeEventListener(EVIDENCE_CHANGED_EVENT, onEvidenceChanged);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const section = pathname.match(/^\/projects\/[^/]+\/([^/]+)/)?.[1] ?? "";

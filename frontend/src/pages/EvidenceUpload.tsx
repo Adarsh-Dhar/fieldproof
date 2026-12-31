@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError, type FileInfo } from "../api/client";
+import {
+  api, ApiError, notifyEvidenceChanged, type FileInfo,
+} from "../api/client";
 import { useSelection } from "../api/selection";
 import {
   planSelection, MIN_UPLOAD_GAP_MS,
@@ -122,6 +124,7 @@ export default function EvidenceUpload() {
     setDelMsg(`Deleted ${removed} file${removed === 1 ? "" : "s"}.` +
       (failedDel.length ? ` ${failedDel.length} could not be deleted.` : ""));
     refresh();
+    if (project) notifyEvidenceChanged(project);
   }
 
   function inspect(list: FileList | null, mode: UploadMode) {
@@ -174,6 +177,7 @@ export default function EvidenceUpload() {
           setProgress({ done: index.current, total, current: rel,
                         stored, skipped: fails.length });
           running.current = false;
+          if (project) notifyEvidenceChanged(project);
           return;
         }
         fails.push({ path: rel, message });
@@ -191,6 +195,7 @@ export default function EvidenceUpload() {
       setProgress({ done: index.current, total, current: "", stored,
                     skipped: fails.length });
       running.current = false;
+      if (project) notifyEvidenceChanged(project);
       return;
     }
     setProgress({ done: index.current, total, current: "", stored,
@@ -199,6 +204,7 @@ export default function EvidenceUpload() {
     running.current = false;
     refresh();
     resetPickers();
+    if (project) notifyEvidenceChanged(project);
   }
 
   function confirmUpload() {

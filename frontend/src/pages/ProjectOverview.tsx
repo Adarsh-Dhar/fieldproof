@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
-  api, ApiError, type DashboardData, type ProjectReadiness,
-  type ProjectIn, type RunRef,
+  api, ApiError, EVIDENCE_CHANGED_EVENT, type DashboardData,
+  type ProjectReadiness, type ProjectIn, type RunRef,
 } from "../api/client";
 import { useSelection } from "../api/selection";
 import { useProjectMeta, invalidateProjectMeta }
@@ -59,6 +59,17 @@ function ProjectOverviewInner({ projectId }: { projectId: string }) {
   }, [id]); // eslint-disable-line
 
   useEffect(() => { load(); }, [load]);
+
+  // Evidence uploads/deletes change readiness — refresh the overview too.
+  useEffect(() => {
+    const onEvidenceChanged = (e: Event) => {
+      const changed = (e as CustomEvent).detail?.project;
+      if (!changed || changed === id) load();
+    };
+    window.addEventListener(EVIDENCE_CHANGED_EVENT, onEvidenceChanged);
+    return () =>
+      window.removeEventListener(EVIDENCE_CHANGED_EVENT, onEvidenceChanged);
+  }, [id, load]);
 
   const dp = dash?.projects.find((p) => p.id === id)
     ?? dash?.projects.find((p) => p.name === meta?.name);

@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import {
   CircleMarker, GeoJSON, MapContainer, TileLayer,
 } from "react-leaflet";
-import { api, ApiError, type ProjectReadiness, type ReadinessCheck }
-  from "../api/client";
+import {
+  api, ApiError, EVIDENCE_CHANGED_EVENT,
+  type ProjectReadiness, type ReadinessCheck,
+} from "../api/client";
 import { useSelection } from "../api/selection";
 import { STATUS_LABEL, groupChecksByCategory, corrections }
   from "./readinessChecks";
@@ -129,6 +131,17 @@ export default function EvidenceReadiness() {
   }, [project]);
 
   useEffect(() => { setData(null); load(); }, [load]);
+
+  // Refresh when this project's evidence changes (upload/delete elsewhere).
+  useEffect(() => {
+    const onEvidenceChanged = (e: Event) => {
+      const changed = (e as CustomEvent).detail?.project;
+      if (!changed || changed === project) load();
+    };
+    window.addEventListener(EVIDENCE_CHANGED_EVENT, onEvidenceChanged);
+    return () =>
+      window.removeEventListener(EVIDENCE_CHANGED_EVENT, onEvidenceChanged);
+  }, [project, load]);
 
   const groups = data ? groupChecksByCategory(data.checks) : [];
   const fixes = data ? corrections(data.checks) : [];

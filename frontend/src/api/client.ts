@@ -12,6 +12,15 @@ const BASE = (import.meta as any).env?.VITE_API_URL || "/api";
 const TOKEN_KEY = "fp_token";
 const USER_KEY = "fp_user";
 
+// Dispatched on window after a project's evidence files are uploaded or
+// deleted so readiness badges and next-step hints can refresh without a
+// page reload. detail: { project: string }.
+export const EVIDENCE_CHANGED_EVENT = "fieldproof:evidence-changed";
+export function notifyEvidenceChanged(project: string) {
+  window.dispatchEvent(new CustomEvent(EVIDENCE_CHANGED_EVENT,
+                                       { detail: { project } }));
+}
+
 export function getToken(): string {
   return localStorage.getItem(TOKEN_KEY) ?? "";
 }
