@@ -55,7 +55,6 @@ RUN pip install --no-cache-dir -r reference_data/requirements-optional.txt
 
 # Persistent state (projects, evidence, SQLite stores) lives on the volume.
 RUN mkdir -p /data/projects /data/runs /data/reference_data
-VOLUME ["/data"]
 
 EXPOSE 8000
 # Exactly ONE worker: audit jobs run as in-process threads.
