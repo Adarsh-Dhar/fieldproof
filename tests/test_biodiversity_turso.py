@@ -21,8 +21,8 @@ def _load_pack_script(name):
     return mod
 
 
-def _remote_connection():
-    """A sqlite3-backed stand-in for libsql's tuple-row remote cursor."""
+def _seeded_sqlite():
+    """A sqlite3 connection with the reference schema and test rows."""
     imp = _load_pack_script("import_into_sqlite")
     conn = sqlite3.connect(":memory:")
     conn.executescript(imp.DDL)
@@ -53,7 +53,12 @@ def _remote_connection():
             (rid, sid, sci, common, lat, lon, date, lic, prev,
              json.dumps({"occurrenceID": rid})))
     conn.commit()
-    return bio_db._RemoteConnection(conn)
+    return conn
+
+
+def _remote_connection():
+    """A sqlite3-backed stand-in for libsql's tuple-row remote cursor."""
+    return bio_db._RemoteConnection(_seeded_sqlite())
 
 
 @pytest.fixture()
@@ -82,6 +87,24 @@ def test_turso_status_and_datasets(turso):
     assert datasets[0]["source_id"] == "nbn_atlas"
     assert datasets[0]["record_count"] == 3
     assert datasets[0]["preview_records"] == 1
+
+
+def test_turso_dataset_counts_table_is_used(monkeypatch):
+    conn = _seeded_sqlite()
+    conn.execute(
+        "INSERT OR REPLACE INTO external_reference_dataset_counts "
+        "(source_id, record_count, preview_records) VALUES ('nbn_atlas', 999, 7)")
+    conn.commit()
+    monkeypatch.setattr(config, "REFERENCE_DB_MODE", "turso")
+    monkeypatch.setattr(config, "TURSO_DATABASE_URL",
+                        "libsql://fieldproof-test.turso.io")
+    monkeypatch.setattr(config, "TURSO_AUTH_TOKEN", "test-token")
+    monkeypatch.setattr(
+        bio_db, "_connect_turso",
+        lambda: bio_db._RemoteConnection(conn))
+    ds = repository.datasets()
+    assert ds[0]["record_count"] == 999
+    assert ds[0]["preview_records"] == 7
 
 
 def test_turso_query_maps_rows_and_filters(turso):

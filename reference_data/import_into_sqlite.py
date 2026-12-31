@@ -82,6 +82,11 @@ CREATE TABLE IF NOT EXISTS external_reference_datasets (
   access_permission_ref TEXT,
   registered_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS external_reference_dataset_counts (
+  source_id TEXT PRIMARY KEY,
+  record_count INTEGER NOT NULL,
+  preview_records INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS external_reference_records (
   record_id TEXT PRIMARY KEY,
   source_id TEXT NOT NULL,
@@ -279,6 +284,15 @@ def main():
         records = conn.execute("SELECT COUNT(*) FROM external_reference_records").fetchone()[0]
         db_source_counts = {r[0]: r[1] for r in conn.execute(
             "SELECT source_id, COUNT(*) FROM external_reference_records GROUP BY source_id")}
+        db_preview_counts = {r[0]: r[1] or 0 for r in conn.execute(
+            "SELECT source_id, SUM(is_preview_record) FROM external_reference_records GROUP BY source_id")}
+        conn.execute("DELETE FROM external_reference_dataset_counts")
+        for src in sources:
+            sid = src["id"]
+            conn.execute(
+                "INSERT OR REPLACE INTO external_reference_dataset_counts "
+                "(source_id, record_count, preview_records) VALUES (?,?,?)",
+                (sid, db_source_counts.get(sid, 0), db_preview_counts.get(sid, 0)))
         conn.commit()
         source_reports = []
         for src in sources:

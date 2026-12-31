@@ -109,18 +109,31 @@ def status() -> dict:
 def datasets() -> list[dict]:
     """Registered datasets with record counts and licence summary."""
     with db.connect() as conn:
-        # One pass over the source_id index instead of two correlated
-        # subqueries per dataset (much faster on large reference DBs).
-        counts = {
-            row["source_id"]: (row["n"], row["prev"])
-            for row in conn.execute(
-                "SELECT source_id, COUNT(*) AS n, "
-                " SUM(is_preview_record) AS prev "
-                "FROM external_reference_records GROUP BY source_id")
-        }
         rows = conn.execute(
             "SELECT * FROM external_reference_datasets ORDER BY source_id"
         ).fetchall()
+        source_ids = {row["source_id"] for row in rows}
+        counts = {}
+        try:
+            counts = {
+                row["source_id"]: (row["record_count"],
+                                   row["preview_records"])
+                for row in conn.execute(
+                    "SELECT source_id, record_count, preview_records "
+                    "FROM external_reference_dataset_counts")
+            }
+        except Exception:
+            counts = {}
+        if not all(source_id in counts for source_id in source_ids):
+            # Pre-aggregated counts are an optional remote optimization;
+            # older/local databases fall back to the indexed group-by scan.
+            counts = {
+                row["source_id"]: (row["n"], row["prev"])
+                for row in conn.execute(
+                    "SELECT source_id, COUNT(*) AS n, "
+                    " SUM(is_preview_record) AS prev "
+                    "FROM external_reference_records GROUP BY source_id")
+            }
     out = []
     for row in rows:
         n, prev = counts.get(row["source_id"], (0, 0))
