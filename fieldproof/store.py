@@ -186,7 +186,7 @@ def stale_active_jobs() -> list:
     Used at startup to clear reservations left behind by a crash between
     reservation and worker completion.
     """
-    live = {"starting", "running", "awaiting_approval"}
+    live = {"starting", "running", "awaiting_approval", "cancelling"}
     out = []
     with closing(_db()) as c:
         rows = c.execute("SELECT project, api_run_id FROM active_job").fetchall()

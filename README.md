@@ -76,6 +76,7 @@ uvicorn fieldproof.api:app --port 8000
 | `GET /runs/{id}/findings` `/claims` `/actions` | Results |
 | `GET /runs/{id}/source/{path}` | Original evidence file from the immutable audit snapshot (SHA-256 verified; `?row=N` for CSV/text previews) |
 | `POST /runs/{id}/approval` | Submit `{decision, comment, acknowledge}` while paused — approver identity comes from the session |
+| `POST /runs/{id}/cancel` | Cooperatively cancel a running audit (`audits.run`); preserves partial results, records the requester, releases the project slot. Audits awaiting approval must be approved/rejected instead |
 | `POST /runs/{id}/reaudit` | Start a re-audit of the same project |
 | `GET /runs/{id}/report` `/report.pdf` `/evidence.zip` | Report and evidence exports |
 | `GET /demo/preflight` · `POST /demo/projects/{id}/reset` | Golden-path demo checks and synthetic-project cleanup |

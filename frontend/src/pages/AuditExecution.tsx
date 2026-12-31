@@ -9,6 +9,8 @@ import AgentExecutionTrace from "../components/AgentExecutionTrace";
 import StatusBadge from "../components/StatusBadge";
 import PageHeader from "../components/ui/PageHeader";
 import Card from "../components/ui/Card";
+import Button from "../components/ui/Button";
+import Modal from "../components/ui/Modal";
 import { auditBlocked, startDisabled, startErrorMessage,
          warningsNeedAck } from "./auditGate";
 
@@ -28,6 +30,8 @@ export default function AuditExecution() {
   const [ackWarnings, setAckWarnings] = useState(false);
   const [ackManifestSha, setAckManifestSha] = useState("");
   const [err, setErr] = useState("");
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const poll = useCallback(async (id: string) => {
@@ -132,6 +136,29 @@ export default function AuditExecution() {
     }
   }
 
+  const auditCancelled = !!status?.cancel_requested && !!status?.finished;
+  const cancelPending = !!status?.cancel_requested && !status?.finished;
+  const canCancel = !!status && !status.finished && !status.error &&
+    !status.awaiting_approval && !status.cancel_requested &&
+    can("audits.run");
+
+  async function cancel() {
+    const id = status?.api_run_id || runId;
+    if (!id) return;
+    setErr("");
+    setCancelling(true);
+    try {
+      await api.cancelRun(id);
+      setCancelOpen(false);
+      // Keep polling — the run stays "live" until the worker unwinds.
+      poll(id);
+    } catch (e: any) {
+      setErr(e instanceof ApiError ? e.message : String(e?.message ?? e));
+    } finally {
+      setCancelling(false);
+    }
+  }
+
   return (
     <section>
       <PageHeader title="Audit execution" />
@@ -178,7 +205,26 @@ export default function AuditExecution() {
       </Card>
       {status && (
         <Card title={<>Run <code>{status.run_id}</code></>}>
-          {!status.finished && !status.error && !status.awaiting_approval && (
+          {auditCancelled && (
+            <p className="running-banner">
+              <span>
+                <strong>Audit cancelled.</strong> Execution was stopped by a
+                user request. Completed stages and partial findings are
+                preserved in the execution history; start a new audit to
+                rerun the assessment.
+              </span>
+            </p>
+          )}
+          {cancelPending && (
+            <p className="running-banner">
+              <span>
+                <strong>Cancellation requested.</strong> Stopping remaining
+                agents and stages — this view updates automatically.
+              </span>
+            </p>
+          )}
+          {!status.finished && !status.error && !status.awaiting_approval &&
+            !cancelPending && (
             <p className="running-banner">
               <span className="spinner" />
               <span>
@@ -204,6 +250,14 @@ export default function AuditExecution() {
             claims: {status.claims ?? "—"} · findings: {status.findings ?? "—"}
           </p>
           {status.error && <p className="error">{status.error}</p>}
+          {canCancel && (
+            <p>
+              <Button variant="danger" size="sm"
+                onClick={() => setCancelOpen(true)}>
+                Cancel audit
+              </Button>
+            </p>
+          )}
           {status.awaiting_approval && status.approval_message && (
             <pre className="approval-msg">{status.approval_message}</pre>
           )}
@@ -216,6 +270,23 @@ export default function AuditExecution() {
           )}
         </Card>
       )}
+      <Modal open={cancelOpen}
+        onClose={() => { if (!cancelling) setCancelOpen(false); }}
+        title="Cancel this audit?"
+        footer={<>
+          <Button variant="secondary" disabled={cancelling}
+            onClick={() => setCancelOpen(false)}>Keep running</Button>
+          <Button variant="danger" disabled={cancelling}
+            onClick={cancel}>
+            {cancelling ? "Cancelling…" : "Confirm cancellation"}
+          </Button>
+        </>}>
+        <p>
+          Stopping this execution will prevent remaining agents and stages
+          from running. Work completed so far will be preserved, but the
+          audit will not produce a completed approval-ready result.
+        </p>
+      </Modal>
     </section>
   );
 }

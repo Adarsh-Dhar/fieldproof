@@ -18,6 +18,7 @@ const PROBLEM_FILTERS: { id: ProblemFilter; title: string }[] = [
 const INCOMPLETE_STATUSES = new Set([
   "partial", "skipped", "not_run", "incomplete", "not_applicable",
   "awaiting_approval", "running", "challenged", "disputed", "invalid",
+  "cancelled", "cancelling",
 ]);
 
 function eventMatchesFilter(event: ExecutionEvent, filter: ProblemFilter): boolean {
@@ -55,7 +56,7 @@ function stateClass(status?: string | null): string {
   if (["success", "completed", "accepted", "approve", "ran"].includes(value)) return "success";
   if (["failed", "invalid", "reject", "disputed"].includes(value)) return "danger";
   if (["partial", "retrying", "awaiting_approval", "challenged"].includes(value)) return "warning";
-  if (["skipped", "not_applicable", "not_run"].includes(value)) return "muted";
+  if (["skipped", "not_applicable", "not_run", "cancelled", "cancelling"].includes(value)) return "muted";
   return "info";
 }
 

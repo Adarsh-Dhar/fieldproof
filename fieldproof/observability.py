@@ -210,6 +210,10 @@ def _aggregate(events: list[dict], actor_type: str, start_name: str,
         elif kind == f"{prefix}_skipped":
             item["status"] = "skipped"
             item["finished_at"] = event.get("timestamp")
+        elif kind == f"{prefix}_cancelled":
+            item["status"] = "cancelled"
+            item["finished_at"] = event.get("timestamp")
+            item["duration_ms"] = event.get("duration_ms")
         elif kind == f"{prefix}_completed":
             item["status"] = event.get("status") or "success"
             item["finished_at"] = event.get("timestamp")
@@ -230,7 +234,8 @@ def active_agent_operation(run_id: str, agent_name: str | None) -> str | None:
     events.sort(key=lambda item: item.get("timestamp_ns", 0), reverse=True)
     terminal_operations = {
         item.get("operation_id") for item in events
-        if item.get("event_type") in ("agent_completed", "agent_failed")
+        if item.get("event_type") in ("agent_completed", "agent_failed",
+                                      "agent_cancelled")
     }
     for event in events:
         if event.get("actor_type") != "agent" or event.get("actor") != agent_name:
@@ -268,6 +273,7 @@ def execution_payload(run_id: str, *, limit: int = 5000) -> dict:
         "agent_attempts": sum(a["attempts"] for a in agents),
         "successful_agents": sum(a["status"] == "success" for a in agents),
         "failed_agents": sum(a["status"] == "failed" for a in agents),
+        "cancelled_agents": sum(a["status"] == "cancelled" for a in agents),
         "running_agents": sum(a["status"] == "running" for a in agents),
         "skipped_agents": sum(a["status"] == "skipped" for a in agents),
         "tool_calls": len(tools),
@@ -275,6 +281,7 @@ def execution_payload(run_id: str, *, limit: int = 5000) -> dict:
         "retries": retries,
         "handoffs": handoffs,
         "stage_failures": sum(s["status"] == "failed" for s in stages),
+        "cancelled_stages": sum(s["status"] == "cancelled" for s in stages),
         "agent_duration_ms": sum(a.get("duration_ms") or 0 for a in agents),
         "tool_duration_ms": sum(t.get("duration_ms") or 0 for t in tools),
     }

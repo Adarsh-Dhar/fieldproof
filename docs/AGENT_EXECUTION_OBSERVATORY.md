@@ -28,7 +28,15 @@ agent-error records or human approval records.
 
 Workflow and stage events include `workflow_started`, `workflow_failed`,
 `workflow_completed`, `stage_started`, `stage_completed`, `stage_failed`,
-`stage_skipped` and `handoff`.
+`stage_skipped`, `stage_cancelled` and `handoff`.
+
+Cancellation is cooperative: `POST /runs/{id}/cancel` sets a per-job
+`threading.Event` that workflow nodes and agent calls check between units of
+work. The run records `cancellation_requested` (who/when/reason), any in-flight
+agent ends with `agent_cancelled`, the open stage closes with
+`stage_cancelled`, and the run terminates with `workflow_cancelled` — never
+`workflow_failed` or `workflow_completed`. Completed findings and events are
+preserved and the job settles as `cancelled`.
 
 Agent events include `agent_started`, `agent_attempt_started`,
 `agent_attempt_succeeded`, `agent_attempt_failed`, `agent_retry`,

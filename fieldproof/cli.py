@@ -24,10 +24,11 @@ def _runner(app: App, session_service=None):
 
 
 def _app(offline: bool, model=None, on_run_created=None,
-         fault_injector=None) -> App:
+         fault_injector=None, cancel_event=None) -> App:
     wf = build_workflow(model or (OfflineModel() if offline else None), offline,
                         on_run_created=on_run_created,
-                        fault_injector=fault_injector)
+                        fault_injector=fault_injector,
+                        cancel_event=cancel_event)
     return App(name=APP_NAME, root_agent=wf,
                resumability_config=ResumabilityConfig(is_resumable=True))
 
@@ -72,7 +73,7 @@ def _call_decide(decide, message: str, run_id: str):
 
 async def audit(project: str, offline=False, model=None, decide=None,
                 session_service=None, on_pause=None, on_run_created=None,
-                fault_injector=None) -> dict:
+                fault_injector=None, cancel_event=None) -> dict:
     """Run one audit. `decide(message, run_id)` returns the reviewer's reply
     dict; None leaves a draft.
 
@@ -80,6 +81,8 @@ async def audit(project: str, offline=False, model=None, decide=None,
     a paused audit can be resumed by `resume()` even after a restart.
     `on_pause(info)` is invoked once the workflow pauses for human review;
     info carries session_id, invocation_id, interrupt_id, run_id and message.
+    `cancel_event` is an optional threading.Event: setting it cooperatively
+    stops the workflow with an AuditCancelled error at the next checkpoint.
     """
     def _on_run_created(run_id: str) -> None:
         # Freeze the deployed rulebook + verification state into the run's
@@ -94,7 +97,8 @@ async def audit(project: str, offline=False, model=None, decide=None,
             on_run_created(run_id)
 
     runner = _runner(_app(offline, model, on_run_created=_on_run_created,
-                          fault_injector=fault_injector), session_service)
+                          fault_injector=fault_injector,
+                          cancel_event=cancel_event), session_service)
     session = await runner.session_service.create_session(app_name=APP_NAME,
                                                           user_id=USER_ID)
     pause, result, inv = await _collect(

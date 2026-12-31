@@ -302,6 +302,10 @@ export const api = {
   evidence: (id: string, eid: string) => req(`/runs/${id}/evidence/${eid}`),
   submitApproval: (id: string, body: ApprovalBody) =>
     req(`/runs/${id}/approval`, { method: "POST", body: JSON.stringify(body) }),
+  cancelRun: (id: string, reason?: string) =>
+    req<{ run_id: string; status: string; already_requested?: boolean }>(
+      `/runs/${encodeURIComponent(id)}/cancel`,
+      { method: "POST", body: JSON.stringify({ reason: reason ?? "" }) }),
   reaudit: (
     id: string,
     offline: boolean,
@@ -601,6 +605,7 @@ export interface ExecutionTrace {
     agent_attempts: number;
     successful_agents: number;
     failed_agents: number;
+    cancelled_agents?: number;
     running_agents: number;
     skipped_agents: number;
     tool_calls: number;
@@ -608,6 +613,7 @@ export interface ExecutionTrace {
     retries: number;
     handoffs: number;
     stage_failures: number;
+    cancelled_stages?: number;
     agent_duration_ms: number;
     tool_duration_ms: number;
   };
@@ -625,6 +631,11 @@ export interface RunStatus {
   error?: string | null;
   awaiting_approval?: boolean;
   approval_message?: string;
+  /** True once a cancellation has been requested for this run. */
+  cancel_requested?: boolean;
+  /** Persisted/live job status: running, cancelling, awaiting_approval,
+      finished, failed, cancelled, interrupted. */
+  job_status?: string;
   status?: Record<string, string>;
   intake?: string;
   claims?: number;

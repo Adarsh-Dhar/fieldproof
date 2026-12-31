@@ -263,7 +263,7 @@ ALLOWED_UPLOAD_SUFFIXES = IMAGE_SUFFIXES | EVIDENCE_SUFFIXES
 UPLOAD_MODES = {"evidence", "photos"}
 SEASONS = {"spring", "summer", "autumn", "winter"}
 # Job statuses that mean "the worker is (or was) alive". Anything else is final.
-LIVE_STATUSES = {"starting", "running", "awaiting_approval"}
+LIVE_STATUSES = {"starting", "running", "awaiting_approval", "cancelling"}
 
 
 def _session_service():
@@ -948,6 +948,10 @@ class ApprovalIn(BaseModel):
     acknowledge: bool = False
 
 
+class CancelIn(BaseModel):
+    reason: str = ""
+
+
 def _job(api_id: str) -> dict:
     with _JOBS_LOCK:
         if api_id not in _JOBS:
@@ -976,7 +980,7 @@ def _persist(api_id: str, status: str, **extra) -> None:
            "created_by": prev.get("created_by") or job.get("created_by"),
            "created_by_name": (prev.get("created_by_name")
                                or job.get("created_by_name"))}
-    if status in ("finished", "failed", "interrupted"):
+    if status in ("finished", "failed", "interrupted", "cancelled"):
         rec["finished_at"] = prev.get("finished_at") or now
     elif prev.get("finished_at"):
         rec["finished_at"] = prev["finished_at"]
@@ -1440,9 +1444,12 @@ def _run_entry(api_id: str, internal: str | None, rec: dict | None) -> dict:
     job = _JOBS.get(api_id)
     if job is not None:
         if job["done"].is_set():
-            status = "failed" if job["error"] else "finished"
+            status = ("cancelled" if job.get("cancel_requested")
+                      else "failed" if job["error"] else "finished")
         elif job["approval_wait"].is_set() and job["reply"] is None:
             status = "awaiting_approval"
+        elif job.get("cancel_requested"):
+            status = "cancelling"
         else:
             status = "running"
     created_at = (rec or {}).get("created_at")
@@ -1543,8 +1550,11 @@ def _make_decide(api_id: str, job: dict, project: str, offline: bool):
                     ("session_id", "invocation_id", "interrupt_id")
                     if job.get("pause")})
         # Block until the API supplies the reviewer's reply (or 24h timeout).
+        # A cancellation that lands in the narrow window before the approval
+        # pause is honoured by ending the wait instead of hanging.
         deadline = time.time() + 24 * 3600
-        while job["reply"] is None and time.time() < deadline:
+        while job["reply"] is None and not job.get("cancel_requested") \
+                and time.time() < deadline:
             time.sleep(0.25)
         return job["reply"]
     return decide
@@ -1584,6 +1594,19 @@ def _make_on_run_created(api_id: str, job: dict, project: str):
         store.put(internal_run_id, "job", api_id,
                   {"api_run_id": api_id, "project": project,
                    "status": "running"})
+        if job.get("cancel_requested"):
+            # Cancellation arrived before the run id existed — record it now
+            # so the execution history still shows who stopped the audit.
+            store.put(internal_run_id, "meta", "cancel", {
+                "requested_by": job.get("cancelled_by"),
+                "requested_at": _utcnow_iso(),
+                "reason": "requested before run id was assigned"})
+            observability.emit(
+                internal_run_id, "cancellation_requested",
+                actor_type="human",
+                actor=job.get("cancelled_by") or "unknown",
+                status="requested",
+                details={"reason_code": "user_requested"})
         _persist(api_id, "running", run_id=internal_run_id)
     return on_run_created
 
@@ -1616,10 +1639,19 @@ def _record_readiness(job: dict) -> None:
 
 
 def _finish_job(api_id: str, job: dict, project: str):
-    """Record the terminal state of a finished/failed audit worker and
-    release the project's active-job reservation."""
+    """Record the terminal state of a finished/failed/cancelled audit worker
+    and release the project's active-job reservation."""
     internal = job.get("internal")
-    if job["error"]:
+    if job.get("cancel_requested"):
+        # Cancellation wins over whatever the worker surfaced — a cancelled
+        # audit is never recorded as finished or failed.
+        _persist(api_id, "cancelled", run_id=internal,
+                 cancelled_by=job.get("cancelled_by"))
+        if internal:
+            store.put(internal, "job", api_id,
+                      {"api_run_id": api_id, "project": project,
+                       "status": "cancelled"})
+    elif job["error"]:
         _persist(api_id, "failed", run_id=internal, error=job["error"])
     elif internal:
         _persist(api_id, "finished", run_id=internal,
@@ -1693,6 +1725,8 @@ def _start_audit(
            "reply": None, "model": model, "offline": offline, "pause": None,
            "approval_message": None, "readiness": readiness,
            "approval_lock": threading.Lock(),
+           "cancel_event": threading.Event(), "cancel_requested": False,
+           "cancelled_by": None,
            # Who started this audit — used for separation of duties: the
            # same authenticated user may not approve their own audit unless
            # FIELDPROOF_ALLOW_SELF_APPROVAL explicitly permits it.
@@ -1720,7 +1754,8 @@ def _start_audit(
                 decide=_make_decide(api_id, job, project, offline),
                 session_service=_session_service(),
                 on_pause=_make_on_pause(api_id, job, project, offline),
-                on_run_created=_make_on_run_created(api_id, job, project)))
+                on_run_created=_make_on_run_created(api_id, job, project),
+                cancel_event=job["cancel_event"]))
             job["result"] = result
             job["internal"] = result.get("run_id") if isinstance(result, dict) else None
             if job["internal"] is None:
@@ -1776,6 +1811,8 @@ def _resume_audit(api_id: str, rec: dict) -> None:
            "model": rec.get("model"), "offline": rec.get("offline", False),
            "pause": info, "approval_message": rec.get("approval_message"),
            "approval_lock": threading.Lock(),
+           "cancel_event": threading.Event(), "cancel_requested": False,
+           "cancelled_by": None,
            "created_by": rec.get("created_by"),
            "created_by_name": rec.get("created_by_name")}
     job["approval_wait"].set()
@@ -1823,6 +1860,15 @@ def _recover_jobs() -> None:
         if status not in LIVE_STATUSES:
             continue
         if api_id in _JOBS:
+            continue
+        if status == "cancelling":
+            # The worker is gone; the cancellation intent was already
+            # recorded, so settle the job as cancelled and free the project.
+            store.release_active_job(api_id)
+            _persist(api_id, "cancelled", project=rec.get("project"),
+                     run_id=rec.get("run_id"),
+                     error="server restarted during cancellation; "
+                           "the audit was stopped")
             continue
         if status == "awaiting_approval":
             try:
@@ -1881,7 +1927,12 @@ def run_status(run_id: str, request: Request = None):
                "finished": job["done"].is_set(), "error": job["error"],
                "awaiting_approval": job["approval_wait"].is_set() and job["reply"] is None,
                "approval_message": job.get("approval_message"),
+               "cancel_requested": bool(job.get("cancel_requested")),
                "offline": bool(job.get("offline"))}
+        if job.get("cancel_requested") and job["done"].is_set():
+            out["job_status"] = "cancelled"
+        elif job.get("cancel_requested"):
+            out["job_status"] = "cancelling"
         if internal:
             out.update(_snapshot(internal))
             out["run_id"] = internal
@@ -1897,6 +1948,7 @@ def run_status(run_id: str, request: Request = None):
                "error": persisted.get("error"),
                "awaiting_approval": status == "awaiting_approval",
                "approval_message": persisted.get("approval_message"),
+               "cancel_requested": status in ("cancelling", "cancelled"),
                "offline": bool(persisted.get("offline"))
                           or persisted.get("mode") == "offline"}
         if internal and store.get(internal, "meta", "project") is not None:
@@ -1930,7 +1982,10 @@ def run_execution(run_id: str, request: Request = None, limit: int = 2000):
                 and live_job.get("reply") is None:
             job_status = "awaiting_approval"
         elif live_job.get("done") and live_job["done"].is_set():
-            job_status = "finished"
+            job_status = ("cancelled" if live_job.get("cancel_requested")
+                          else "finished")
+        elif live_job.get("cancel_requested"):
+            job_status = "cancelling"
         else:
             job_status = "running"
     else:
@@ -2670,6 +2725,65 @@ def submit_approval(run_id: str, body: ApprovalIn,
                         "credentials_status": actor["credentials_status"],
                         "self_approval_exception": self_approval}
     return {"accepted": True}
+
+
+@app.post("/runs/{run_id}/cancel")
+def cancel_run(run_id: str, body: CancelIn | None = None,
+               request: Request = None):
+    """Cooperatively cancel a running audit.
+
+    Distinct from approval rejection: cancellation stops remaining workflow
+    stages, preserves completed findings and the execution history, records
+    who asked, releases the project's active-job reservation, and leaves the
+    run in a terminal 'cancelled' state. Audits paused at human review are
+    NOT cancellable here — they are resolved through the approval endpoint.
+    """
+    ident = _require(request, "audits.run")
+    with _JOBS_LOCK:
+        job = _JOBS.get(run_id)
+        api_id = run_id if job is not None else None
+        if job is None:
+            # The caller may hold the internal ADK run id rather than the
+            # API job id — resolve it to the owning live job.
+            for aid, candidate in _JOBS.items():
+                if candidate.get("internal") == run_id:
+                    api_id, job = aid, candidate
+                    break
+    if job is None:
+        raise HTTPException(
+            404, "no live audit run; only a running audit can be cancelled")
+    if job["done"].is_set():
+        raise HTTPException(409, "audit already finished; nothing to cancel")
+    if job["approval_wait"].is_set() and job["reply"] is None \
+            or job.get("pause"):
+        raise HTTPException(
+            409, "audit is awaiting human approval; approve or reject it "
+                 "through the approval endpoint instead of cancelling")
+    if job.get("cancel_requested"):
+        # Idempotent: a repeated cancel request is accepted, not an error.
+        return {"run_id": api_id, "status": "cancelling",
+                "already_requested": True}
+    job["cancel_requested"] = True
+    job["cancel_event"].set()
+    actor = (ident.get("full_name") or ident.get("user_id")
+             or "unknown")
+    job["cancelled_by"] = actor
+    reason = ((body.reason if body else "") or "")[:200]
+    internal = job.get("internal")
+    _persist(api_id, "cancelling", run_id=internal,
+             cancelled_by=actor, cancel_reason=reason or None)
+    if internal:
+        store.put(internal, "meta", "cancel", {
+            "requested_by": actor,
+            "actor_id": ident.get("user_id"),
+            "actor_role": ident.get("role"),
+            "reason": reason,
+            "requested_at": _utcnow_iso()})
+        observability.emit(
+            internal, "cancellation_requested", actor_type="human",
+            actor=actor, status="requested",
+            details={"reason_code": "user_requested"})
+    return {"run_id": api_id, "status": "cancelling"}
 
 
 @app.post("/runs/{run_id}/reaudit")

@@ -25,6 +25,16 @@ from .surveys.rulebooks import load_rulebook
 log = logging.getLogger("fieldproof")
 squash = lambda s: re.sub(r"\s+", " ", s).strip().lower()
 
+
+class AuditCancelled(Exception):
+    """Raised when a user-requested cancellation stops the workflow.
+
+    Cancellation is cooperative: nodes and agent calls check a shared
+    threading.Event between units of work and unwind through this typed
+    exception. It is never a finding, a provider failure, or a reviewer
+    rejection — completed stages and partial findings stay on record.
+    """
+
 _NOT_ASSESSED_CACHE: dict[str, frozenset] = {}
 
 
@@ -201,19 +211,29 @@ def _fail_open_stage(exc: BaseException) -> None:
     if not run:
         return
     events = list(store.all_(run, "execution_event").values())
-    terminal = {"stage_completed", "stage_failed", "stage_skipped"}
+    terminal = {"stage_completed", "stage_failed", "stage_skipped",
+                "stage_cancelled"}
     op = scope.get("operation_id")
     if op and not any(e.get("operation_id") == op
                       and e.get("event_type") in terminal for e in events):
+        cancelled = isinstance(exc, AuditCancelled)
         observability.emit(
-            run, "stage_failed", actor_type="stage",
+            run, "stage_cancelled" if cancelled else "stage_failed",
+            actor_type="stage",
             actor=scope.get("actor", "workflow"), operation_id=op,
-            status="failed",
+            status="cancelled" if cancelled else "failed",
             duration_ms=int((time.monotonic() - scope["started"]) * 1000),
             error=exc)
-    if not any(e.get("event_type") == "workflow_failed" for e in events):
-        observability.emit(run, "workflow_failed", actor_type="workflow",
-                           actor="fieldproof", status="failed", error=exc)
+    terminal_workflow = {"workflow_failed", "workflow_cancelled",
+                         "workflow_completed"}
+    if not any(e.get("event_type") in terminal_workflow for e in events):
+        observability.emit(
+            run, "workflow_cancelled" if isinstance(exc, AuditCancelled)
+            else "workflow_failed",
+            actor_type="workflow",
+            actor="fieldproof",
+            status="cancelled" if isinstance(exc, AuditCancelled) else "failed",
+            error=exc)
 
 
 def _guard_stage(fn):
@@ -453,11 +473,48 @@ def guard(run: str, claim: dict, v: dict,
 
 
 def build_workflow(model=None, offline: bool = False, on_run_created=None,
-                   fault_injector=None) -> Workflow:
+                   fault_injector=None, cancel_event=None) -> Workflow:
     nbw_team = agents.build(model)
     # One team per module, so module context sits in the trusted system
     # instruction, never in the payload that agents are told to treat as data.
     teams = {DEFAULT_ID: nbw_team}
+
+    def _cancelled() -> bool:
+        return cancel_event is not None and cancel_event.is_set()
+
+    def _check_cancel(run: str) -> None:
+        """Cooperative cancellation checkpoint between units of work.
+
+        Emits the terminal workflow_cancelled event itself when no stage is
+        open (e.g. a checkpoint before _begin_stage), so the cancellation is
+        always recorded in the append-only execution history.
+        """
+        if not _cancelled():
+            return
+        exc = AuditCancelled(
+            f"audit {run or 'run'} cancelled by user request")
+        if run:
+            try:
+                events = store.all_(run, "execution_event").values()
+                if not any(e.get("event_type") == "workflow_cancelled"
+                           for e in events):
+                    observability.emit(
+                        run, "workflow_cancelled", actor_type="workflow",
+                        actor="fieldproof", status="cancelled", error=exc)
+            except Exception:
+                pass
+        raise exc
+
+    async def _interruptible_sleep(run: str, seconds: float) -> None:
+        """Sleep in short slices so a cancellation is honoured promptly
+        even inside retry backoff."""
+        deadline = time.monotonic() + max(0.0, seconds)
+        while True:
+            _check_cancel(run)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return
+            await asyncio.sleep(min(0.25, remaining))
 
     def _team(run: str) -> dict:
         module = module_for_run(run) if run else get_module(DEFAULT_ID)
@@ -519,6 +576,7 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None,
         and safe workflow fallbacks continue.
         """
         run = ctx.state.get("run_id", "")
+        _check_cancel(run)
         team = _team(run)
         circuit = _provider_circuit(run) if run else None
         operation_id = uuid.uuid4().hex
@@ -564,6 +622,7 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None,
                      "mode": "offline" if offline else "live"},
         )
         for attempt in range(max_attempts):
+            _check_cancel(run)
             retryable = False
             attempt_started = time.monotonic()
             if circuit is not None and not circuit.allow_call():
@@ -623,10 +682,38 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None,
                         "retryable": False,
                     })
                     return None
-                out = await asyncio.wait_for(
-                    ctx.run_node(team[name],
-                                 node_input=json.dumps(payload, default=str)),
-                    timeout=config.AGENT_TIMEOUT)
+                agent_task = asyncio.ensure_future(ctx.run_node(
+                    team[name],
+                    node_input=json.dumps(payload, default=str)))
+                watcher = None
+                if cancel_event is not None:
+                    async def _watch_cancel():
+                        while not cancel_event.is_set():
+                            await asyncio.sleep(0.2)
+                        agent_task.cancel()
+                    watcher = asyncio.ensure_future(_watch_cancel())
+                try:
+                    out = await asyncio.wait_for(
+                        agent_task, timeout=config.AGENT_TIMEOUT)
+                except asyncio.CancelledError:
+                    agent_task.cancel()
+                    if _cancelled():
+                        observability.emit(
+                            run, "agent_cancelled", actor_type="agent",
+                            actor=name, operation_id=operation_id,
+                            parent_operation_id=parent_operation_id,
+                            attempt=attempt + 1, status="cancelled",
+                            duration_ms=int(
+                                (time.monotonic() - attempt_started) * 1000),
+                            details={"attempt": attempt + 1,
+                                     "reason_code": "audit_cancelled"})
+                        raise AuditCancelled(
+                            f"audit {run or 'run'} cancelled by user request"
+                        ) from None
+                    raise
+                finally:
+                    if watcher is not None:
+                        watcher.cancel()
                 if fault_injector is not None:
                     out = fault_injector.after_attempt(name, attempt + 1, out)
                 if out is not None:
@@ -656,6 +743,10 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None,
                     return validated
                 last_error = "agent returned no output"
                 last_exc = RuntimeError(last_error)
+            except AuditCancelled:
+                # User-requested cancellation is not an agent failure —
+                # never retry, never record it as provider degradation.
+                raise
             except asyncio.TimeoutError as exc:
                 last_error = f"agent timed out after {config.AGENT_TIMEOUT:.0f}s"
                 last_exc = exc
@@ -720,7 +811,7 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None,
                          "retry_after_seconds": last_decision.retry_after_seconds,
                          "error_code": last_decision.category},
             )
-            await asyncio.sleep(delay)
+            await _interruptible_sleep(run, delay)
 
         if run:
             store.put(run, "agent_error", name,
@@ -797,6 +888,7 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None,
     @_guard_stage
     async def intake(ctx: Context, node_input: str):
         run = node_input
+        _check_cancel(run)
         stage_op = _begin_stage(run, "intake")
         stage_started = time.monotonic()
         pages = [{"page": p["page"], "locator": p.get("locator"), "text": p["text"]}
@@ -899,6 +991,7 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None,
     def checker(name: str):
         async def check(ctx: Context, node_input: str):
             run = node_input
+            _check_cancel(run)
             check_operation = _begin_stage(run, f"{name}_check")
             check_started = time.monotonic()
             check_error = None
@@ -999,6 +1092,7 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None,
         stage_op = _begin_stage(run, "claim_audit",
                                 details={"round": ctx.state.get("round", 0)})
         for cid in (questions or claims):
+            _check_cancel(run)
             out = await ask(ctx, "claim_auditor", {
                 "claim_id": cid, "claim": claims[cid],
                 "findings": list(store.all_(run, "finding").values()),
@@ -1073,6 +1167,7 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None,
         stage_op = _begin_stage(run, "adversarial_review",
                                 details={"round": rounds})
         for cid in node_input:
+            _check_cancel(run)
             verdict = store.get(run, "verdict", cid)
             out = await ask(ctx, "reviewer", {"claim_id": cid, "claim": claims[cid],
                                               "round": rounds,
@@ -1205,6 +1300,7 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None,
                            details={"source_stage": "adversarial_review",
                                     "target_stage": "remediation"})
         stage_op = _begin_stage(run, "remediation")
+        _check_cancel(run)
         problems = dict(store.all_(run, "finding"))
         for cid, v in store.all_(run, "verdict").items():
             if v["verdict"] != "supported" or v.get("disputed"):
@@ -1318,6 +1414,7 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None,
 
     async def approval(ctx: Context, node_input: str):
         run, iid = node_input, f"approval-{node_input}"
+        _check_cancel(run)
         quality = reliability.assess_run_quality(run, store)
         store.put(run, "meta", "reliability", quality)
         runtime = store.get(run, "meta", "runtime") or {}
