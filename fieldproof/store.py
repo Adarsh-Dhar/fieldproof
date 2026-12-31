@@ -76,6 +76,12 @@ def put_many(items) -> None:
                       (run, kind, id_, json.dumps(body, default=str)))
 
 
+def delete(run: str, kind: str, id: str) -> None:
+    with closing(_db()) as c, c:
+        c.execute("DELETE FROM doc WHERE run=? AND kind=? AND id=?",
+                  (run, kind, id))
+
+
 def get(run: str, kind: str, id: str):
     with closing(_db()) as c:
         row = c.execute("SELECT body FROM doc WHERE run=? AND kind=? AND id=?",

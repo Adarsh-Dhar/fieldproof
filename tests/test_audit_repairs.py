@@ -1108,9 +1108,9 @@ def test_offline_run_is_marked_and_report_warns(projects, tmp_path,
     seen = {}
     real_build = agents.build
 
-    def spy(model=None):
+    def spy(model=None, **kwargs):
         seen["model"] = model
-        return real_build(model)
+        return real_build(model, **kwargs)
 
     monkeypatch.setattr(agents, "build", spy)
     out = asyncio.run(cli.audit(

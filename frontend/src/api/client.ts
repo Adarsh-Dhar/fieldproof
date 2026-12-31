@@ -230,6 +230,19 @@ export const api = {
   decideCredential: (id: string, decision: string, note = "") =>
     req(`/auth/credentials/${id}/decision`, { method: "POST",
       body: JSON.stringify({ decision, note }) }),
+  llmKeyStatus: () => req<LlmKeyStatus>("/settings/llm-key"),
+  setLlmKey: (apiKey: string) =>
+    req<{ stored: boolean; scope: string; hint?: string }>(
+      "/settings/llm-key", { method: "PUT",
+        body: JSON.stringify({ api_key: apiKey }) }),
+  deleteLlmKey: (scope?: "personal" | "deployment") =>
+    req<{ removed: boolean; scope: string }>(
+      `/settings/llm-key${scope ? `?scope=${scope}` : ""}`,
+      { method: "DELETE" }),
+  testLlmKey: () =>
+    req<{ ok: boolean; source?: string; error?: string;
+          model_count?: number; configured_model_available?: boolean }>(
+      "/settings/llm-key/test", { method: "POST" }),
   glossary: () => req<{ terms: { id: string; term: string;
                                 definition: string }[] }>("/glossary"),
   methodology: (moduleId?: string) => req<MethodologyStatus>(
@@ -621,6 +634,21 @@ export interface ExecutionTrace {
   tools: ExecutionOperation[];
   stages: ExecutionOperation[];
   events: ExecutionEvent[];
+}
+
+export interface LlmKeyStatus {
+  configured: boolean;
+  /** personal | deployment | env | none */
+  source: string;
+  key_source_detail?: string;
+  hint?: string;
+  updated_at?: string | null;
+  updated_by?: string;
+  deployment_configured?: boolean;
+  deployment_hint?: string;
+  can_manage_deployment?: boolean;
+  model?: string;
+  env_fallback?: boolean;
 }
 
 export interface RunStatus {

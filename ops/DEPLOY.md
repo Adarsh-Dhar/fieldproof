@@ -29,7 +29,7 @@ Option A (recommended): **Blueprint**
    |---|---|
    | `FIELDPROOF_API_KEY` | `openssl rand -hex 32` output (≥32 chars) |
    | `FIELDPROOF_TOKEN_SECRET` | a *different* `openssl rand -hex 32` output |
-   | `GOOGLE_API_KEY` | paid/quota'd Gemini key |
+   | `GOOGLE_API_KEY` | optional deployment-wide Gemini fallback — users can also add personal keys in Settings → AI provider key (BYOK, encrypted at rest) |
    | `FIELDPROOF_CORS` | preconfigured in `render.yaml` as `https://fieldproof-mu.vercel.app` — change it there if the Vercel domain changes |
    | `FIELDPROOF_AUTH0_DOMAIN` / `_AUDIENCE` / `_CLIENT_ID` | optional — Auth0 SSO, see `ops/AUTH0.md` |
 

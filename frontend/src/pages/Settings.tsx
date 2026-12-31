@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  api, ApiError, type SessionUser,
+  api, ApiError, type LlmKeyStatus, type SessionUser,
 } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import PageHeader from "../components/ui/PageHeader";
@@ -58,6 +58,8 @@ export default function Settings() {
       {me && (
         <>
           <ProfileCard me={me} />
+          {(me.permissions ?? []).includes("audits.run") &&
+            <LlmKeyCard me={me} />}
           <CredentialsCard me={me} isAdmin={isAdmin} />
           {isAdmin && <UsersCard />}
         </>
@@ -67,6 +69,124 @@ export default function Settings() {
           message="Sign in with a FieldProof account to manage profile and credentials." /></Card>
       )}
     </div>
+  );
+}
+
+/** BYOK Gemini credential for live audits. The key is stored encrypted on
+ *  the server and never displayed again — only a last-4 hint. */
+function LlmKeyCard({ me }: { me: Me }) {
+  const [status, setStatus] = useState<LlmKeyStatus | null>(null);
+  const [key, setKey] = useState("");
+  const [err, setErr] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState<"" | "save" | "test" | "delete">("");
+
+  const load = useCallback(() => {
+    api.llmKeyStatus().then(setStatus).catch(() => setStatus(null));
+  }, []);
+  useEffect(load, [load]);
+
+  async function remove() {
+    setBusy("delete"); setErr(""); setMsg("");
+    try {
+      await api.deleteLlmKey(
+        status?.source === "deployment" ? "deployment" : "personal");
+      setMsg("API key removed."); load();
+    } catch (ex: any) {
+      setErr(ex instanceof ApiError ? ex.message : String(ex?.message ?? ex));
+    } finally { setBusy(""); }
+  }
+
+  const sourceLabel = !status?.configured ? "Not configured"
+    : status.source === "personal" ? "Your personal key"
+    : status.source === "deployment" ? "Deployment key"
+    : "Server environment (GOOGLE_API_KEY)";
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault(); setBusy("save"); setErr(""); setMsg("");
+    try {
+      await api.setLlmKey(key);
+      setKey(""); setMsg("API key saved."); load();
+    } catch (ex: any) {
+      setErr(ex instanceof ApiError ? ex.message : String(ex?.message ?? ex));
+    } finally { setBusy(""); }
+  }
+
+  async function test() {
+    setBusy("test"); setErr(""); setMsg("");
+    try {
+      const r = await api.testLlmKey();
+      setMsg(r.ok
+        ? `Connection OK (${r.model_count ?? 0} models visible` +
+          `${r.configured_model_available === false
+            ? `; note: ${status?.model ?? "configured model"} not listed`
+            : ""}).`
+        : `Connection failed: ${r.error ?? "unknown error"}`);
+      if (!r.ok) setErr(`Connection failed: ${r.error ?? "unknown error"}`);
+    } catch (ex: any) {
+      setErr(ex instanceof ApiError ? ex.message : String(ex?.message ?? ex));
+    } finally { setBusy(""); }
+  }
+
+  return (
+    <Card title="AI provider key (BYOK)">
+      <p className="hint">
+        Live audits call the Gemini API with a key you control. Paste a
+        Gemini API key from{" "}
+        <a href="https://aistudio.google.com/apikey" target="_blank"
+           rel="noreferrer">Google AI Studio</a> — it is stored encrypted
+        and never shown again. Offline (scripted) audits need no key.
+      </p>
+      {status && (
+        <p>
+          Status: <strong>{sourceLabel}</strong>
+          {status.hint && <span className="hint"> ({status.hint}
+            {status.updated_by ? ` · set by ${status.updated_by}` : ""}
+            {status.updated_at ? ` · ${String(status.updated_at).slice(0, 10)}` : ""})</span>}
+        </p>
+      )}
+      <form onSubmit={save}>
+        <label>Gemini API key
+          <Input type="password" autoComplete="off" value={key}
+            onChange={(e) => setKey(e.target.value)}
+            placeholder={status?.configured
+              ? "Enter a new key to replace the stored one"
+              : "AIza… or your Gemini API key"} />
+        </label>
+        {err && <p className="error">{err}</p>}
+        {msg && <p className="ok">{msg}</p>}
+        <div className="row">
+          <Button disabled={busy !== "" || key.trim().length < 20}>
+            {busy === "save" ? "Saving…" : "Save key"}</Button>
+          <Button type="button" variant="secondary" disabled={busy !== ""}
+            onClick={test}>
+            {busy === "test" ? "Testing…" : "Test connection"}</Button>
+          {status?.configured && status?.source !== "env" && (
+            <Button type="button" variant="ghost" disabled={busy !== ""}
+              onClick={remove}>
+              {busy === "delete" ? "Removing…" : "Remove key"}</Button>
+          )}
+        </div>
+      </form>
+      {status?.can_manage_deployment && status?.deployment_configured && (
+        <p className="hint">
+          Deployment fallback{status.deployment_hint
+            ? ` (${status.deployment_hint})` : ""} is also configured —
+          used when a user has no personal key.
+          {" "}<button type="button" className="link"
+            onClick={async () => {
+              setBusy("delete"); setErr("");
+              try { await api.deleteLlmKey("deployment"); load(); }
+              catch (ex: any) {
+                setErr(ex instanceof ApiError ? ex.message
+                  : String(ex?.message ?? ex));
+              } finally { setBusy(""); }
+            }}>Remove deployment key</button>
+        </p>
+      )}
+      <p className="hint">Model: <code>{status?.model ?? "—"}</code>
+        {me.user_id ? ` · saved for ${me.email || me.user_id}` : ""}</p>
+    </Card>
   );
 }
 

@@ -89,9 +89,17 @@ leave earliest_date empty unless the project requirements specify one."""),
 }
 
 
-def build(model=None, module=None) -> dict:
-    """Build the eight agents. With no module (or NBW) prompts are unchanged."""
+def build(model=None, module=None, api_key: str | None = None) -> dict:
+    """Build the eight agents. With no module (or NBW) prompts are unchanged.
+
+    `api_key` is a bring-your-own-key Gemini credential: when given with a
+    string model name it is passed to the google.genai client via ADK's
+    Gemini wrapper instead of relying on the process GOOGLE_API_KEY.
+    """
     model = model or config.MODEL
+    if api_key and isinstance(model, str):
+        from google.adk.models.google_llm import Gemini
+        model = Gemini(model=model, client_kwargs={"api_key": api_key})
     common, specs = COMMON, SPECS
     if module is not None and module.id != "england.nbw":
         common, specs = module_prompts(module, SPECS, tools.list_module_records)

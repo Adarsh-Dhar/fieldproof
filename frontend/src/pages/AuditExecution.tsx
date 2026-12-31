@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, ApiError, type ProjectReadiness, type RunStatus }
-  from "../api/client";
+import { api, ApiError, type LlmKeyStatus, type ProjectReadiness,
+         type RunStatus } from "../api/client";
 import { useSelection } from "../api/selection";
 import { useAuth } from "../context/AuthContext";
 import AgentProgress from "../components/AgentProgress";
@@ -32,6 +32,7 @@ export default function AuditExecution() {
   const [err, setErr] = useState("");
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [llmKey, setLlmKey] = useState<LlmKeyStatus | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const poll = useCallback(async (id: string) => {
@@ -59,6 +60,16 @@ export default function AuditExecution() {
     timer.current = setInterval(() => poll(runId), 2500);
     return () => { if (timer.current) clearInterval(timer.current); };
   }, [runId, poll]);
+
+  // Live audits need a Gemini credential (personal BYOK, deployment key or
+  // GOOGLE_API_KEY). Surface that early instead of failing mid-run. Fetched
+  // once on mount — `can` is a new closure every render.
+  const canRunAudit = can("audits.run");
+  useEffect(() => {
+    if (!canRunAudit) return;
+    api.llmKeyStatus().then(setLlmKey).catch(() => setLlmKey(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Readiness is fetched per project and re-fetched immediately before an
   // audit starts, so a stale manifest can never gate (or unblock) a run.
@@ -193,6 +204,13 @@ export default function AuditExecution() {
             onChange={(e) => setOffline(e.target.checked)} />
           Offline mode (scripted model — clearly labelled, not AI judgement)
         </label>
+        {!offline && llmKey && !llmKey.configured && (
+          <p className="hint">
+            No Gemini API key configured — live audits cannot start. Add
+            your own key in <Link to="/settings">Settings</Link>, or tick
+            Offline mode for a scripted run.
+          </p>
+        )}
         <button onClick={start}
                 disabled={!can("audits.run") || !project ||
                           startDisabled(readiness, warningsAcknowledged)}>

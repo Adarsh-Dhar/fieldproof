@@ -473,8 +473,9 @@ def guard(run: str, claim: dict, v: dict,
 
 
 def build_workflow(model=None, offline: bool = False, on_run_created=None,
-                   fault_injector=None, cancel_event=None) -> Workflow:
-    nbw_team = agents.build(model)
+                   fault_injector=None, cancel_event=None,
+                   api_key: str | None = None) -> Workflow:
+    nbw_team = agents.build(model, api_key=api_key)
     # One team per module, so module context sits in the trusted system
     # instruction, never in the payload that agents are told to treat as data.
     teams = {DEFAULT_ID: nbw_team}
@@ -519,7 +520,7 @@ def build_workflow(model=None, offline: bool = False, on_run_created=None,
     def _team(run: str) -> dict:
         module = module_for_run(run) if run else get_module(DEFAULT_ID)
         if module.id not in teams:
-            teams[module.id] = agents.build(model, module)
+            teams[module.id] = agents.build(model, module, api_key=api_key)
         return teams[module.id]
     # Pace LLM calls so bursts of agent nodes stay under per-minute API rate
     # limits. Shared across all ask() calls in this workflow. asyncio.Lock is

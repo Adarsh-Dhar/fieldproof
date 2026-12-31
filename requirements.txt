@@ -16,3 +16,4 @@ python-dotenv==1.2.4
 pytesseract==0.3.13
 pillow>=10,<14
 libsql==0.1.11
+cryptography==51.0.1

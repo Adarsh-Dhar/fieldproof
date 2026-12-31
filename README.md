@@ -14,7 +14,7 @@ amended 25 March 2024) — see `fieldproof/rules.yaml`.
 ## Quick start (recommended — Docker)
 
 ```bash
-cp .env.example .env        # add GOOGLE_API_KEY for live Gemini inference
+cp .env.example .env        # live audits use a Gemini key added in Settings (BYOK)
 docker compose up -d --build
 ```
 
@@ -36,7 +36,7 @@ python -m fieldproof.cli flawed --offline       # no credentials needed
 python -m pytest -q
 ```
 
-With Gemini: set `GOOGLE_API_KEY` (see `.env.example`), drop `--offline`, or run
+With Gemini: add a key in the app's Settings → AI provider key (BYOK), set `GOOGLE_API_KEY` as a fallback (see `.env.example`), drop `--offline`, or run
 `adk web .`, pick `fieldproof` and send the message `flawed`. Score repeated runs
 with `python evaluate.py 5` (`--live` for real model runs).
 
@@ -63,6 +63,7 @@ uvicorn fieldproof.api:app --port 8000
 | `POST /auth/logout` · `GET /auth/me` | Session management |
 | `GET/POST /auth/users` · `PATCH /auth/users/{id}` | User administration (administrator role) |
 | `POST /auth/users/{id}/credentials` · `GET /auth/credentials` · `POST /auth/credentials/{id}/decision` | Reviewer credential verification workflow |
+| `GET /settings/llm-key` · `PUT/DELETE /settings/llm-key` · `POST /settings/llm-key/test` | BYOK Gemini key status/save/remove/connectivity (`audits.run`; keys Fernet-encrypted at rest, never returned) |
 | `GET /healthz` | Liveness probe |
 | `GET /readyz` | Readiness probe — DB access/writability, directories, config (503 when degraded) |
 | `GET /glossary` | Professional terminology used in findings and reviews |
@@ -159,9 +160,11 @@ nginx-served frontend (`frontend/Dockerfile` + `frontend/nginx.conf`, which
 proxies `/api/` to the backend). Both share the `fieldproof-data` volume
 mounted at `/data` (`FIELDPROOF_PROJECTS=/data/projects`,
 `FIELDPROOF_OUTPUT=/data/runs`), so projects, evidence and the SQLite job /
-ADK session stores survive container restarts. Set `FIELDPROOF_API_KEY`,
-`GOOGLE_API_KEY` and `FIELDPROOF_CORS` (your public origin) in `.env` — see
-`.env.example`. For production set `FIELDPROOF_ENV=production` and
+ADK session stores survive container restarts. Set `FIELDPROOF_API_KEY` and `FIELDPROOF_CORS` (your public origin) in `.env` — see
+`.env.example`. Live audits need a Gemini credential: each user can add
+their own key under Settings → AI provider key (stored encrypted
+server-side), or an administrator can set the deployment-wide key; an
+optional `GOOGLE_API_KEY` env var remains as a fallback. For production set `FIELDPROOF_ENV=production` and
 `FIELDPROOF_TOKEN_SECRET`; the backend port is not published publicly —
 nginx proxies `/api/` to it over the internal Docker network. For a
 non-Docker host, serve `frontend/dist` behind any static host or reverse

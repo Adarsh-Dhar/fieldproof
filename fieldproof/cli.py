@@ -24,11 +24,12 @@ def _runner(app: App, session_service=None):
 
 
 def _app(offline: bool, model=None, on_run_created=None,
-         fault_injector=None, cancel_event=None) -> App:
+         fault_injector=None, cancel_event=None,
+         api_key: str | None = None) -> App:
     wf = build_workflow(model or (OfflineModel() if offline else None), offline,
                         on_run_created=on_run_created,
                         fault_injector=fault_injector,
-                        cancel_event=cancel_event)
+                        cancel_event=cancel_event, api_key=api_key)
     return App(name=APP_NAME, root_agent=wf,
                resumability_config=ResumabilityConfig(is_resumable=True))
 
@@ -73,7 +74,8 @@ def _call_decide(decide, message: str, run_id: str):
 
 async def audit(project: str, offline=False, model=None, decide=None,
                 session_service=None, on_pause=None, on_run_created=None,
-                fault_injector=None, cancel_event=None) -> dict:
+                fault_injector=None, cancel_event=None,
+                api_key: str | None = None) -> dict:
     """Run one audit. `decide(message, run_id)` returns the reviewer's reply
     dict; None leaves a draft.
 
@@ -98,7 +100,8 @@ async def audit(project: str, offline=False, model=None, decide=None,
 
     runner = _runner(_app(offline, model, on_run_created=_on_run_created,
                           fault_injector=fault_injector,
-                          cancel_event=cancel_event), session_service)
+                          cancel_event=cancel_event, api_key=api_key),
+                     session_service)
     session = await runner.session_service.create_session(app_name=APP_NAME,
                                                           user_id=USER_ID)
     pause, result, inv = await _collect(

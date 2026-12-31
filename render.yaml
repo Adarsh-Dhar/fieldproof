@@ -52,6 +52,8 @@ services:
         sync: false
       - key: FIELDPROOF_TOKEN_SECRET
         sync: false
+      # Optional deployment-wide Gemini fallback. Users can also add their
+      # own key in the app under Settings → AI provider key (BYOK).
       - key: GOOGLE_API_KEY
         sync: false
       # Auth0 SSO — optional. Leave the trio unset to use FieldProof's

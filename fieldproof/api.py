@@ -59,7 +59,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.background import BackgroundTask
 from starlette.responses import JSONResponse
 
-from . import cli, config, geo_privacy, observability, reliability, store
+from . import cli, config, geo_privacy, observability, reliability, secrets as secret_store, store
 from .biodiversity import licensing as biodiversity_licensing
 from .biodiversity import service as biodiversity
 from .biodiversity import privacy as biodiversity_privacy
@@ -678,6 +678,139 @@ def tenancy_me(request: Request):
         {"workspace_id": m["workspace_id"], "role": m.get("role", "member")}
         for m in memberships],
         "unrestricted": tenancy_access._unrestricted(ident)}
+
+
+# ------------------------------------------------- BYOK provider keys ----
+#
+# Live audits need a Gemini credential. Users can bring their own key
+# (BYOK): authenticated users store a personal key; service/anonymous
+# callers and administrators can manage the deployment-wide key. A
+# process-level GOOGLE_API_KEY remains as an environment fallback. Keys
+# are Fernet-encrypted at rest and never returned by the API.
+
+
+class LlmKeyIn(BaseModel):
+    api_key: str = ""
+
+
+DEPLOYMENT_KEY_SCOPE = "deployment"
+
+
+def _key_scope(ident: dict) -> tuple[str, bool]:
+    """(storage scope, is_personal) for the caller's BYOK slot."""
+    if ident.get("is_user") and ident.get("user_id"):
+        return secret_store.user_scope(ident["user_id"]), True
+    return DEPLOYMENT_KEY_SCOPE, False
+
+
+def _key_status_payload(ident: dict) -> dict:
+    scope, personal = _key_scope(ident)
+    # Effective resolution mirrors audit start: personal -> deployment -> env.
+    scopes = ([scope, DEPLOYMENT_KEY_SCOPE] if personal
+              else [DEPLOYMENT_KEY_SCOPE])
+    key, source = secret_store.resolve_llm_key(*scopes)
+    meta = secret_store.llm_key_meta(scope)
+    dep_meta = secret_store.llm_key_meta(DEPLOYMENT_KEY_SCOPE)
+    can_manage_deployment = "users.manage" in (
+        ident.get("permissions") or set())
+    return {
+        "configured": bool(key),
+        "source": ("personal" if source.startswith("byok:user:")
+                   else "deployment" if source.startswith("byok:")
+                   else source),
+        "key_source_detail": source,
+        "hint": meta.get("hint", "") if meta else "",
+        "updated_at": (meta or {}).get("updated_at"),
+        "updated_by": (meta or {}).get("updated_by", ""),
+        "deployment_configured": bool(dep_meta or secret_store.env_llm_key()),
+        "deployment_hint": (dep_meta or {}).get("hint", ""),
+        "can_manage_deployment": bool(can_manage_deployment),
+        "model": config.MODEL,
+        "env_fallback": bool(secret_store.env_llm_key()),
+    }
+
+
+@app.get("/settings/llm-key")
+def llm_key_status(request: Request = None):
+    """Whether a Gemini credential is available for live audits.
+
+    Never returns the key itself — only a last-4 hint and metadata.
+    """
+    ident = _require(request, "audits.read")
+    return _key_status_payload(ident)
+
+
+@app.put("/settings/llm-key")
+def llm_key_set(body: LlmKeyIn, request: Request = None):
+    """Store the caller's Gemini API key (BYOK), encrypted at rest."""
+    ident = _require(request, "audits.run")
+    key = (body.api_key or "").strip()
+    if len(key) < 20 or any(ch.isspace() for ch in key):
+        raise HTTPException(
+            422, "that does not look like a Gemini API key "
+                 "(expected a long token without spaces)")
+    scope, personal = _key_scope(ident)
+    if not personal:
+        # Service/anonymous callers write the shared deployment key —
+        # restrict to administrators so a leaked service key cannot
+        # silently replace the org-wide credential.
+        authn.require_permission(ident, "users.manage")
+        scope = DEPLOYMENT_KEY_SCOPE
+    meta = secret_store.put_llm_key(
+        scope, key,
+        actor=ident.get("full_name") or ident.get("user_id") or "unknown")
+    _audit_sensitive_access("llm_key", "llm_key_set", request,
+                            scope=scope, hint=meta.get("hint", ""))
+    return {"stored": True, "scope": scope, **meta}
+
+
+@app.delete("/settings/llm-key")
+def llm_key_delete(scope: str = "", request: Request = None):
+    """Remove a stored BYOK key. Users remove their personal key;
+    ?scope=deployment removes the shared key (administrators only)."""
+    ident = _require(request, "audits.run")
+    personal_scope, personal = _key_scope(ident)
+    if scope == "deployment":
+        authn.require_permission(ident, "users.manage")
+        target = DEPLOYMENT_KEY_SCOPE
+    elif scope in ("", "personal", "user"):
+        target = personal_scope if personal else DEPLOYMENT_KEY_SCOPE
+        if not personal:
+            authn.require_permission(ident, "users.manage")
+    else:
+        raise HTTPException(400, "scope must be 'personal' or 'deployment'")
+    removed = secret_store.delete_llm_key(target)
+    _audit_sensitive_access("llm_key", "llm_key_delete", request,
+                            scope=target, removed=removed)
+    return {"removed": removed, "scope": target}
+
+
+@app.post("/settings/llm-key/test")
+def llm_key_test(request: Request = None):
+    """Connectivity check: list models with the caller's effective key.
+
+    Validates authentication and key acceptance without consuming model
+    quota — a billing/quota failure still surfaces here as an error.
+    """
+    ident = _require(request, "audits.run")
+    scope, personal = _key_scope(ident)
+    scopes = [scope, DEPLOYMENT_KEY_SCOPE] if personal else [DEPLOYMENT_KEY_SCOPE]
+    key, source = secret_store.resolve_llm_key(*scopes)
+    if not key:
+        raise HTTPException(
+            409, "no Gemini API key configured — add one above or set "
+                 "GOOGLE_API_KEY on the server")
+    try:
+        from google import genai
+        client = genai.Client(api_key=key)
+        models = [m.name for m in client.models.list()]
+    except Exception as e:
+        return {"ok": False, "source": source,
+                "error": str(e)[:300]}
+    return {"ok": True, "source": source,
+            "model_count": len(models),
+            "configured_model_available": any(
+                config.MODEL in (m or "") for m in models)}
 
 
 @app.get("/healthz")
@@ -1709,6 +1842,22 @@ def _start_audit(
     warnings_acknowledged = (
         readiness["status"] == "ready_with_warnings"
     )
+    # Live audits need a Gemini credential: the caller's personal BYOK key,
+    # then the deployment key, then GOOGLE_API_KEY. Resolved before the
+    # reservation so a missing key fails fast instead of mid-run.
+    llm_key, key_source = None, "none"
+    if not offline and (model is None or isinstance(model, str)):
+        actor = actor or {}
+        scopes = ([secret_store.user_scope(actor["user_id"])]
+                  if actor.get("is_user") and actor.get("user_id")
+                  else []) + [DEPLOYMENT_KEY_SCOPE]
+        llm_key, key_source = secret_store.resolve_llm_key(*scopes)
+        if not llm_key:
+            raise HTTPException(409, detail={
+                "code": "LLM_KEY_MISSING",
+                "message": "No Gemini API key is configured. Add your own "
+                           "key in Settings → AI provider key, or ask an "
+                           "administrator to set the deployment key."})
     api_id = uuid.uuid4().hex[:8]
     # Atomic reservation: one active audit per project, enforced by a
     # PRIMARY KEY constraint in SQLite — safe under concurrent requests
@@ -1742,6 +1891,7 @@ def _start_audit(
              readiness_status=readiness["status"],
              readiness_manifest_sha256=readiness["manifest_sha256"],
              warnings_acknowledged=warnings_acknowledged,
+             llm_key_source=key_source,
              created_by=(actor or {}).get("user_id"),
              acknowledged_manifest_sha256=(
                  acknowledged_manifest_sha256
@@ -1755,7 +1905,7 @@ def _start_audit(
                 session_service=_session_service(),
                 on_pause=_make_on_pause(api_id, job, project, offline),
                 on_run_created=_make_on_run_created(api_id, job, project),
-                cancel_event=job["cancel_event"]))
+                cancel_event=job["cancel_event"], api_key=llm_key))
             job["result"] = result
             job["internal"] = result.get("run_id") if isinstance(result, dict) else None
             if job["internal"] is None:

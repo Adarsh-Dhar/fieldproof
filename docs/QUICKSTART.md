@@ -6,7 +6,7 @@ and `ops/DEPLOY.md`.
 ## Docker (recommended)
 
 ```bash
-cp .env.example .env        # set GOOGLE_API_KEY for live Gemini inference
+cp .env.example .env        # live audits use a Gemini key added in Settings (BYOK)
 docker compose up -d --build
 ```
 
