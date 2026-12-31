@@ -26,7 +26,7 @@ export default function ProjectLayout() {
   const appliedRunParam = useRef("");
   const appliedKey = `${projectId}:${runParam}`;
   // The project list is fetched once at startup — a project created
-  // afterwards (New project, guided demo) is missing until refetched.
+  // afterwards (for example, after New project) is missing until refetched.
   // Retry the directory once per unknown id before declaring 404.
   const retriedProject = useRef("");
   useEffect(() => {

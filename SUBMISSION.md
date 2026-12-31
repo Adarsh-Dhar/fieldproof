@@ -88,7 +88,7 @@ All demo data is synthetic and isolated in `demo_*` project folders.
 
 See `docs/JUDGE_WALKTHROUGH.md` for the full timed script. In short:
 
-1. Guided demo → flawed synthetic submission
+1. Projects → open the flawed synthetic submission
 2. Inspect evidence readiness (Ready / warnings / blockers + manifest hash)
 3. Run the audit — watch the Execution Observatory record real agent
    attempts, tool calls, retries and handoffs

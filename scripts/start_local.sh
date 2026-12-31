@@ -40,7 +40,7 @@ FieldProof is running:
 
 Next steps:
   ./scripts/prepare_demo.sh   provision the golden-path synthetic demo
-  open http://localhost:8080  → Overview → "Start guided demonstration"
+  open http://localhost:8080  → sign in → Projects → open or create a project
 
 Logs:  docker compose logs -f backend frontend
 Stop:  ./scripts/stop_local.sh

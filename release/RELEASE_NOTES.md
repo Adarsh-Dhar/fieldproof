@@ -26,8 +26,9 @@ replace a licensed ecologist.
   pack; never treated as project evidence.
 - **Backups** — consistent SQLite snapshots, verification, encrypted
   off-site upload to S3 with remote size + SHA-256 verification, and an
-  optional in-process scheduler (production: 6 h). Backups now include
-  the reference pack's DB, inventory, manifests and licence metadata.
+  optional in-process scheduler (disabled in the hackathon blueprint;
+  6 h when S3 is configured). Backups now include the reference pack's
+  DB, inventory, manifests and licence metadata.
 - **Evaluation harness** — offline/online invariant scoring with run
   IDs, model/provider, build SHA and degraded-state reporting.
 
@@ -36,10 +37,11 @@ replace a licensed ecologist.
 - See `docs/QUICKSTART.md` (local), `ops/DEPLOY.md` (Render + Vercel)
   and `docs/BACKUP.md` (backup/restore).
 - Production env additions since earlier builds:
-  `FIELDPROOF_BACKUP_INTERVAL_SECONDS` (21600), `FIELDPROOF_BACKUP_S3_*`,
+  `FIELDPROOF_BACKUP_INTERVAL_SECONDS` (`0` in `render.yaml` for the
+  hackathon deploy; `21600` when S3 is configured), `FIELDPROOF_BACKUP_S3_*`,
   `FIELDPROOF_BACKUP_PASSPHRASE`, optional `FIELDPROOF_ENFORCE_TENANCY`,
-  `FIELDPROOF_REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL`,
-  `FIELDPROOF_REQUIRE_REFERENCE_DATA`.
+  `FIELDPROOF_REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL` (`0` for the
+  synthetic demo), `FIELDPROOF_REQUIRE_REFERENCE_DATA`.
 - `render.yaml` is the production blueprint; it requires a persistent
   disk and `sync: false` secrets.
 

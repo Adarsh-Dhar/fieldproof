@@ -116,9 +116,10 @@ Rulebook professional sign-off is recorded by an administrator via
 `POST /rulebooks/{module_id}/verification` (permission `rulebooks.verify`,
 never granted to the service identity); each audit snapshots the rulebook
 and its verification state at run creation, and reports render from that
-snapshot. `FIELDPROOF_REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL=1` blocks
+snapshot. When `FIELDPROOF_REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL=1`,
 final approval of runs whose methodology is not professionally verified
-(reject is never gated). See `ops/DEPLOY.md` for the sign-off workflow.
+is blocked (reject is never gated). See `ops/DEPLOY.md` for the sign-off
+workflow.
 
 **Production:** set `FIELDPROOF_ENV=production` — the app refuses to start
 without a strong `FIELDPROOF_API_KEY` (≥32 chars), a distinct
@@ -276,14 +277,13 @@ and the screenshot checklist — see [`SUBMISSION.md`](SUBMISSION.md).
 
 See [`docs/WORKSTREAM_5.md`](docs/WORKSTREAM_5.md) for the exact changes and acceptance procedure for the final UI/documentation/demo workstream.
 
-For a local-first presentation, open **Presenter mode** from the sidebar or
-visit `http://localhost:8080/#/presentation`. It checks local runtime and demo
-preflight, verifies that an active browser-stored demo session still refers
-to a server-marked synthetic project, and provides a timed walkthrough,
-speaker notes, direct workspace links and a downloadable Markdown run of show.
-See [`docs/JUDGE_WALKTHROUGH.md`](docs/JUDGE_WALKTHROUGH.md) for the recording script and
-known limitations, and [`docs/LOCAL_DEMO.md`](docs/LOCAL_DEMO.md) for local setup and
-run instructions.
+For a local-first presentation, open `http://localhost:8080` and sign in,
+then work directly in the real application: Projects → open or create a
+project → Evidence → Audit → Findings → Claims → Review → Reports.
+Verify backend readiness via `GET /readyz` before recording. See
+[`docs/JUDGE_WALKTHROUGH.md`](docs/JUDGE_WALKTHROUGH.md) for the recording
+script and known limitations, and [`docs/LOCAL_DEMO.md`](docs/LOCAL_DEMO.md)
+for local setup and run instructions.
 
 Architecture and agent details:
 

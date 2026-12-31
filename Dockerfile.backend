@@ -63,4 +63,6 @@ EXPOSE 8000
 # real client addresses behind nginx/Render. The backend port is only
 # reachable from the compose network (and localhost), so trusting
 # forwarded headers here is acceptable; do not publish it directly.
-CMD ["uvicorn", "fieldproof.api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# Render injects PORT (default 10000); local Compose leaves it unset and
+# keeps the historical container port 8000.
+CMD ["sh", "-c", "exec uvicorn fieldproof.api:app --host 0.0.0.0 --port \"${PORT:-8000}\" --workers 1 --proxy-headers --forwarded-allow-ips '*'"]

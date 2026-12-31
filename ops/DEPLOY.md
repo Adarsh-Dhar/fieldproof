@@ -11,8 +11,10 @@ Option A (recommended): **Blueprint**
 
 1. Push this repo to GitHub/GitLab.
 2. Render dashboard → **New → Blueprint** → select the repo.
-   `render.yaml` creates a Python web service `fieldproof-api` with a
-   1 GB persistent disk mounted at `/data`.
+   `render.yaml` creates a Docker web service `fieldproof-api` from
+   `Dockerfile.backend` with a 5 GB persistent disk mounted at `/data`.
+   The image includes `tesseract-ocr`, so image coordinate scanning works
+   for callers with precise-location permission.
 3. Fill in the `sync: false` env vars when prompted (or later under
    service → Environment):
 
@@ -26,11 +28,15 @@ Option A (recommended): **Blueprint**
 
 Option B: manual web service
 
-- Runtime: Python 3.12 · Build: `pip install -r requirements.txt && pip install -r reference_data/requirements-optional.txt` ·
-  Start: `uvicorn fieldproof.api:app --host 0.0.0.0 --port $PORT --workers 1`
+- Runtime: Docker via `Dockerfile.backend` (recommended — it installs
+  `tesseract-ocr`). A native Python 3.12 service also works, but image
+  coordinate scanning will fail closed without the Tesseract binary.
+- Native Python fallback: Build `pip install -r requirements.txt && pip install -r reference_data/requirements-optional.txt` ·
+  Start `uvicorn fieldproof.api:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers --forwarded-allow-ips="*"`
 - Health check path: `/healthz`
-- Start command must include proxy-header support so per-IP rate limits
-  see real client addresses, not the proxy's:
+- For the native Python fallback, the start command must include
+  proxy-header support so per-IP rate limits see real client addresses,
+  not the proxy's:
   `uvicorn fieldproof.api:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers --forwarded-allow-ips="*"`
   (safe when the platform proxy is the only ingress; tighten the allowlist
   if the service is reachable directly). `render.yaml` and
@@ -48,12 +54,12 @@ Option B: manual web service
   The optional NBN adapter is location-specific; omit it for a national-only
   reference DB.
 - **Image coordinate scanning:** the backend OCRs image pixels for
-  burned-in coordinates and fails closed when it cannot — Render's native
-  Python runtime has no `tesseract-ocr`, so on Render every raster image
+  burned-in coordinates and fails closed when it cannot. The Render
+  blueprint uses `Dockerfile.backend`, which installs `tesseract-ocr`, so
+  OCR-clean images remain available to precise-location holders. If you
+  deploy the native Python runtime manually instead, every raster image
   (and PDF/DOCX containing images) is withheld from callers without
-  `evidence.precise_locations`. To allow OCR-clean images for those
-  roles, deploy `Dockerfile.backend` (it installs `tesseract-ocr`) on a
-  container host, or accept the restriction.
+  `evidence.precise_locations`.
 
 After deploy, verify:
 
@@ -65,8 +71,8 @@ curl https://<service>.onrender.com/readyz    # readiness incl. degraded state
 ## 2. Frontend — Vercel
 
 1. Import the repo in Vercel. Set **Root Directory** to `frontend`.
-2. Framework preset: **Vite** (auto-detected). Build command `pnpm build`
-   or `npm run build`; output `dist`.
+2. Framework preset: **Vite** (auto-detected). Install command `npm ci`;
+   build command `npm run build`; output `dist`.
 3. Environment variable (Production):
 
    | Var | Value |
@@ -132,8 +138,11 @@ curl https://<service>.onrender.com/readyz    # readiness incl. degraded state
   point `FIELDPROOF_REFERENCE_DATA_DIR` at the restored
   `reference_data/` tree and re-run `reference_data/validate_pack.py`.
 - Scheduled backups: the API process runs `scripts/backup_scheduler.py`
-  when `FIELDPROOF_BACKUP_INTERVAL_SECONDS` > 0 (render.yaml: 21600 =
-  6 h, retry 900 s, state in `/data/backup_state.json`). It backs up
+  when `FIELDPROOF_BACKUP_INTERVAL_SECONDS` > 0. `render.yaml` currently
+  sets `0` for the hackathon deployment because no S3 bucket/passphrase
+  is configured; set `21600` (6 h, retry 900 s, state in
+  `/data/backup_state.json`) only after `FIELDPROOF_BACKUP_S3_BUCKET` and
+  `FIELDPROOF_BACKUP_PASSPHRASE` are configured. It backs up
   immediately on first start, retries failures, and refuses intervals
   under 1 h. Single instance only — there is no distributed lock, so do
   not scale the backend horizontally while it is enabled. Startup fails
@@ -193,10 +202,11 @@ Every audit snapshots the rulebook + verification state at run creation
 rulebook edits cannot rewrite history. Runs without a snapshot report
 `not_snapshotted`.
 
-`FIELDPROOF_REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL=1` (set in
-`render.yaml`) blocks final `approve` decisions on runs whose snapshot
-is not verified; `reject` always remains available. Keep it at `0` only
-for synthetic demos.
+`FIELDPROOF_REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL` is set to `0` in
+`render.yaml` for the synthetic hackathon demo because the bundled NBW
+rulebook is pending professional review; `reject` is never gated and
+human credential checks still apply. Set it to `1` for a verified
+production rulebook.
 
 ## Reference-data readiness
 

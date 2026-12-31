@@ -1,13 +1,12 @@
 # Auth0 SSO setup
 
-> **Status:** Auth0 is **optional for local development** but **required
-> for the current production Render configuration** — `render.yaml` sets
-> `FIELDPROOF_REQUIRE_AUTH0: "1"`, so the production service refuses to
-> start unless the `FIELDPROOF_AUTH0_DOMAIN` / `_AUDIENCE` / `_CLIENT_ID`
-> trio is complete. Self-service registration is disabled in production
-> (`FIELDPROOF_ALLOW_SELF_REGISTRATION: "0"`), and password / shared
-> API-key login is **not** the production fallback — it exists only for
-> local development and trusted service-to-service calls.
+> **Status:** Auth0 is **optional**. The current `render.yaml` sets
+> `FIELDPROOF_REQUIRE_AUTH0: "0"`, so the deployed service can use
+> administrator-created email/password accounts without Auth0. Set the
+> `FIELDPROOF_AUTH0_DOMAIN` / `_AUDIENCE` / `_CLIENT_ID` trio and change
+> `FIELDPROOF_REQUIRE_AUTH0` to `"1"` only after the tenant is fully
+> configured. Self-service registration remains disabled in production
+> (`FIELDPROOF_ALLOW_SELF_REGISTRATION: "0"`).
 
 FieldProof supports Auth0 as the **identity provider only** — Auth0 proves
 *who* the user is; roles, permissions and professional-credential status
@@ -97,7 +96,6 @@ public `GET /auth/config` endpoint.
   signed in; check the "Signed in as …" badge and that `/auth/me`
   shows your provisioned role.
 - Suspend the user in FieldProof (admin → users) → next API call 401s.
-- With the three env vars unset **locally**, behaviour is unchanged
-  (password + API-key login only). This is a development convenience —
-  the deployed Render service sets `FIELDPROOF_REQUIRE_AUTH0=1` and will
-  not start without Auth0 configured.
+- With the three env vars unset, behaviour is unchanged
+  (password + API-key login only). The deployed Render service sets
+  `FIELDPROOF_REQUIRE_AUTH0=0`, so Auth0 is not required for startup.

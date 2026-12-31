@@ -27,22 +27,27 @@ identity must not be represented as a qualified professional.
 
 ## 3. Preflight
 
-Open **Presenter mode** from the sidebar or go to `/presentation`. Refresh
-preflight and review:
+Check backend readiness before recording:
+
+```bash
+curl -fsS http://127.0.0.1:18000/readyz
+```
+
+Review the response for:
 
 - Backend readiness and build identifier.
 - Project/output storage and database health.
 - Whether the Gemini key is present (otherwise Offline scripted mode is
   explicitly labelled).
-- Demo project prerequisites and reviewer account checks.
 
 A backend-ready status does not mean live model quota is available. For live
 mode, confirm provider quota and network connectivity separately.
 
 ## 4. Create an isolated synthetic project
 
-Open **Guided demo**, select a scenario and create the project. Demo projects
-are server-marked synthetic and use a `demo_*` project identifier. Do not edit
+Run `./scripts/prepare_demo.sh` (or create a project through the normal
+New Project flow and upload the synthetic fixtures). Demo projects are
+server-marked synthetic and use a `demo_*` project identifier. Do not edit
 packaged fixture files directly. Use the supported correction action for the
 flawed-to-corrected walkthrough.
 
@@ -63,8 +68,9 @@ flawed-to-corrected walkthrough.
 10. Re-audit and Comparison — compare with the reviewer-decided baseline.
 11. Reports — download the PDF and evidence ZIP and inspect the ZIP manifest.
 
-Presenter mode provides a timed run of show, speaker narration, local preflight
-and direct links to these sections when a verified active demo session exists.
+Work through the project workspace directly from the Projects page; the
+sequence above maps one-to-one onto the Evidence, Audit, Review and Reports
+sections of the selected project.
 
 ## 6. Preserve evidence of the demonstration
 
@@ -75,7 +81,8 @@ live model result.
 
 ## 7. Clean up
 
-Use the Guided demo reset action to remove a synthetic demo project. The reset
-endpoint refuses projects that do not carry server-managed synthetic demo
-markers. Do not use `docker compose down -v` unless you intentionally want to
-delete the persistent local database, projects and run history.
+Use `./scripts/reset_demo.sh` (or the backend demo reset endpoint) to remove a
+synthetic demo project. The reset endpoint refuses projects that do not carry
+server-managed synthetic demo markers. Do not use `docker compose down -v`
+unless you intentionally want to delete the persistent local database,
+projects and run history.

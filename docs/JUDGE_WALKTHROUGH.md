@@ -6,9 +6,11 @@
 2. Sign in using separate local roles. Use the project manager to initiate
    the audit and an appropriately verified reviewer account for review and
    approval. Do not represent a test credential as a real qualification.
-3. Open Presenter mode (`/presentation`) and refresh preflight.
-4. Provision or select an isolated `demo_*` synthetic project. Never use
-   personal or client evidence in a public recording.
+3. Check local runtime health with `curl http://127.0.0.1:18000/readyz`
+   and confirm the build identifier.
+4. Provision or select an isolated `demo_*` synthetic project (for example
+   via `./scripts/prepare_demo.sh`) and open it from the Projects page.
+   Never use personal or client evidence in a public recording.
 5. Confirm whether the audit is **Live Gemini** or **Offline scripted**.
    The UI must keep that label visible.
 6. For live mode, confirm the API key, quota and pacing before recording.

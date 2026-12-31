@@ -9,14 +9,13 @@
 services:
   - type: web
     name: fieldproof-api
-    runtime: python
+    runtime: docker
     plan: starter
-    buildCommand: pip install -r requirements.txt && pip install -r reference_data/requirements-optional.txt
-    # --proxy-headers makes scope["client"] the real originating IP so the
-    # per-IP rate limiter is not shared across all proxied users.
-    # --forwarded-allow-ips="*" is safe here: Render's proxy is the only
-    # ingress to this service, so every forwarded header came from it.
-    startCommand: uvicorn fieldproof.api:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers --forwarded-allow-ips="*"
+    dockerfilePath: Dockerfile.backend
+    dockerContext: .
+    # Dockerfile.backend installs tesseract-ocr for image coordinate
+    # scanning and starts uvicorn with proxy-header support. The container
+    # binds ${PORT:-8000} so Render's PORT is honoured.
     healthCheckPath: /healthz
     disk:
       name: fieldproof-data
@@ -54,11 +53,9 @@ services:
         sync: false
       - key: GOOGLE_API_KEY
         sync: false
-      # Auth0 SSO — REQUIRED in this production configuration:
-      # FIELDPROOF_REQUIRE_AUTH0=1 below makes the service refuse to
-      # start without the DOMAIN/AUDIENCE/CLIENT_ID trio (see
-      # ops/AUTH0.md). Auth0 is optional only for local development,
-      # where password/API-key login remains available.
+      # Auth0 SSO — optional. Leave the trio unset to use FieldProof's
+      # administrator-created email/password accounts; set all three to
+      # enable "Continue with SSO" (see ops/AUTH0.md).
       - key: FIELDPROOF_AUTH0_DOMAIN
         sync: false
       - key: FIELDPROOF_AUTH0_AUDIENCE
@@ -72,24 +69,25 @@ services:
       # Self-service registration is never a permitted production path.
       - key: FIELDPROOF_ALLOW_SELF_REGISTRATION
         value: "0"
-      # Require Auth0 SSO — production refuses to start if the Auth0
-      # DOMAIN/AUDIENCE/CLIENT_ID trio is incomplete.
+      # Auth0 is optional for this hackathon deployment. Set to "1" only
+      # after the Auth0 tenant is fully configured (see ops/AUTH0.md).
       - key: FIELDPROOF_REQUIRE_AUTH0
-        value: "1"
+        value: "0"
       # Optional: set to "1" only if the self-approval exception policy
       # (MANUAL_STEPS.md §3.3) has been decided and documented.
       - key: FIELDPROOF_ALLOW_SELF_APPROVAL
         value: "0"
-      # Block final audit approval unless the run's rulebook snapshot
-      # carries a complete professional ecologist sign-off. Requires the
-      # sign-off workflow (POST /rulebooks/{module}/verification) to have
-      # been completed for the deployed rulebook first.
+      # Disabled for the synthetic hackathon demo: the bundled NBW
+      # rulebook is still pending professional ecologist review, so final
+      # approval would otherwise be blocked. Human credential checks still
+      # apply. Set to "1" for a verified production rulebook.
       - key: FIELDPROOF_REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL
-        value: "1"
-      # Scheduled off-site backups (single instance only — the persistent
-      # disk is local to this service). Interval >= 3600s; 0 disables.
+        value: "0"
+      # Scheduled off-site backups are disabled for the hackathon because
+      # no S3 bucket/passphrase is configured. Interval >= 3600s when
+      # enabled; 0 disables.
       - key: FIELDPROOF_BACKUP_INTERVAL_SECONDS
-        value: "21600"
+        value: "0"
       - key: FIELDPROOF_BACKUP_RETRY_SECONDS
         value: "900"
       - key: FIELDPROOF_BACKUP_S3_BUCKET

@@ -200,7 +200,8 @@ Without the fix the suite scored 47/67; with it, 73/73.
   Evidence Files refresh, flawed-run Findings/Claims/Observatory/Map/
   Traceability/Report, CompoundAbsence guardrail visibility, Review
   Workbench confirm decision (persisted), approval-page state, XSS
-  escaping, auditor export gating, presenter mode (10 scenes), signup UI.
+  escaping, auditor export gating, presenter mode (10 scenes — feature
+  later removed), signup UI.
 - **Rate-limit note** — the limiter keys on TCP peer IP and ignores
   `X-Forwarded-For`, so all traffic via the Vite dev proxy (:5173 → :18000)
   shares one 300 req/min bucket, as does all nginx (:8080) traffic
@@ -221,11 +222,12 @@ file). What is left:
    request-evidence / remediation-progress — on other findings. Queue is
    at 16 awaiting / 1 confirmed.
 
-### Guided demo re-audit (demo walkthrough)
-2. Demo Mode → flawed scenario → audit → approve → "Apply corrected
-   evidence pack" → readiness → re-audit → compare runs → export PDF /
-   Markdown / evidence ZIP; check coordinate redaction for auditor role
-   (PDF must not contain precise coords).
+### Corrected-evidence re-audit (demo walkthrough)
+2. Open the flawed synthetic demo project from Projects → apply the
+   corrected evidence pack → readiness → re-audit → compare runs → export
+   PDF / Markdown / evidence ZIP; check coordinate redaction for auditor
+   role (PDF must not contain precise coords). (The former Guided demo and
+   Presenter mode pages have been removed; use the project workspace.)
 
 ### Optional: live Gemini acceptance (uses real API quota)
 3. `bash FieldProof_Excellence_Test_Pack/scripts/live_gemini_acceptance.sh`

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  ArrowRight, FileCheck2, Network, Play, ScanSearch,
+  ArrowRight, FileCheck2, FilePlus2, FolderKanban, Network,
 } from "lucide-react";
 import {
   api, ApiError,
@@ -195,19 +195,21 @@ export default function Overview() {
           </p>
         </div>
         <div className="overview-actions" aria-label="Getting started">
-          <Link to="/demo" className="overview-action primary">
-            <span className="overview-action-icon"><Play size={18} /></span>
-            <span className="overview-action-text">
-              <strong>Start guided demonstration</strong>
-              <small>Recommended seven-minute judge walkthrough</small>
-            </span>
-            <ArrowRight size={16} className="overview-action-arrow" />
-          </Link>
+          {can("projects.manage") && (
+            <Link to="/new" className="overview-action primary">
+              <span className="overview-action-icon"><FilePlus2 size={18} /></span>
+              <span className="overview-action-text">
+                <strong>Create a project</strong>
+                <small>Start a new ecological evidence audit</small>
+              </span>
+              <ArrowRight size={16} className="overview-action-arrow" />
+            </Link>
+          )}
           <Link to="/projects" className="overview-action">
-            <span className="overview-action-icon"><ScanSearch size={18} /></span>
+            <span className="overview-action-icon"><FolderKanban size={18} /></span>
             <span className="overview-action-text">
-              <strong>Explore demonstration projects</strong>
-              <small>Clean, flawed and corrected synthetic submissions</small>
+              <strong>Open projects</strong>
+              <small>Review project evidence, audits and actions</small>
             </span>
             <ArrowRight size={16} className="overview-action-arrow" />
           </Link>
@@ -243,7 +245,6 @@ export default function Overview() {
           </p>
         </div>
         <div className="row">
-          <Link to="/presentation" className="btn btn-secondary btn-md">Presenter mode</Link>
           {can("projects.manage") &&
             <Link to="/new"><Button>New project</Button></Link>}
           <button onClick={load} disabled={loading}>
@@ -256,9 +257,7 @@ export default function Overview() {
       {loading && !data && <p className="hint">Loading dashboard…</p>}
       {data && isEmptyDashboard(data) && !error && (
         <Card>
-          <p>No projects yet. Create a project or try the{" "}
-            <a className="link" href="#/demo">guided demo</a> to see
-            FieldProof in action.</p>
+          <p>No projects yet. Create your first ecological audit to get started.</p>
         </Card>
       )}
       {data && !isEmptyDashboard(data) && (

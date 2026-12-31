@@ -328,30 +328,8 @@ export const api = {
   dashboard: () => req<DashboardData>("/dashboard"),
   reports: (page = 1, pageSize = 25) =>
     req<ReportsPage>(`/reports?page=${page}&page_size=${pageSize}`),
-  demoScenarios: () => req<{ scenarios: DemoScenario[];
-                            golden_path?: any }>("/demo/scenarios"),
-  createDemoProject: (scenario: string) =>
-    req<DemoProjectResult>("/demo/projects", {
-      method: "POST", body: JSON.stringify({ scenario }),
-    }),
-  applyDemoCorrection: (project: string) =>
-    req<{
-      project: string;
-      scenario: string;
-      data_classification: string;
-      correction_applied: boolean;
-      corrected_at: string;
-      manifest_sha256: string;
-      files_replaced: string[];
-    }>(`/demo/projects/${encodeURIComponent(project)}/correct`,
-       { method: "POST" }),
-  demoPreflight: () => req<DemoPreflight>("/demo/preflight"),
   healthz: () => req<{ ok: boolean; backend: BuildInfo }>("/healthz"),
   readyz: () => req<ReadyInfo>("/readyz", {}, [503]),
-  resetDemoProject: (project: string) =>
-    req<{ project: string; deleted: boolean; scenario?: string }>(
-      `/demo/projects/${encodeURIComponent(project)}/reset`,
-      { method: "POST" }),
   /** URL for an original evidence file in a run's immutable snapshot.
    *  `row` requests a single CSV row / text line preview as JSON. */
   sourceFileUrl: (runId: string, filePath: string, row?: number) => {
@@ -1250,25 +1228,6 @@ export interface ReportsPage {
   total_pages: number;
 }
 
-/* ---- Guided demo (/demo/scenarios, /demo/projects) ---------------------- */
-
-export interface DemoScenario {
-  id: string;
-  title: string;
-  description: string;
-  difficulty: string;
-  recommended_mode: "live" | "offline" | string;
-}
-
-export interface DemoProjectResult {
-  project: string;
-  scenario: string;
-  data_classification: string;
-  demo_mode: boolean;
-  created_at: string;
-  file_count: number;
-}
-
 export interface MethodologyStatus {
   name: string;
   jurisdiction: string;
@@ -1306,14 +1265,6 @@ export interface ReadyInfo {
   ready: boolean;
   checks: Record<string, { ok: boolean; detail: string }>;
   backend?: BuildInfo;
-}
-
-export interface DemoPreflight {
-  ready: boolean;
-  checks: Record<string, { ok: boolean; detail: string }>;
-  offline_fallback: boolean;
-  /** Golden-path demonstration checklist (accounts, readiness, exports). */
-  checklist?: Record<string, { ok: boolean; detail: string }>;
 }
 
 // ---- external biodiversity reference data ---------------------------------

@@ -188,9 +188,6 @@ export default function Architecture() {
         <p>
           <Link className="btn btn-secondary btn-md" to="/audit/summary">
             Open audit execution
-          </Link>{" "}
-          <Link className="btn btn-ghost btn-md" to="/presentation">
-            Presenter walkthrough
           </Link>
         </p>
       </Card>

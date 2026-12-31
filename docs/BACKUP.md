@@ -76,7 +76,8 @@ lifecycle policy too), `FIELDPROOF_BACKUP_TMP_DIR`.
 When `FIELDPROOF_BACKUP_INTERVAL_SECONDS > 0` the API process runs
 `scripts/backup_scheduler.py` in its lifespan:
 
-- interval must be ≥ 3600 s (`render.yaml` production value: 21600 = 6 h);
+- interval must be ≥ 3600 s when enabled (`render.yaml` currently sets
+  `0` for the hackathon deploy; use `21600` = 6 h once S3 is configured);
 - retry delay `FIELDPROOF_BACKUP_RETRY_SECONDS` (default 900);
 - state persists in `FIELDPROOF_BACKUP_STATE_FILE` (default
   `/data/backup_state.json` in Docker);

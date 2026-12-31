@@ -17,6 +17,9 @@ services:
     image: fieldproof-api
     env_file: .env
     environment:
+      # Keep the container port stable for the localhost-only 18000:8000
+      # mapping; Render overrides PORT for its Docker runtime.
+      PORT: "8000"
       FIELDPROOF_PROJECTS: /data/projects
       FIELDPROOF_OUTPUT: /data/runs
       # Biodiversity reference data: manifest/schemas ship in the image;

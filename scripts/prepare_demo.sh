@@ -40,5 +40,5 @@ else:
           f"({result['file_count']} files, scenario={result['scenario']})")
     print(f"Open: http://localhost:8080/#/projects/{result['project']}/evidence/quality")
 print("All data is synthetic. Corrected-evidence re-audit is available from "
-      "the Guided demo page or the project's evidence folder.")
+      "the Projects workspace or the project's evidence folder.")
 PY

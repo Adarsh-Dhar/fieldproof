@@ -157,7 +157,7 @@ export default function MyWork() {
               <EmptyState
                 title={rows.length === 0 ? "No projects yet" : "Nothing outstanding"}
                 message={rows.length === 0
-                  ? "Create a project or run the guided demo to see work here."
+                  ? "Create a project to start your review and approval workflow."
                   : "No projects have pending reviews, evidence requests, approvals or re-audits."} />
             ) : (
               <DataTable

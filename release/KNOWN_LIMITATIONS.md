@@ -8,8 +8,9 @@ production.
 1. **Not a certification.** Evidence audit only; human ecologist
    sign-off remains the professional authority.
 2. **Rulebook unverified until signed.** No professional sign-off is
-   included or fabricated; `FIELDPROOF_REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL=1`
-   blocks approval until a real one is recorded.
+   included or fabricated. `FIELDPROOF_REQUIRE_VERIFIED_RULEBOOK_FOR_APPROVAL`
+   can block approval until a real one is recorded; `render.yaml` sets it
+   to `0` for the synthetic hackathon demo only.
 3. **Scope:** England NBW walkover surveys only.
 4. **Live model variance:** Gemini-dependent; degraded runs are flagged,
    never reported as clean successes. Offline runs are labelled offline.

@@ -146,7 +146,7 @@ export default function Projects() {
             <Card><EmptyState
               title={data.projects.length === 0 ? "No projects yet" : "No matches"}
               message={data.projects.length === 0
-                ? "Create a project or try the guided demo."
+                ? "Create your first ecological audit to get started."
                 : "Try a different search or filter."}
               action={data.projects.length === 0 && can("projects.manage") &&
                 <Link to="/new"><Button>New project</Button></Link>} />

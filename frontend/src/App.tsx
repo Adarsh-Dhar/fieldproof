@@ -15,8 +15,6 @@ import Projects from "./pages/Projects";
 import MyWork from "./pages/MyWork";
 import GlobalReports from "./pages/GlobalReports";
 import Settings from "./pages/Settings";
-import DemoMode from "./pages/DemoMode";
-import PresentationMode from "./pages/PresentationMode";
 import Architecture from "./pages/Architecture";
 import NewProject from "./pages/NewProject";
 import ProjectLayout from "./layouts/ProjectLayout";
@@ -269,8 +267,6 @@ export default function App() {
               <Route path="/biodiversity" element={<Biodiversity />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/new" element={<NewProject />} />
-              <Route path="/demo" element={<DemoMode />} />
-              <Route path="/presentation" element={<PresentationMode />} />
               <Route path="/architecture" element={<Architecture />} />
 
               <Route path="/projects/:projectId" element={<ProjectLayout />}>

@@ -18,3 +18,29 @@ __pycache__/
 
 # Tests/evaluation scratch
 evaluation/results/
+
+# VCS, local environment and secrets
+.git/
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+
+# Local dependency/build output
+**/node_modules/
+frontend/dist/
+
+# Local runtime data and scratch outputs
+runs/
+backups/
+local-backups/
+acceptance-results/
+review-packs/
+FieldProof_Excellence_Test_Pack/
+reference_data_backup_*/
+RecordPool_data.csv
+gemini_results*.json
+**/*.log
+**/.DS_Store

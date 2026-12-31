@@ -1,5 +1,14 @@
 # Workstream 5 — UI polish, technical documentation and judge walkthrough
 
+> **Historical note:** the Presenter Mode page (`/presentation`), the Guided
+> Demo page (`/demo`) and their sidebar navigation have since been removed.
+> The application now exposes only the real product workspace (Overview,
+> Projects, My Work, Reports, Biodiversity, Settings, Agent Architecture).
+> The sections below describe the original workstream as implemented; the
+> presenter/demo UI they reference no longer exists. The backend demo fixture
+> endpoints (`/demo/preflight`, `/demo/projects/{id}/reset`) are retained as
+> internal QA tooling and are not reachable from the UI.
+
 ## Scope
 
 This workstream improves the local-first presentation path. It does not add

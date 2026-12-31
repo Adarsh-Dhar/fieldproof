@@ -21,10 +21,10 @@ describe("Sidebar", () => {
     }
     expect(screen.getByRole("link", { name: /New project/ }))
       .toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Guided demo/ }))
-      .toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Presenter mode/ }))
-      .toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Guided demo/ }))
+      .not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Presenter mode/ }))
+      .not.toBeInTheDocument();
   });
 
   it("marks the active route", () => {

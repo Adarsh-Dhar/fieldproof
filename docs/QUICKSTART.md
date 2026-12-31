@@ -59,7 +59,8 @@ when the pack is missing or corrupt. Details: `docs/DATA_SOURCES.md`,
 
 ## Optional: scheduled off-site backups
 
-Set `FIELDPROOF_BACKUP_INTERVAL_SECONDS` (≥3600; `render.yaml` uses
-21600 = 6 h), `FIELDPROOF_BACKUP_S3_BUCKET`, `FIELDPROOF_BACKUP_PASSPHRASE`
-and AWS credentials. Requires `pip install -r requirements-ops.txt`.
+Set `FIELDPROOF_BACKUP_INTERVAL_SECONDS` (≥3600 when enabled; `render.yaml`
+currently uses `0` for the hackathon deploy), `FIELDPROOF_BACKUP_S3_BUCKET`,
+`FIELDPROOF_BACKUP_PASSPHRASE` and AWS credentials. Requires
+`pip install -r requirements-ops.txt`.
 Details: `docs/BACKUP.md`, `ops/DEPLOY.md`.
