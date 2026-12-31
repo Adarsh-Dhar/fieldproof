@@ -2,8 +2,12 @@
 
 Architecture: Vite/React SPA on Vercel calls the FastAPI backend on Railway
 directly via `VITE_API_URL`. The production backend is
-`https://fieldproof-production-f5859b56.up.railway.app` (Railway volume
-mounted at `/data` for projects, runs and reference data). The backend runs
+`https://fieldproof-production-f5859b56.up.railway.app` with a Railway
+volume mounted at `/data` (`railway volume add -m /data`) and
+`FIELDPROOF_OUTPUT=/data/runs`, `FIELDPROOF_PROJECTS=/data/projects`.
+Without the volume every redeploy wipes the SQLite store and uploads —
+the service previously ran with the ephemeral defaults (`runs/`,
+`demo/projects`) and lost all data on each deploy. The backend runs
 in `FIELDPROOF_ENV=production`
 mode — it refuses to start without strong, distinct `FIELDPROOF_API_KEY` /
 `FIELDPROOF_TOKEN_SECRET` and an explicit `FIELDPROOF_CORS` origin.
