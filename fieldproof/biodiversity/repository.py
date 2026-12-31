@@ -47,6 +47,46 @@ def _record_columns(conn) -> list[str]:
     return [c for c in RECORD_COLUMNS if c in existing]
 
 
+# Trigram FTS5 index over the free-text filter columns, built on the hosted
+# reference database (scripts/build_reference_search_index.py). Leading-
+# wildcard LIKE scans over a remote libsql database take minutes, so text
+# filters go through the index when it exists; databases without it keep
+# the LIKE path. Trigram matching needs >=3 token characters — shorter or
+# punctuation-only terms fall back to LIKE.
+_FTS_TABLE = "extref_text_fts"
+_FTS_COLUMNS = {
+    "scientific_name": ("scientific_name", "common_name"),
+    "taxon_group": ("taxon_group",),
+    "source_provider": ("source_provider",),
+}
+
+
+def _fts_available(conn) -> bool:
+    """Probe for the FTS table on each call — connections are per-query and
+    the schema check is a cheap local lookup on both providers."""
+    try:
+        row = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' "
+            f"AND name='{_FTS_TABLE}'").fetchone()
+        return bool(row)
+    except Exception:
+        return False
+
+
+def _text_filter_clause(kind: str, term: str, fts: bool):
+    """WHERE fragment + params for a free-text filter (LIKE or FTS)."""
+    cols = _FTS_COLUMNS[kind]
+    safe = term.replace('"', "").strip()
+    if fts and len(safe) >= 3 and any(ch.isalnum() for ch in safe):
+        match = " OR ".join(f'{c}:"{safe}"' for c in cols)
+        return ("rowid IN (SELECT rowid FROM extref_text_fts "
+                "WHERE extref_text_fts MATCH ?)", [match])
+    if kind == "scientific_name":
+        return ("(scientific_name LIKE ? OR common_name LIKE ?)",
+                [f"%{term}%", f"%{term}%"])
+    return (f"{cols[0]} LIKE ?", [f"%{term}%"])
+
+
 def _row_to_record(row, distance_km=None) -> dict:
     rec = {c: row[c] for c in RECORD_COLUMNS if c in row.keys()}
     rec["not_project_survey_evidence"] = True
@@ -240,18 +280,19 @@ def query(q: dict) -> dict:
     offset = max(0, int(q.get("offset") or 0))
     where, params = [], []
 
+    # Free-text filters are resolved inside the connection block: they use
+    # the trigram FTS index when the database provides one.
+    text_filters = []
     sci = (q.get("scientific_name") or "").strip()
     if sci:
         if q.get("scientific_name_exact"):
             where.append("scientific_name = ?")
             params.append(sci)
         else:
-            where.append("(scientific_name LIKE ? OR common_name LIKE ?)")
-            params += [f"%{sci}%", f"%{sci}%"]
+            text_filters.append(("scientific_name", sci))
     group = (q.get("taxon_group") or "").strip()
     if group:
-        where.append("taxon_group LIKE ?")
-        params.append(f"%{group}%")
+        text_filters.append(("taxon_group", group))
     if q.get("source_id"):
         where.append("source_id = ?")
         params.append(q["source_id"])
@@ -265,8 +306,7 @@ def query(q: dict) -> dict:
         params.append(kind)
     provider = (q.get("source_provider") or "").strip()
     if provider:
-        where.append("source_provider LIKE ?")
-        params.append(f"%{provider}%")
+        text_filters.append(("source_provider", provider))
     verification = (q.get("verification_status") or "").strip()
     if verification:
         where.append("verification_status = ?")
@@ -292,8 +332,13 @@ def query(q: dict) -> dict:
 
     date_from, date_to = (q.get("date_from") or "")[:10], (q.get("date_to") or "")[:10]
 
-    sql_where = (" WHERE " + " AND ".join(where)) if where else ""
     with db.connect() as conn:
+        fts = _fts_available(conn) if text_filters else False
+        for kind, term in text_filters:
+            clause, clause_params = _text_filter_clause(kind, term, fts)
+            where.append(clause)
+            params += clause_params
+        sql_where = (" WHERE " + " AND ".join(where)) if where else ""
         select_cols = ", ".join(_record_columns(conn))
         total = None
         if not has_spatial:

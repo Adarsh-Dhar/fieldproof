@@ -69,6 +69,19 @@ Option B: manual web service
   run `python scripts/compare_reference_db.py --local
   reference_data/fieldproof_reference_data.sqlite` to verify schemas,
   dataset IDs and record counts against Turso before switching modes.
+  Then build the search indexes — without them, free-text and
+  unindexed-equality queries scan all ~720k remote rows and take
+  minutes:
+
+      TURSO_AUTH_TOKEN=<read-write-token> python \
+          scripts/build_reference_search_index.py \
+          --remote-url libsql://<db>.<org>.turso.io
+
+  This creates the `extref_text_fts` trigram FTS5 index used for
+  scientific/common-name, taxon-group and provider substring search,
+  plus btree indexes for equality filters. The app uses them
+automatically when present and falls back to LIKE scans on databases
+  without them (fine locally, too slow remotely).
 - **Image coordinate scanning:** the backend OCRs image pixels for
   burned-in coordinates and fails closed when it cannot. The Render
   blueprint uses `Dockerfile.backend`, which installs `tesseract-ocr`, so

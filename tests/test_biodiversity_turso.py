@@ -21,7 +21,15 @@ def _load_pack_script(name):
     return mod
 
 
-def _seeded_sqlite():
+FTS_DDL = """
+CREATE VIRTUAL TABLE extref_text_fts USING fts5(
+  scientific_name, common_name, taxon_group, source_provider,
+  content='external_reference_records', content_rowid='rowid',
+  tokenize='trigram')
+"""
+
+
+def _seeded_sqlite(with_fts=False):
     """A sqlite3 connection with the reference schema and test rows."""
     imp = _load_pack_script("import_into_sqlite")
     conn = sqlite3.connect(":memory:")
@@ -52,13 +60,18 @@ def _seeded_sqlite():
             "raw_properties_json) VALUES (?,?,?,?,?,?,?,?,1,?,?)",
             (rid, sid, sci, common, lat, lon, date, lic, prev,
              json.dumps({"occurrenceID": rid})))
+    if with_fts:
+        conn.execute(FTS_DDL)
+        conn.execute(
+            "INSERT INTO extref_text_fts(extref_text_fts) "
+            "VALUES('rebuild')")
     conn.commit()
     return conn
 
 
-def _remote_connection():
+def _remote_connection(with_fts=False):
     """A sqlite3-backed stand-in for libsql's tuple-row remote cursor."""
-    return bio_db._RemoteConnection(_seeded_sqlite())
+    return bio_db._RemoteConnection(_seeded_sqlite(with_fts=with_fts))
 
 
 @pytest.fixture()
@@ -146,6 +159,44 @@ def test_turso_query_maps_rows_and_filters(turso):
     })
     assert page["count"] == 1
     assert page["records"][0]["record_id"] == "nbn_atlas:1"
+
+
+def test_turso_query_uses_fts_index_when_present(monkeypatch):
+    """With extref_text_fts built, text filters return LIKE-equivalent
+    results through the trigram index."""
+    monkeypatch.setattr(config, "REFERENCE_DB_MODE", "turso")
+    monkeypatch.setattr(config, "TURSO_DATABASE_URL",
+                        "libsql://fieldproof-test.turso.io")
+    monkeypatch.setattr(config, "TURSO_AUTH_TOKEN", "test-token")
+    monkeypatch.setattr(
+        bio_db, "_connect_turso",
+        lambda: _remote_connection(with_fts=True))
+
+    result = repository.query({
+        "scientific_name": "Pipistrellus",
+        "include_preview": False,
+        "limit": 10,
+    })
+    assert result["total"] == 2
+    assert result["count"] == 2
+    assert {r["record_id"] for r in result["records"]} == {
+        "nbn_atlas:1", "nbn_atlas:2"}
+
+    # Common-name substring also resolves through the index.
+    common = repository.query({
+        "scientific_name": "pipistrelle",
+        "include_preview": False,
+        "limit": 10,
+    })
+    assert common["total"] == 2
+
+    # Terms under 3 chars fall back to LIKE and still match.
+    short = repository.query({
+        "scientific_name": "Myotis daubentonii"[:2],
+        "include_preview": True,
+        "limit": 10,
+    })
+    assert short["total"] == 1
 
 
 def test_turso_get_and_raw_properties(turso):
