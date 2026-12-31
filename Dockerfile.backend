@@ -52,6 +52,15 @@ COPY evaluate.py ./evaluate.py
 # registered source format inside the container.
 COPY reference_data ./reference_data
 RUN pip install --no-cache-dir -r reference_data/requirements-optional.txt
+# Ship a small starter reference DB built only from the packaged official
+# preview rows. The full operator-managed DB stays on the /data volume; this
+# image-local fallback lets /biodiversity/datasets work before that import.
+RUN python reference_data/import_into_sqlite.py \
+      --data-dir /app/reference_data \
+      --csv /app/reference_data/normalized/reference_records_preview.csv \
+      --db /app/reference_data/fieldproof_reference_data.sqlite \
+      --jsonl /tmp/reference_records_preview.jsonl \
+      --replace
 
 # Persistent state (projects, evidence, SQLite stores) lives on the volume.
 RUN mkdir -p /data/projects /data/runs /data/reference_data
