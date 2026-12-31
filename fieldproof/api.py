@@ -91,6 +91,11 @@ async def _lifespan(_app):
     # Fail closed: a production deployment without proper secrets/CORS
     # refuses to start rather than serving unauthenticated traffic.
     config.require_production_config()
+    # First-boot account provisioning (no-op unless
+    # FIELDPROOF_BOOTSTRAP_USERS is set and the user store is empty).
+    bootstrapped = auth_users.bootstrap_users_from_env()
+    if bootstrapped:
+        logger.info("bootstrapped %d user account(s)", len(bootstrapped))
     _recover_jobs()
     # Clear active-job reservations left behind by a crash, then expire
     # stale login sessions.

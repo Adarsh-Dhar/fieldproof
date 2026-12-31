@@ -3,6 +3,9 @@
 Records live under run='_auth', kind='user'. Passwords are stored only as
 Argon2id hashes — plaintext never touches the database.
 """
+import json
+import logging
+import os
 import re
 import uuid
 from datetime import datetime, timezone
@@ -12,6 +15,8 @@ from argon2.exceptions import VerifyMismatchError, VerificationError
 
 from .. import store
 from . import permissions as perms
+
+logger = logging.getLogger("fieldproof.auth.users")
 
 _AUTH_RUN = "_auth"
 _hasher = PasswordHasher()
@@ -80,6 +85,51 @@ def create_user(*, full_name: str, email: str, password: str,
     }
     store.put(_AUTH_RUN, "user", user["user_id"], user)
     return _public(user)
+
+
+def bootstrap_users_from_env() -> list:
+    """Create initial accounts from FIELDPROOF_BOOTSTRAP_USERS (JSON array).
+
+    First-boot provisioning for deployments that start with an empty user
+    store (e.g. a fresh Railway/Render volume): the only way to mint the
+    first administrator, since /auth/users requires an existing admin and
+    self-registration is disabled in production. Runs exclusively while
+    the store is empty — once any account exists it is a no-op, so the
+    variable can never add accounts to an established deployment.
+
+    Each entry: {"full_name", "email", "password", "role"}. All entries
+    are validated before any account is created; malformed input raises
+    so the deploy fails loudly instead of silently skipping provisioning.
+    """
+    raw = os.getenv("FIELDPROOF_BOOTSTRAP_USERS", "").strip()
+    if not raw:
+        return []
+    specs = json.loads(raw)
+    if not isinstance(specs, list) or not specs:
+        raise ValueError("FIELDPROOF_BOOTSTRAP_USERS must be a non-empty JSON array")
+    for spec in specs:
+        if not isinstance(spec, dict):
+            raise ValueError("each bootstrap user must be an object")
+        for key in ("full_name", "email", "password", "role"):
+            if not spec.get(key):
+                raise ValueError(f"bootstrap user missing {key!r}")
+        if spec["role"] not in perms.ROLES:
+            raise ValueError(f"bootstrap role must be one of {list(perms.ROLES)}")
+        if len(spec["password"]) < 12:
+            raise ValueError("bootstrap password must be at least 12 characters")
+    if list_users():
+        logger.warning("FIELDPROOF_BOOTSTRAP_USERS is set but the user store "
+                       "is not empty — skipping bootstrap")
+        return []
+    created = []
+    for spec in specs:
+        user = create_user(full_name=spec["full_name"],
+                           email=spec["email"],
+                           password=spec["password"],
+                           role=spec["role"])
+        created.append(user)
+        logger.info("bootstrapped user %s (%s)", user["email"], user["role"])
+    return created
 
 
 def upsert_external_user(*, external_sub: str, email: str,
