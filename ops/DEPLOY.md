@@ -1,7 +1,10 @@
-# FieldProof — Render (backend) + Vercel (frontend) deployment
+# FieldProof — Railway (backend) + Vercel (frontend) deployment
 
-Architecture: Vite/React SPA on Vercel calls the FastAPI backend on Render
-directly via `VITE_API_URL`. The backend runs in `FIELDPROOF_ENV=production`
+Architecture: Vite/React SPA on Vercel calls the FastAPI backend on Railway
+directly via `VITE_API_URL`. The production backend is
+`https://fieldproof-production-f5859b56.up.railway.app` (Railway volume
+mounted at `/data` for projects, runs and reference data). The backend runs
+in `FIELDPROOF_ENV=production`
 mode — it refuses to start without strong, distinct `FIELDPROOF_API_KEY` /
 `FIELDPROOF_TOKEN_SECRET` and an explicit `FIELDPROOF_CORS` origin.
 
@@ -77,17 +80,32 @@ curl https://<service>.onrender.com/readyz    # readiness incl. degraded state
 
    | Var | Value |
    |---|---|
-   | `VITE_API_URL` | `https://<service>.onrender.com` (no `/api` suffix — the backend serves routes at root) |
+   | `VITE_API_URL` | optional — already committed in `frontend/.env.production` as `https://fieldproof-production-f5859b56.up.railway.app` (no `/api` suffix — the backend serves routes at root). Override here only if the backend URL changes |
 
 4. Deploy. SPA fallback for nested routes is handled by
    `frontend/vercel.json` (rewrites all paths to `index.html`).
 
-5. The production frontend URL is `https://fieldproof-mu.vercel.app` —
-   already set as `FIELDPROOF_CORS` in `render.yaml`. If you deploy to a
-   different Vercel domain, update `FIELDPROOF_CORS` and redeploy the
-   backend — production CORS rejects unlisted origins.
+5. The production frontend URL is `https://fieldproof-mu.vercel.app`.
+   `FIELDPROOF_CORS` on the backend must list exactly that origin — on
+   Railway set it under service → Variables (the `render.yaml` value
+   applies only if the Render blueprint is used instead). Production CORS
+   rejects unlisted origins.
 
-## 3. Post-deploy checks
+## First-boot account bootstrap
+
+A fresh deployment has an empty user store, and `/auth/users` requires an
+existing administrator — so the first accounts can only be created via
+`FIELDPROOF_BOOTSTRAP_USERS`, a JSON array of
+`{"full_name", "email", "password", "role"}` read once at startup
+(`fieldproof/auth/users.py::bootstrap_users_from_env`). It runs **only**
+while the user store is completely empty: once any account exists it is a
+no-op, so the variable can never add accounts to a live deployment. Set
+it under service → Variables, deploy, verify sign-in, then delete the
+variable. New accounts always start `credentials_status: unverified` — an
+administrator must verify the ecologist reviewer's credentials before
+`findings.review` / `audits.approve` / precise locations work.
+
+## Post-deploy checks
 
 - [ ] Open the Vercel URL → sign in (service key via `/auth/session`, or
       user login) → Projects list loads.

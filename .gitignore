@@ -10,6 +10,8 @@ __pycache__/
 **/.env
 **/.env.*
 !**/.env.example
+# Production frontend build config — public API URL only, no secrets.
+!frontend/.env.production
 fieldproof/.env
 
 # Private keys
