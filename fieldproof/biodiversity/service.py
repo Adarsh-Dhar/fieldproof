@@ -239,7 +239,8 @@ def build_run_context(run: str) -> dict:
     per_species = {}
     for name in species:
         result = repository.query({
-            "scientific_name": name, "lat": centre[0], "lon": centre[1],
+            "scientific_name": name, "scientific_name_exact": True,
+            "lat": centre[0], "lon": centre[1],
             "radius_km": DEFAULT_SNAPSHOT_RADIUS_KM,
             "limit": SNAPSHOT_RECORD_CAP,
         })

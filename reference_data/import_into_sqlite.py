@@ -143,6 +143,8 @@ CREATE INDEX IF NOT EXISTS idx_extref_event_date ON external_reference_records(e
 CREATE INDEX IF NOT EXISTS idx_extref_source ON external_reference_records(source_id);
 CREATE INDEX IF NOT EXISTS idx_extref_preview ON external_reference_records(is_preview_record);
 CREATE INDEX IF NOT EXISTS idx_extref_source_preview ON external_reference_records(source_id, is_preview_record);
+CREATE INDEX IF NOT EXISTS idx_extref_name_event ON external_reference_records(scientific_name, event_date);
+CREATE INDEX IF NOT EXISTS idx_extref_preview_name_event ON external_reference_records(is_preview_record, scientific_name, event_date);
 """
 
 def as_float(value):

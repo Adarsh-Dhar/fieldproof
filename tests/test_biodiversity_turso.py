@@ -107,6 +107,25 @@ def test_turso_dataset_counts_table_is_used(monkeypatch):
     assert ds[0]["preview_records"] == 7
 
 
+def test_turso_status_uses_dataset_counts_table(monkeypatch):
+    conn = _seeded_sqlite()
+    conn.execute(
+        "INSERT OR REPLACE INTO external_reference_dataset_counts "
+        "(source_id, record_count, preview_records) VALUES ('nbn_atlas', 999, 7)")
+    conn.commit()
+    monkeypatch.setattr(config, "REFERENCE_DB_MODE", "turso")
+    monkeypatch.setattr(config, "TURSO_DATABASE_URL",
+                        "libsql://fieldproof-test.turso.io")
+    monkeypatch.setattr(config, "TURSO_AUTH_TOKEN", "test-token")
+    monkeypatch.setattr(
+        bio_db, "_connect_turso",
+        lambda: bio_db._RemoteConnection(conn))
+    st = repository.status()
+    assert st["available"] is True
+    assert st["records"] == 999
+    assert st["preview_records"] == 7
+
+
 def test_turso_query_maps_rows_and_filters(turso):
     result = repository.query({
         "scientific_name": "Pipistrellus",
@@ -135,6 +154,18 @@ def test_turso_get_and_raw_properties(turso):
     assert rec["is_preview_record"] is True
     assert repository.raw_properties("nbn_atlas:preview") == {
         "occurrenceID": "nbn_atlas:preview"}
+
+
+def test_turso_exact_scientific_name_filter(turso):
+    exact = repository.query({
+        "scientific_name": "Pipistrellus", "scientific_name_exact": True,
+        "limit": 10,
+    })
+    assert exact["total"] == 0
+    substring = repository.query({
+        "scientific_name": "Pipistrellus", "limit": 10,
+    })
+    assert substring["total"] == 2
 
 
 def test_turso_spatial_query_uses_python_postfilter(turso):

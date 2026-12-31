@@ -93,11 +93,24 @@ def status() -> dict:
         with db.connect() as conn:
             out["datasets"] = conn.execute(
                 "SELECT COUNT(*) FROM external_reference_datasets").fetchone()[0]
-            out["records"] = conn.execute(
-                "SELECT COUNT(*) FROM external_reference_records").fetchone()[0]
-            out["preview_records"] = conn.execute(
-                "SELECT COUNT(*) FROM external_reference_records "
-                "WHERE is_preview_record=1").fetchone()[0]
+            records = preview = None
+            try:
+                crow = conn.execute(
+                    "SELECT COUNT(*), COALESCE(SUM(record_count), 0), "
+                    "COALESCE(SUM(preview_records), 0) "
+                    "FROM external_reference_dataset_counts").fetchone()
+                if crow and crow[0] == out["datasets"]:
+                    records, preview = crow[1], crow[2]
+            except Exception:
+                pass
+            if records is None:
+                out["records"] = conn.execute(
+                    "SELECT COUNT(*) FROM external_reference_records").fetchone()[0]
+                out["preview_records"] = conn.execute(
+                    "SELECT COUNT(*) FROM external_reference_records "
+                    "WHERE is_preview_record=1").fetchone()[0]
+            else:
+                out["records"], out["preview_records"] = records, preview
         out["available"] = True
         out["message"] = "ok"
     except Exception as exc:  # corrupt/partial DB must read as unavailable
@@ -229,8 +242,12 @@ def query(q: dict) -> dict:
 
     sci = (q.get("scientific_name") or "").strip()
     if sci:
-        where.append("(scientific_name LIKE ? OR common_name LIKE ?)")
-        params += [f"%{sci}%", f"%{sci}%"]
+        if q.get("scientific_name_exact"):
+            where.append("scientific_name = ?")
+            params.append(sci)
+        else:
+            where.append("(scientific_name LIKE ? OR common_name LIKE ?)")
+            params += [f"%{sci}%", f"%{sci}%"]
     group = (q.get("taxon_group") or "").strip()
     if group:
         where.append("taxon_group LIKE ?")
