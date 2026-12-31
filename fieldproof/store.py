@@ -274,9 +274,18 @@ def backup_reference_data(target: Path) -> list[str]:
     """
     import hashlib
 
+    from .biodiversity import db as reference_db
+
     ref_db = config.REFERENCE_DB
     ref_dir = config.REFERENCE_DATA_DIR
-    if not ref_db.is_file():
+    remote_reference = reference_db.provider() == "turso"
+    if remote_reference:
+        if not reference_db.remote_configured():
+            if config.REQUIRE_REFERENCE_DATA:
+                raise RuntimeError(
+                    "Required Turso reference database is not configured")
+            return []
+    elif not ref_db.is_file():
         if config.REQUIRE_REFERENCE_DATA:
             raise RuntimeError(
                 "Required biodiversity reference database is missing")
@@ -287,8 +296,19 @@ def backup_reference_data(target: Path) -> list[str]:
     written = []
 
     db_copy = root / "fieldproof_reference_data.sqlite"
-    _backup_sqlite_file(ref_db, db_copy)
-    written.append(str(db_copy))
+    db_sha = ""
+    if remote_reference:
+        # The 3+ GB corpus stays in Turso; backups record the provider and
+        # metadata only rather than pulling the remote DB onto Railway.
+        db_copy = None
+    else:
+        _backup_sqlite_file(ref_db, db_copy)
+        written.append(str(db_copy))
+        digest = hashlib.sha256()
+        with db_copy.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                digest.update(chunk)
+        db_sha = digest.hexdigest()
 
     for name in REFERENCE_BACKUP_FILES:
         src = ref_dir / name
@@ -307,17 +327,21 @@ def backup_reference_data(target: Path) -> list[str]:
             ignore=shutil.ignore_patterns("*.db", "*.db-wal", "*.db-shm"))
         written.append(str(dst_dir))
 
-    digest = hashlib.sha256()
-    with db_copy.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            digest.update(chunk)
-
     manifest = {
-        "reference_db": str(db_copy),
-        "reference_db_sha256": digest.hexdigest(),
+        "provider": reference_db.provider(),
+        "reference_db": (reference_db.remote_label() if remote_reference
+                         else str(db_copy)),
+        "reference_db_sha256": db_sha,
         "source_dir": str(ref_dir),
         "files": [str(p) for p in sorted(root.rglob("*")) if p.is_file()],
-        "note": ("Raw third-party source payloads (reference_data/raw/) "
+        "note": ("Remote Turso reference data is queried directly and is "
+                 "not copied into local backups. Raw third-party source "
+                 "payloads (reference_data/raw/) are intentionally excluded: "
+                 "redistribution rights are not established for every "
+                 "dataset. Rebuild them with reference_data/download_sources.py "
+                 "--all-open, normalize_sources.py and import_into_sqlite.py."
+                 if remote_reference else
+                 "Raw third-party source payloads (reference_data/raw/) "
                  "are intentionally excluded: redistribution rights are "
                  "not established for every dataset. Rebuild them with "
                  "reference_data/download_sources.py --all-open, "

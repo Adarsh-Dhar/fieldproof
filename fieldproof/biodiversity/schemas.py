@@ -177,6 +177,8 @@ class NbnSearchIn(BaseModel):
 
 class StatusOut(BaseModel):
     available: bool
+    provider: Optional[str] = None
+    remote: bool = False
     db_path: str
     data_dir: str
     datasets: int = 0

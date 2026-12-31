@@ -60,6 +60,15 @@ Option B: manual web service
   --nbn-lat <lat> --nbn-lon <lon> --nbn-max-records 3000 --accept-nbn-terms`.
   The optional NBN adapter is location-specific; omit it for a national-only
   reference DB.
+  For the Railway deployment (500 MB volume), keep the large imported
+  reference corpus in Turso instead of the volume: set
+  `FIELDPROOF_REFERENCE_DB_MODE=turso`, `TURSO_DATABASE_URL` and a
+  read-only `TURSO_AUTH_TOKEN`. The backend then queries Turso directly;
+  Railway still stores only operational app data. `local` mode remains the
+  default for development and disk-backed deployments. After importing,
+  run `python scripts/compare_reference_db.py --local
+  reference_data/fieldproof_reference_data.sqlite` to verify schemas,
+  dataset IDs and record counts against Turso before switching modes.
 - **Image coordinate scanning:** the backend OCRs image pixels for
   burned-in coordinates and fails closed when it cannot. The Render
   blueprint uses `Dockerfile.backend`, which installs `tesseract-ocr`, so

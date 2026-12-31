@@ -9,14 +9,17 @@ Layout:
     raw/, normalized/, reports/, fieldproof_reference_data.sqlite
 
 The app seeds the data dir from the packaged pack on first use so a fresh
-Docker volume works without a manual copy step.
+Docker volume works without a manual copy step. FIELDPROOF_REFERENCE_DB_MODE
+can switch reads to a remote Turso/libsql database for large hosted packs.
 """
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import sqlite3
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from .. import config
 
@@ -32,6 +35,134 @@ _SEED_FILES = ("sources.json", "fieldproof_reference_data.sqlite")
 _SEED_DIRS = ("schemas", "adapters")
 _SEED_NORMALIZED = ("reference_records_preview.csv",
                     "nwbs_bat_metrics_preview_source_rows.csv")
+
+
+class _RemoteRow:
+    """sqlite3.Row-shaped mapping over a remote cursor's tuple rows."""
+
+    __slots__ = ("_values", "_names", "_index")
+
+    def __init__(self, values, names):
+        self._values = tuple(values)
+        self._names = tuple(names)
+        self._index = {name: i for i, name in enumerate(names)}
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return self._values[key]
+        try:
+            return self._values[self._index[key]]
+        except KeyError:
+            raise KeyError(key) from None
+
+    def keys(self):
+        return list(self._names)
+
+    def __contains__(self, key):
+        return key in self._index
+
+    def __len__(self):
+        return len(self._values)
+
+
+class _RemoteCursor:
+    def __init__(self, cursor):
+        self._cursor = cursor
+        self._names = tuple(
+            column[0] for column in (cursor.description or ()))
+
+    @property
+    def column_names(self):
+        return list(self._names)
+
+    def _wrap(self, row):
+        if row is None:
+            return None
+        return _RemoteRow(row, self._names)
+
+    def fetchone(self):
+        return self._wrap(self._cursor.fetchone())
+
+    def fetchmany(self, size=None):
+        if size is None:
+            return [self._wrap(row) for row in self._cursor.fetchmany()]
+        return [self._wrap(row) for row in self._cursor.fetchmany(size)]
+
+    def fetchall(self):
+        return [self._wrap(row) for row in self._cursor.fetchall()]
+
+    def __iter__(self):
+        return iter(self.fetchall())
+
+    def close(self):
+        self._cursor.close()
+
+
+class _RemoteConnection:
+    """DB-API-ish read connection for a remote libsql/Turso database."""
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def execute(self, sql, parameters=()):
+        return _RemoteCursor(self._conn.execute(sql, parameters))
+
+    def executemany(self, sql, seq_of_parameters):
+        return _RemoteCursor(
+            self._conn.executemany(sql, seq_of_parameters))
+
+    def table_columns(self, table):
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", table):
+            raise ValueError(f"unsafe table name: {table}")
+        cursor = self._conn.execute(f'SELECT * FROM "{table}" LIMIT 0')
+        return [column[0] for column in (cursor.description or ())]
+
+    def close(self):
+        self._conn.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
+        return False
+
+
+def provider() -> str:
+    return "turso" if config.REFERENCE_DB_MODE == "turso" else "local"
+
+
+def remote_configured() -> bool:
+    return bool(config.TURSO_DATABASE_URL and config.TURSO_AUTH_TOKEN)
+
+
+def remote_label() -> str:
+    """Non-secret remote endpoint label for status output."""
+    url = config.TURSO_DATABASE_URL
+    if not url:
+        return "turso"
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+        if parts.port:
+            host = f"{host}:{parts.port}"
+        return f"{parts.scheme}://{host}" if host else "turso"
+    except ValueError:
+        return "turso"
+
+
+def _connect_turso():
+    if not config.TURSO_DATABASE_URL:
+        raise RuntimeError("TURSO_DATABASE_URL is not configured")
+    if not config.TURSO_AUTH_TOKEN:
+        raise RuntimeError("TURSO_AUTH_TOKEN is not configured")
+    import libsql
+    conn = libsql.connect(
+        config.TURSO_DATABASE_URL,
+        auth_token=config.TURSO_AUTH_TOKEN,
+        timeout=30,
+    )
+    return _RemoteConnection(conn)
 
 
 def data_dir() -> Path:
@@ -61,6 +192,8 @@ def seed_if_needed() -> bool:
     Returns True when a seed copy happened. Never overwrites an existing
     data dir — operator-managed content always wins.
     """
+    if provider() == "turso":
+        return False
     target = data_dir()
     if not PACKAGED_PACK.is_dir():
         return False
@@ -94,7 +227,9 @@ def seed_if_needed() -> bool:
 
 
 def db_ready() -> bool:
-    """True when a usable reference DB exists (data dir or packaged)."""
+    """True when a usable reference DB exists (remote or local file)."""
+    if provider() == "turso":
+        return remote_configured()
     path = db_path()
     if not path.is_file():
         path = packaged_db_path()
@@ -107,8 +242,13 @@ def effective_db_path() -> Path:
     return path if path.is_file() else packaged_db_path()
 
 
-def connect(readonly: bool = True) -> sqlite3.Connection:
+def connect(readonly: bool = True):
     """Open the reference DB. Read-only by default; import paths pass False."""
+    if provider() == "turso":
+        if not readonly:
+            raise PermissionError(
+                "The Turso reference database is read-only")
+        return _connect_turso()
     path = effective_db_path()
     if not path.is_file():
         raise FileNotFoundError(

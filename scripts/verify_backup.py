@@ -80,16 +80,28 @@ def verify(snapshot: Path) -> tuple[list[str], dict]:
     ).strip().lower() in ("1", "true", "yes")
     ref_root = snapshot / "reference_data"
     if ref_root.is_dir():
-        ref_db = ref_root / "fieldproof_reference_data.sqlite"
-        if not ref_db.is_file():
-            problems.append("reference_data/fieldproof_reference_data.sqlite "
-                            "missing")
-        elif not _quick_check(ref_db):
-            problems.append("reference_data DB failed quick_check")
-        for name in ("source_inventory.csv", "sources.json",
-                     "reference_data_backup_manifest.json"):
-            if not (ref_root / name).is_file():
-                problems.append(f"reference_data/{name} missing")
+        manifest_path = ref_root / "reference_data_backup_manifest.json"
+        provider = "local"
+        if manifest_path.is_file():
+            try:
+                provider = json.loads(
+                    manifest_path.read_text()).get("provider", "local")
+            except (OSError, ValueError):
+                provider = "local"
+        if provider == "turso":
+            if not manifest_path.is_file():
+                problems.append("reference_data backup manifest missing")
+        else:
+            ref_db = ref_root / "fieldproof_reference_data.sqlite"
+            if not ref_db.is_file():
+                problems.append("reference_data/fieldproof_reference_data.sqlite "
+                                "missing")
+            elif not _quick_check(ref_db):
+                problems.append("reference_data DB failed quick_check")
+            for name in ("source_inventory.csv", "sources.json",
+                         "reference_data_backup_manifest.json"):
+                if not (ref_root / name).is_file():
+                    problems.append(f"reference_data/{name} missing")
     elif ref_required:
         problems.append(
             "reference_data/ snapshot missing "

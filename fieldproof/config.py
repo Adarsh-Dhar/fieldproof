@@ -132,6 +132,13 @@ REFERENCE_DATA_DIR = Path(os.getenv(
 REFERENCE_DB = Path(os.getenv(
     "FIELDPROOF_REFERENCE_DB",
     str(REFERENCE_DATA_DIR / "fieldproof_reference_data.sqlite"))).resolve()
+# Reference DB provider: "local" keeps the SQLite file/packaged preview path;
+# "turso" reads the imported reference database over libsql/Turso. The large
+# production reference corpus lives remotely so Railway only stores app data.
+REFERENCE_DB_MODE = os.getenv(
+    "FIELDPROOF_REFERENCE_DB_MODE", "local").strip().lower()
+TURSO_DATABASE_URL = os.getenv("TURSO_DATABASE_URL", "").strip()
+TURSO_AUTH_TOKEN = os.getenv("TURSO_AUTH_TOKEN", "")
 NBN_ENABLED = os.getenv("FIELDPROOF_NBN_ENABLED", "0") == "1"
 NBN_TIMEOUT_SECONDS = float(os.getenv("FIELDPROOF_NBN_TIMEOUT_SECONDS", "30"))
 NBN_MAX_RECORDS_PER_QUERY = int(os.getenv(
@@ -156,6 +163,16 @@ def validate_reference_config() -> list:
     if not (0 < NBN_MAX_RECORDS_PER_QUERY <= 20000):
         problems.append("FIELDPROOF_NBN_MAX_RECORDS_PER_QUERY must be in "
                         "(0, 20000]")
+    if REFERENCE_DB_MODE not in ("local", "turso"):
+        problems.append("FIELDPROOF_REFERENCE_DB_MODE must be 'local' or "
+                        "'turso'")
+    elif REFERENCE_DB_MODE == "turso":
+        if not TURSO_DATABASE_URL:
+            problems.append("TURSO_DATABASE_URL is required when "
+                            "FIELDPROOF_REFERENCE_DB_MODE=turso")
+        if not TURSO_AUTH_TOKEN:
+            problems.append("TURSO_AUTH_TOKEN is required when "
+                            "FIELDPROOF_REFERENCE_DB_MODE=turso")
     return problems
 
 

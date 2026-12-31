@@ -1271,12 +1271,15 @@ export interface ReadyInfo {
 
 export interface BioStatus {
   available: boolean;
+  provider?: string;
+  remote?: boolean;
   db_path: string;
   data_dir: string;
   datasets: number;
   records: number;
   preview_records: number;
   packaged_fallback: boolean;
+  seeded?: boolean;
   nbn_enabled?: boolean;
   message: string;
 }

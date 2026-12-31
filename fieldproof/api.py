@@ -730,22 +730,30 @@ def readyz():
                     "Run the reference-data bootstrap.")
 
             with reference_db.connect() as conn:
-                integrity = conn.execute(
-                    "PRAGMA quick_check"
-                ).fetchone()
+                if reference_db.provider() == "turso":
+                    count = conn.execute(
+                        "SELECT COUNT(*) FROM external_reference_records"
+                    ).fetchone()[0]
+                    dataset_count = conn.execute(
+                        "SELECT COUNT(*) FROM external_reference_datasets"
+                    ).fetchone()[0]
+                else:
+                    integrity = conn.execute(
+                        "PRAGMA quick_check"
+                    ).fetchone()
 
-                if not integrity or integrity[0] != "ok":
-                    raise RuntimeError(
-                        "Reference database integrity check failed."
-                    )
+                    if not integrity or integrity[0] != "ok":
+                        raise RuntimeError(
+                            "Reference database integrity check failed."
+                        )
 
-                count = conn.execute(
-                    "SELECT COUNT(*) FROM external_reference_records"
-                ).fetchone()[0]
+                    count = conn.execute(
+                        "SELECT COUNT(*) FROM external_reference_records"
+                    ).fetchone()[0]
 
-                dataset_count = conn.execute(
-                    "SELECT COUNT(*) FROM external_reference_datasets"
-                ).fetchone()[0]
+                    dataset_count = conn.execute(
+                        "SELECT COUNT(*) FROM external_reference_datasets"
+                    ).fetchone()[0]
 
                 if count <= 0 or dataset_count <= 0:
                     raise RuntimeError(
@@ -753,6 +761,7 @@ def readyz():
                     )
 
                 return {
+                    "provider": reference_db.provider(),
                     "records": count,
                     "datasets": dataset_count,
                     "status": "available",
@@ -3354,16 +3363,19 @@ def biodiversity_records(request: Request = None,
 @app.get("/biodiversity/records/{record_id}")
 def biodiversity_record(record_id: str, request: Request = None):
     _require(request, "biodiversity.read")
-    rec = biodiversity.get(record_id)
-    if rec is None:
-        raise HTTPException(404, "reference record not found")
-    precise = _precise_allowed(request)
-    if precise:
-        _biodiversity_access_event("biodiversity_precise_access", request,
-                                   record_id=record_id)
-        rec["raw_properties"] = biodiversity.raw_properties(record_id) or {}
-        return rec
-    return biodiversity_privacy.sanitize_record(rec, allow_precise=False)
+    try:
+        rec = biodiversity.get(record_id)
+        if rec is None:
+            raise HTTPException(404, "reference record not found")
+        precise = _precise_allowed(request)
+        if precise:
+            _biodiversity_access_event("biodiversity_precise_access", request,
+                                       record_id=record_id)
+            rec["raw_properties"] = biodiversity.raw_properties(record_id) or {}
+            return rec
+        return biodiversity_privacy.sanitize_record(rec, allow_precise=False)
+    except FileNotFoundError:
+        raise _bio_unavailable()
 
 
 @app.post("/biodiversity/nbn/search")

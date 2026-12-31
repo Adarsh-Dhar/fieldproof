@@ -116,6 +116,7 @@ function StatusCard({ status }: { status: BioStatus }) {
   return (
     <Card title="Reference database">
       <dl className="meta">
+        <dt>Provider</dt><dd>{status.provider ?? "local"}</dd>
         <dt>Database</dt><dd><code>{status.db_path}</code></dd>
         <dt>Datasets</dt><dd>{status.datasets}</dd>
         <dt>Records</dt><dd>{status.records.toLocaleString()}</dd>

@@ -39,7 +39,11 @@ def _record_columns(conn) -> list[str]:
     Databases created before the spatial-resolution/access columns existed
     must keep working — missing columns are simply absent from results.
     """
-    existing = {r[1] for r in conn.execute("PRAGMA table_info(external_reference_records)")}
+    if hasattr(conn, "table_columns"):
+        existing = set(conn.table_columns("external_reference_records"))
+    else:
+        existing = {r[1] for r in conn.execute(
+            "PRAGMA table_info(external_reference_records)")}
     return [c for c in RECORD_COLUMNS if c in existing]
 
 
@@ -54,22 +58,37 @@ def _row_to_record(row, distance_km=None) -> dict:
 
 
 def status() -> dict:
-    """Pack/database availability and counts for the status endpoint."""
-    path = db.effective_db_path()
+    """Reference provider/database availability and counts."""
+    provider = db.provider()
+    remote = provider == "turso"
     out = {
-        "available": path.is_file(),
-        "db_path": str(path),
+        "available": False,
+        "provider": provider,
+        "remote": remote,
+        "db_path": db.remote_label() if remote else str(db.effective_db_path()),
         "data_dir": str(db.data_dir()),
         "datasets": 0, "records": 0, "preview_records": 0,
-        "packaged_fallback": path == db.packaged_db_path(),
+        "packaged_fallback": False,
         "seeded": False,
         "message": "",
     }
-    if not out["available"]:
-        out["message"] = ("Reference database not found. Run the import "
-                          "(POST /biodiversity/import) after downloading "
-                          "sources, or restore fieldproof_reference_data.sqlite.")
-        return out
+    if remote:
+        out["packaged_fallback"] = False
+        if not db.remote_configured():
+            out["message"] = ("Turso reference database is not configured: "
+                              "set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN.")
+            return out
+    else:
+        path = db.effective_db_path()
+        out["db_path"] = str(path)
+        out["packaged_fallback"] = path == db.packaged_db_path()
+        out["available"] = path.is_file()
+        if not out["available"]:
+            out["message"] = ("Reference database not found. Run the import "
+                              "(POST /biodiversity/import) after downloading "
+                              "sources, or restore "
+                              "fieldproof_reference_data.sqlite.")
+            return out
     try:
         with db.connect() as conn:
             out["datasets"] = conn.execute(
@@ -79,6 +98,7 @@ def status() -> dict:
             out["preview_records"] = conn.execute(
                 "SELECT COUNT(*) FROM external_reference_records "
                 "WHERE is_preview_record=1").fetchone()[0]
+        out["available"] = True
         out["message"] = "ok"
     except Exception as exc:  # corrupt/partial DB must read as unavailable
         out["available"] = False

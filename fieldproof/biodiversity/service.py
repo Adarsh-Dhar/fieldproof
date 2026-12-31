@@ -26,8 +26,15 @@ def status() -> dict:
     return out
 
 
+def _require_available() -> None:
+    if not repository.status()["available"]:
+        raise FileNotFoundError(
+            "biodiversity reference database unavailable")
+
+
 def datasets() -> list[dict]:
     db.seed_if_needed()
+    _require_available()
     return repository.datasets()
 
 
@@ -39,14 +46,17 @@ def query(q: dict) -> dict:
 
 
 def get(record_id: str) -> dict | None:
+    _require_available()
     return repository.get(record_id)
 
 
 def raw_properties(record_id: str) -> dict | None:
+    _require_available()
     return repository.raw_properties(record_id)
 
 
 def create_link(link: dict, created_by: str = "") -> dict:
+    _require_available()
     if repository.get(link.get("record_id", "")) is None:
         raise KeyError(f"unknown reference record: {link.get('record_id')}")
     return repository.create_link(link, created_by=created_by)
@@ -59,6 +69,7 @@ def links(**filters) -> list[dict]:
 
 
 def export(q: dict, commercial_use: bool = False) -> tuple[list[str], list[list]]:
+    _require_available()
     return repository.export_rows(q, commercial_use=commercial_use)
 
 
@@ -76,6 +87,7 @@ def record_permission_decision(decision: dict) -> dict:
         )
 
     if record_id not in (None, "*"):
+        _require_available()
         record = repository.get(record_id)
 
         if record is None:
@@ -159,8 +171,17 @@ def _project_centre(run: str) -> tuple[float, float] | None:
 
 
 def _db_fingerprint() -> dict:
+    if db.provider() == "turso":
+        return {
+            "provider": "turso",
+            "db_path": db.remote_label(),
+            "remote": True,
+            "configured": db.remote_configured(),
+            "sha256": "",
+            "bytes": 0,
+        }
     path = db.effective_db_path()
-    info = {"path": str(path), "sha256": "", "bytes": 0}
+    info = {"provider": "local", "path": str(path), "sha256": "", "bytes": 0}
     try:
         h = hashlib.sha256()
         with path.open("rb") as f:
